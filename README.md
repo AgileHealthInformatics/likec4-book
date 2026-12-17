@@ -1,6 +1,8 @@
 # Architecture as Code with LikeC4
 
-This is the book prospectus. It contains a home page, drafts of Chapters 1 to 7 and outlines for Chapters 8 to 12. The outlined exercises describe planned work. Runnable examples and scripts are in `examples/` (see its README). Diagram sources for Chapter 2 are in `figures/ch02/source/`. The figures for Chapters 3, 4 and 7 are drawn from the workspaces in `examples/`. Fenmoor Community Health, the case study, is fictional.
+This is the book prospectus. It contains a home page and drafts of Chapters 1 to 12. Runnable examples and scripts are in `examples/` (see its README). Diagram sources for Chapter 2 are in `figures/ch02/source/`. The figures for Chapters 3, 4, 7 and 10 are drawn from the workspaces in `examples/`. Fenmoor Community Health, the case study, is fictional.
+
+`examples/ci/architecture.yml` is a GitHub Actions workflow described in Chapter 10. It does not run from where it is. GitHub runs it only if it is copied to `.github/workflows/` at the top of the repository, which is a separate decision.
 
 ## Publish the supplied build
 

@@ -1,0 +1,42 @@
+{
+  "$comment": "Fenmoor modelling rules (fictional). Each rule is checked by tests/policy.test.ts and named in its failure messages.",
+  "version": "2026-12-17",
+  "rules": [
+    {
+      "id": "FEN-R-01",
+      "title": "Relationship endpoints follow the relationship rules",
+      "source": "Fenmoor modelling standard, section 3: 'Arrows show what really happens. People change the text that programs publish. They do not change live pages directly.'",
+      "scope": "Every relationship in a Fenmoor workspace that declares a relationship kind",
+      "statement": "The kinds of a relationship's source and target must be listed for its relationship kind in relationship-rules.json",
+      "rationale": "A person shown writing to a published website hides the build and review steps that the handbook depends on, as Chapter 1 found",
+      "evidence": "The model declarations only. Says nothing about what people actually do on the servers",
+      "check": "declarations",
+      "severity": "error",
+      "owner": "Enterprise architect"
+    },
+    {
+      "id": "FEN-R-02",
+      "title": "Every relationship declares a kind",
+      "source": "Chapter 5 glossary",
+      "scope": "Every relationship in a Fenmoor workspace that uses the Chapter 5 vocabulary",
+      "statement": "Each relationship carries one of the kinds defined in glossary.md",
+      "rationale": "A relationship without a kind cannot be checked against FEN-R-01",
+      "evidence": "The model declarations only",
+      "check": "declarations",
+      "severity": "error",
+      "owner": "Enterprise architect"
+    },
+    {
+      "id": "FEN-R-03",
+      "title": "Register keys are present and unique",
+      "source": "Chapter 5 glossary",
+      "scope": "Every element of kind system or external",
+      "statement": "Each such element has a key metadata value, and no two elements share a key",
+      "rationale": "Keys are how a later revision, register or export finds the same element",
+      "evidence": "The model declarations only. Does not prove the key exists in the register",
+      "check": "declarations",
+      "severity": "error",
+      "owner": "Enterprise architect"
+    }
+  ]
+}

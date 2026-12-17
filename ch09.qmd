@@ -1,19 +1,434 @@
 # Testing architectural rules
 
-**Chapter outline** · Can a valid model still break an agreed design rule?
+A handbook author proposes a small addition to Fenmoor's model. When they find a typing error on a live handbook page, they sometimes fix it directly on the intranet web server, because waiting for the next publication feels excessive for one word. They suggest recording this honestly with a relationship from the author to the handbook website, labelled "uploads corrected pages to". The relationship kind is `writes`, the label is accurate, and `npx likec4 validate` reports the workspace as valid.
 
-## Scope
+Fenmoor's modelling standard says something different. Section 3 states that arrows show what really happens, and that people change the text that programs publish and do not change live pages directly. The proposed relationship is therefore either a true statement about a practice the standard forbids, or a modelling error. In both cases someone should notice before it is published. Validation will not notice, because the standard is Fenmoor's rule and not a rule of the LikeC4 language.
 
-Translate prose guidance into rules with scope, rationale, evidence, severity and owner. Distinguish a language error from a local policy breach. Define a small set of quality measures with explicit denominators. Implement the relationship rules from Chapter 5 as tests and separate checks on declarations from checks on running systems.
+This chapter turns Fenmoor's prose rules into records with an owner, a scope and a rationale, implements three of them as automated tests, and shows how a test failure leads back to the rule and the line that broke it. It also defines a few quality measures, which are reported with their denominators and never fail a run. The tests use the relationship rules from [Example 5.1](ch05.qmd#ex-5-1) and the key convention from [Example 5.3](ch05.qmd#ex-5-3). [Chapter 10](ch10.qmd) runs them on every proposed change.
 
-## Planned exercises
+## Language errors and policy breaches {#sec-ch09-kinds}
 
-**Example 9.1**  Turn a prose modelling standard into a rule record.
+LikeC4 checks that the source is well formed and that it means something in the LikeC4 language. A misspelt keyword, a reference to an element that does not exist, a relationship kind that the specification never declared and an unclosed brace are language errors. The workspace cannot be computed correctly while they remain, so the tools refuse it, and the scripts from [Chapter 6](ch06.qmd) stop before querying it.
 
-**Example 9.2**  Run language validation and a separate policy test on the same input.
+A policy breach is different in kind. The source is valid LikeC4 and the model computes, but it says something Fenmoor has agreed it should not say, or omits something Fenmoor has agreed it must say. The language has no way to know about such agreements. Testing for this book established several cases with likec4 1.62.0. A relationship kind declared in the specification does not restrict which kinds of element it may join. Metadata keys need no declaration, so a misspelt key is simply a different key. Two elements may carry the same `key` value. A dynamic view may show a step for which no relationship exists. All of these validate.
 
-**Example 9.3**  Introduce a prohibited relationship in a test copy and explain the exact failure path.
+| Claim about the model | Checked by LikeC4 | Checked by a local test | Needs evidence from outside the model |
+|---|---|---|---|
+| Every referenced element exists | Yes | | |
+| Every relationship kind used is declared | Yes | | |
+| A `writes` relationship starts at a container | | Yes, FEN-R-01 | |
+| Every relationship has a kind | | Yes, FEN-R-02 | |
+| No two systems share a register key | | Yes, FEN-R-03 | |
+| The key exists in the application register | | Possible, against an export of the register | The register |
+| Authors never edit the live site | | | Server access logs and the publication log |
 
-## What to check
+: Which claims are checked where {#tbl-ch09-claims}
 
-The test rejects the breach, accepts the corrected model and names the violated rule. No claim about production follows from passing.
+The last row is the boundary that matters most. A test reads declarations. It can say that the model does not show an author writing to the live site. It cannot say that no author does. That claim needs evidence from the server, and this chapter makes no attempt to provide it.
+
+## Example 9.1 Turn a prose modelling standard into a rule record {#ex-9-1}
+
+The problem is that the standard is written for people. "People change the text that programs publish" is clear to a reader, but a test needs to know which relationships it applies to, what counts as a breach and what to report. A test written straight from the prose would embed someone's interpretation in code, where reviewers of the standard would never see it.
+
+The inputs are section 3 of Fenmoor's modelling standard, quoted in the record below, the glossary from Chapter 5 in `ch05/glossary.md` and the relationship rules in `ch05/relationship-rules.json`.
+
+The action is to write one record for each rule, with fields that answer the questions a reviewer would ask. Fenmoor keeps its records in `examples/rules/fenmoor-rules.json`.
+
+```json
+{
+  "$comment": "Fenmoor modelling rules (fictional). Each rule is checked by tests/policy.test.ts and named in its failure messages.",
+  "version": "2026-12-17",
+  "rules": [
+    {
+      "id": "FEN-R-01",
+      "title": "Relationship endpoints follow the relationship rules",
+      "source": "Fenmoor modelling standard, section 3: 'Arrows show what really happens. People change the text that programs publish. They do not change live pages directly.'",
+      "scope": "Every relationship in a Fenmoor workspace that declares a relationship kind",
+      "statement": "The kinds of a relationship's source and target must be listed for its relationship kind in relationship-rules.json",
+      "rationale": "A person shown writing to a published website hides the build and review steps that the handbook depends on, as Chapter 1 found",
+      "evidence": "The model declarations only. Says nothing about what people actually do on the servers",
+      "check": "declarations",
+      "severity": "error",
+      "owner": "Enterprise architect"
+    },
+    {
+      "id": "FEN-R-02",
+      "title": "Every relationship declares a kind",
+      "source": "Chapter 5 glossary",
+      "scope": "Every relationship in a Fenmoor workspace that uses the Chapter 5 vocabulary",
+      "statement": "Each relationship carries one of the kinds defined in glossary.md",
+      "rationale": "A relationship without a kind cannot be checked against FEN-R-01",
+      "evidence": "The model declarations only",
+      "check": "declarations",
+      "severity": "error",
+      "owner": "Enterprise architect"
+    },
+    {
+      "id": "FEN-R-03",
+      "title": "Register keys are present and unique",
+      "source": "Chapter 5 glossary",
+      "scope": "Every element of kind system or external",
+      "statement": "Each such element has a key metadata value, and no two elements share a key",
+      "rationale": "Keys are how a later revision, register or export finds the same element",
+      "evidence": "The model declarations only. Does not prove the key exists in the register",
+      "check": "declarations",
+      "severity": "error",
+      "owner": "Enterprise architect"
+    }
+  ]
+}
+```
+
+Each field does a separate job.
+
+| Field | Question it answers |
+|---|---|
+| `id` | How a failure, a review comment or a change request refers to the rule |
+| `title` | What the rule requires, in a line |
+| `source` | Where the rule comes from, quoted where it is prose |
+| `scope` | Which parts of which models the rule applies to |
+| `statement` | The testable form of the rule |
+| `rationale` | Why the rule exists, so that a request to relax it can be judged |
+| `evidence` | What a passing check does and does not show |
+| `check` | Whether the rule is checked on declarations in the model or on a running system |
+| `severity` | Whether a breach stops publication (`error`) or is reported for review (`warning`) |
+| `owner` | Who may change the rule and who decides on a request for an exception |
+
+: Fields of a rule record {#tbl-ch09-fields}
+
+The expected result is three records. FEN-R-01 carries the standard's sentence into its `source` and restates it in `statement` as a condition on kinds. The condition refers to `relationship-rules.json`, where the matrix from Chapter 5 says that `writes` may start only at a container. FEN-R-02 and FEN-R-03 come from the glossary.
+
+The interpretation concerns the fields that limit what the rule can claim. The `evidence` field of FEN-R-01 says that the check covers model declarations only and says nothing about what people do on the servers. The `check` field records the same distinction in one word, `declarations`. These fields stop a passing test from being reported as more than it is. If Fenmoor later adds a check on the web server's logs, it would be a separate rule with `check` set to something like `running system`, a different owner and different evidence.
+
+The `rationale` field earns its place when someone asks for an exception. The author's request in the opening is such a case. The rationale says that a person shown writing to the published site hides the build and review steps that the handbook depends on, which [Chapter 1](ch01.qmd) found to be the case for the original publication process. Whoever decides on the exception can weigh the request against that reason, rather than against the wording of a test.
+
+The rule records and the tests are linked by the rule id. A test names the rule in its title and at the start of every failure message. Changing a rule therefore means changing its record and its test together, in the same reviewed change.
+
+## Example 9.2 Run language validation and a policy test on the same input {#ex-9-2}
+
+The problem is to see the two kinds of check side by side, so that you know which one failed when something fails, and what each one's silence means.
+
+The inputs are the `ch05` workspace, the duplicate-key fixture from [Example 5.3](ch05.qmd#ex-5-3) in `fixtures/ch05-duplicate`, and the test file `examples/tests/policy.test.ts`.
+
+The tests use Vitest, a test runner for JavaScript and TypeScript. The scripts in earlier chapters print results and set an exit code, which is enough for one check. A test runner adds named tests, a report that says which named test failed and why, and an exit code that automation can act on. Vitest runs TypeScript test files directly. Version 5.1.2 is pinned in `examples/package.json`, and `npm ci` installs it with the other packages listed in [Chapter 3](ch03.qmd).
+
+```typescript
+// tests/policy.test.ts
+// Examples 9.2 and 9.3. Checks a workspace against the Fenmoor rules in
+// rules/fenmoor-rules.json. Each failure message starts with the rule id.
+//
+// Usage:  npx vitest run                         (checks ch05)
+//         WORKSPACE=<folder> npx vitest run      (Linux and macOS shells)
+//         $env:WORKSPACE='<folder>'; npx vitest run   (PowerShell)
+//
+// The tests read declarations. Passing them says nothing about the systems
+// the model describes.
+
+import { readFileSync } from 'node:fs'
+import { beforeAll, describe, expect, test } from 'vitest'
+import { LikeC4 } from 'likec4'
+
+const workspace = process.env.WORKSPACE ?? 'ch05'
+const matrix: { rules: { kind: string; sources: string[]; targets: string[] }[] } =
+  JSON.parse(readFileSync('ch05/relationship-rules.json', 'utf8'))
+
+// Loaded once for all tests. A language error fails here, before any policy
+// test runs, so a policy failure always refers to a valid model.
+let model: Awaited<ReturnType<LikeC4['computedModel']>>
+beforeAll(async () => {
+  const likec4 = await LikeC4.fromWorkspace(workspace, { printErrors: false })
+  const errors = likec4.getErrors().map(e => `${e.sourceFsPath}:${e.line + 1} ${e.message}`)
+  expect(errors, `language errors in ${workspace}`).toEqual([])
+  model = await likec4.computedModel()
+  likec4.dispose()
+  expect([...model.elements()].length, `no elements in ${workspace}`).toBeGreaterThan(0)
+})
+
+const describeRelationship = (r: { source: { id: string }; target: { id: string }; kind: string | null; title: string | null }) =>
+  `${r.source.id} -[${r.kind ?? ''}]-> ${r.target.id} '${r.title ?? ''}'`
+
+describe(`Fenmoor rules for ${workspace}`, () => {
+  test('FEN-R-02 every relationship declares a kind', () => {
+    const missing = [...model.relationships()]
+      .filter(r => !r.kind)
+      .map(r => `FEN-R-02 ${describeRelationship(r)}: no relationship kind`)
+    expect(missing).toEqual([])
+  })
+
+  test('FEN-R-01 relationship endpoints follow the relationship rules', () => {
+    const violations: string[] = []
+    for (const r of model.relationships()) {
+      if (!r.kind) continue // reported by FEN-R-02
+      const rule = matrix.rules.find(m => m.kind === r.kind)
+      if (!rule) {
+        violations.push(`FEN-R-01 ${describeRelationship(r)}: kind '${r.kind}' has no rule`)
+        continue
+      }
+      if (!rule.sources.includes(r.source.kind)) {
+        violations.push(`FEN-R-01 ${describeRelationship(r)}: source kind '${r.source.kind}' not permitted for '${r.kind}' (allowed: ${rule.sources.join(', ')})`)
+      }
+      if (!rule.targets.includes(r.target.kind)) {
+        violations.push(`FEN-R-01 ${describeRelationship(r)}: target kind '${r.target.kind}' not permitted for '${r.kind}' (allowed: ${rule.targets.join(', ')})`)
+      }
+    }
+    expect(violations).toEqual([])
+  })
+
+  test('FEN-R-03 register keys are present and unique', () => {
+    const problems: string[] = []
+    const holders = new Map<string, string[]>()
+    for (const e of model.elements()) {
+      if (e.kind !== 'system' && e.kind !== 'external') continue
+      const key = e.getMetadata()['key']
+      if (typeof key !== 'string') {
+        problems.push(`FEN-R-03 ${e.id}: no key`)
+        continue
+      }
+      holders.set(key, [...(holders.get(key) ?? []), e.id])
+    }
+    for (const [key, ids] of holders) if (ids.length > 1) problems.push(`FEN-R-03 ${key}: used by ${ids.join(', ')}`)
+    expect(problems).toEqual([])
+  })
+})
+```
+
+The file reads the workspace name from the environment variable `WORKSPACE`, so that the same tests can run against any workspace without editing the file. `beforeAll` loads the workspace once for all three tests. It fails if the workspace has language errors or no elements, which guarantees that a policy failure always refers to a model that LikeC4 itself accepts. Each test collects every breach into a list and then expects the list to be empty. Collecting first means that one run reports every breach, not just the first.
+
+The action is to run both checks on `ch05`, then both on the duplicate-key fixture.
+
+```text
+npx likec4 validate ch05
+npx vitest run
+```
+
+Without `WORKSPACE`, the tests check `ch05`. Validation reports a valid workspace, as in Chapter 5, and the tests pass.
+
+```text
+
+ RUN  v5.1.2 /path/to/examples
+
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  17:12:03
+   Duration  886ms (import 50%, tests 47%, transform 1%, worker 1%)
+```
+
+The path on the `RUN` line is your own `examples` folder. Now run the tests on the fixture. In a Linux or macOS shell, set the variable on the same line as the command.
+
+```text
+WORKSPACE=fixtures/ch05-duplicate npx vitest run
+```
+
+In PowerShell, set it first and clear it afterwards.
+
+```text
+$env:WORKSPACE='fixtures/ch05-duplicate'; npx vitest run
+Remove-Item Env:WORKSPACE
+```
+
+```text
+
+ RUN  v5.1.2 /path/to/examples
+
+ ❯ tests/policy.test.ts (3 tests | 1 failed) 359ms
+   ❯ Fenmoor rules for fixtures/ch05-duplicate (3)
+     × FEN-R-03 register keys are present and unique 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy.test.ts > Fenmoor rules for fixtures/ch05-duplicate > FEN-R-03 register keys are present and unique
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "FEN-R-03 FEN-APP-0117: used by itsm, itsm.knowledgeBase",
++ ]
+
+ ❯ tests/policy.test.ts:75:22
+     73|     }
+     74|     for (const [key, ids] of holders) if (ids.length > 1) problems.pus…
+     75|     expect(problems).toEqual([])
+       |                      ^
+     76|   })
+     77| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  17:12:06
+   Duration  870ms (tests 49%, import 48%, transform 2%, worker 1%)
+```
+
+The expected result is a valid workspace from `likec4 validate` for both inputs, which Chapter 5 already showed for the fixture, and a failing test named FEN-R-03 for the fixture only. The test exits with code 1, so `npm run policy`, which runs `vitest run`, also exits with code 1.
+
+The interpretation is that the two checks answer different questions about the same files, and both answers are correct. LikeC4 says the fixture is a well-formed model. The policy test says it breaks Fenmoor's rule that keys are unique. The failure message gives the rule id, the key and both identifiers that hold it, so a reader can go straight to the elements without reading the test code. The `check-keys.ts` script from Chapter 5 makes the same check. The test adds a standard report format and a place in the automated run that [Chapter 10](ch10.qmd) builds.
+
+## Example 9.3 Introduce a prohibited relationship and follow the failure path {#ex-9-3}
+
+The problem is the author's proposal from the opening. You need to see that the test rejects it, read exactly how the failure is reported, and confirm that the test accepts the model again once the relationship is removed.
+
+The input is `examples/fixtures/ch09-breach`, a test fixture that copies the `ch05` workspace and adds one line. Its header labels it as a fixture that breaks FEN-R-01, so that nobody mistakes it for evidence about Fenmoor.
+
+```text
+// TEST FIXTURE for Example 9.3. Deliberately breaks rule FEN-R-01: the author
+// is shown writing straight to the published website. Fenmoor is fictional.
+...
+  author -[writes]-> handbook.site 'uploads corrected pages to'
+```
+
+The action is to validate the fixture, run the tests on it, and then repeat on a corrected copy.
+
+```text
+npx likec4 validate fixtures/ch09-breach
+WORKSPACE=fixtures/ch09-breach npx vitest run
+```
+
+Validation reports `✓ Valid (3 files)`. The tests fail.
+
+```text
+
+ RUN  v5.1.2 /path/to/examples
+
+ ❯ tests/policy.test.ts (3 tests | 1 failed) 342ms
+   ❯ Fenmoor rules for fixtures/ch09-breach (3)
+     × FEN-R-01 relationship endpoints follow the relationship rules 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy.test.ts > Fenmoor rules for fixtures/ch09-breach > FEN-R-01 relationship endpoints follow the relationship rules
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "FEN-R-01 author -[writes]-> handbook.site 'uploads corrected pages to': source kind 'person' not permitted for 'writes' (allowed: container)",
++ ]
+
+ ❯ tests/policy.test.ts:59:24
+     57|       }
+     58|     }
+     59|     expect(violations).toEqual([])
+       |                        ^
+     60|   })
+     61|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  17:12:05
+   Duration  892ms (import 52%, tests 46%, transform 1%, worker 1%)
+```
+
+Follow the failure from the top. Vitest names the file and the group, `Fenmoor rules for fixtures/ch09-breach`, which tells you which workspace was checked. Two of three tests passed, so the model loaded without language errors and every relationship has a kind. The failing test is FEN-R-01. Its message lists one breach, which names the relationship in the same `source -[kind]-> target 'label'` form used throughout the book, gives the kind of the source, `person`, and lists the kinds allowed to start a `writes` relationship, `container` only. The last part points to line 59 of the test file, where the expectation of an empty list failed. Line 59 is where the check is enforced. The rule itself is in `rules/fenmoor-rules.json` under FEN-R-01, and the offending declaration is the last relationship in the fixture's `model.c4`.
+
+The breach is easy to miss in a diagram. Generate the views of the fixture and of `ch05` with `npx likec4 gen mermaid` and compare them. The context view is identical in both, because LikeC4 merges the author's relationships to the handbook system into one arrow labelled `[...]`, and the new relationship joins the merged arrow without changing it. Only the authoring view, which includes `handbook.site` itself, shows the new arrow. A reviewer who looked only at the context view would have approved the change.
+
+Now correct the copy. Copy the fixture to `scratch/ch09`, delete the line with `uploads corrected pages to` from `scratch/ch09/model.c4`, and run the tests on the copy.
+
+```text
+cp -r fixtures/ch09-breach scratch/ch09
+WORKSPACE=scratch/ch09 npx vitest run
+```
+
+```text
+
+ RUN  v5.1.2 /path/to/examples
+
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  17:02:23
+   Duration  768ms (import 51%, tests 47%, transform 1%, worker 1%)
+```
+
+The expected result is one failure on the fixture, naming FEN-R-01 and the relationship, and three passing tests on the corrected copy.
+
+The interpretation has three parts. First, the test did what validation could not, and it named the rule, so the author knows which part of the standard to read and who owns it. Second, the correction was to the model, because Fenmoor's standard stands. If the practice of editing live pages is real, deleting the arrow hides it. The honest responses are to stop the practice or to ask the rule's owner, the enterprise architect, for a change to the standard, and the rule record supplies the rationale for that discussion. Third, a passing run says that the declarations conform to the rules. It does not say that authors never edit the live site. No claim about production follows from these tests.
+
+## Quality measures with explicit denominators {#sec-ch09-measures}
+
+Some properties of a model are worth tracking without making them rules. Fenmoor wants every keyed element to have a review date, but an element whose steward has not yet confirmed it is not an error. It is work outstanding. A test that failed on it would either block every publication until all stewards replied, or be switched off.
+
+A measure reports such a property as a count and a population, with the elements that fall short. The population matters as much as the count. "One element has a review date" means nothing until you know whether one of four or one of four hundred was expected. The script `examples/scripts/quality.ts` reports four measures for a workspace and never fails.
+
+```typescript
+// scripts/quality.ts
+// Chapter 9. Reports a few quality measures, each with its numerator,
+// denominator and the identifiers that fall short. Measures inform review.
+// They are not rules and they never fail the run.
+//
+// Usage:  node scripts/quality.ts <workspace>
+
+import { loadModel, metadataText } from './load.ts'
+
+const workspace = process.argv[2] ?? 'ch05'
+const model = await loadModel(workspace)
+const elements = [...model.elements()]
+const keyed = elements.filter(e => e.kind === 'system' || e.kind === 'external')
+
+type Element = (typeof elements)[number]
+
+function measure(name: string, population: Element[], passes: (e: Element) => boolean) {
+  const short = population.filter(e => !passes(e)).map(e => e.id).sort()
+  const count = population.length - short.length
+  console.log(`${name}: ${count} of ${population.length}`)
+  if (short.length > 0) console.log(`  not yet: ${short.join(', ')}`)
+}
+
+measure('Elements with a description', elements, e => (e.description.text ?? '').trim() !== '')
+measure('Keyed elements with a named steward', keyed, e => !!metadataText(e, 'steward'))
+measure('Keyed elements with a review date (not unknown)', keyed,
+  e => /^\d{4}-\d{2}-\d{2}$/.test(metadataText(e, 'reviewed') ?? ''))
+measure('Keyed elements with a known source revision', keyed,
+  e => (metadataText(e, 'sourceRevision') ?? 'unknown') !== 'unknown')
+```
+
+```text
+node scripts/quality.ts ch05
+```
+
+```text
+Elements with a description: 14 of 14
+Keyed elements with a named steward: 4 of 4
+Keyed elements with a review date (not unknown): 1 of 4
+  not yet: search, serviceDesk, survey
+Keyed elements with a known source revision: 3 of 4
+  not yet: survey
+```
+
+Each line states its population explicitly. Descriptions are measured over all 14 elements. Stewards, review dates and source revisions are measured over the 4 elements with register keys, because only those are expected to carry them. A review date must be a real date, so `unknown` does not count, which is why three keyed elements fall short. After the change in [Example 8.2](ch08.qmd#ex-8-2) is applied, the review date measure becomes 3 of 4, with only the survey supplier outstanding.
+
+Measures can mislead in a predictable way. Once a number is watched, people improve the number. "Elements with a description" reached 14 of 14 here, but a description of "TBC" would count. Keep the "not yet" lists in the report, so that reviewers look at the elements rather than the percentage, and treat a measure as a question to ask the stewards it names.
+
+## Declarations and running systems {#sec-ch09-running}
+
+Every check in this chapter reads the model. That is its strength, since it runs in a second on any copy, and its limit. The tests say that Fenmoor's model, as written, follows Fenmoor's rules. They cannot say that the systems behave as the model says.
+
+Evidence about running systems comes from the systems. The publication log in `case/publish.log` records three copies to the intranet server, and the dynamic view in [Example 4.3](ch04.qmd#ex-4-3) is drawn from it. A check that compared the log with the model, for example to confirm that every publication was made by the copy script, would be a check on a running system. It would need access to the log, a rule record with `check` set accordingly and an owner who can vouch for the log's completeness. This book does not build one. When you design such a check, keep it separate from the declaration tests, so that a reader of a test report can always tell which kind of claim passed.
+
+## Troubleshooting {#sec-ch09-troubleshooting}
+
+| Symptom | Likely cause | Remedy |
+|---|---|---|
+| `No test files found` | Vitest was run from a folder other than `examples` | Change to the `examples` folder |
+| `language errors in ...` in `beforeAll` | The workspace has LikeC4 errors, so no policy test ran | Run `npx likec4 validate` on the workspace and fix the errors first |
+| `no elements in ...` in `beforeAll` | The `WORKSPACE` value names a folder that does not exist or holds no model | Check the spelling and that the path is relative to `examples` |
+| The tests check `ch05` although you set `WORKSPACE` | In PowerShell the variable was set with Unix syntax, or in a different session | Use `$env:WORKSPACE='...'` in the same PowerShell window |
+| `kind 'x' has no rule` | A relationship kind was added to the specification without a row in `relationship-rules.json` | Add the row and its glossary entry in the same change, with the rule owner's approval |
+| A measure shows 0 of 0 | The workspace has no elements of the kinds in the population | Check that the workspace uses the Chapter 5 vocabulary |
+
+: Troubleshooting rule tests {#tbl-ch09-troubleshooting}
+
+## What to check {#sec-ch09-check}
+
+You have completed this chapter when you can show three rule records with an owner, scope, rationale and evidence for each, and explain which checks are made on declarations. On the same inputs, `likec4 validate` should accept the duplicate-key fixture and the breach fixture while the tests reject them, naming FEN-R-03 and FEN-R-01. The tests should pass on `ch05` and on the corrected copy of the breach fixture. You should be able to follow a failure from the test report to the rule record and to the line in the model, and to say why a passing run makes no claim about production.

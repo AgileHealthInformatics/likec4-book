@@ -1,0 +1,12 @@
+{
+  "$comment": "Fenmoor change request (fictional). Read by scripts/propose-metadata.ts in Example 8.1.",
+  "id": "CHG-2026-001",
+  "description": "Stewards for the service desk and the infrastructure team confirmed their external entries on 18 December 2026",
+  "requestedBy": "Digital services team",
+  "select": {
+    "kind": "external",
+    "metadata": { "reviewed": "unknown" },
+    "stewardIn": ["Service desk", "Infrastructure team"]
+  },
+  "set": { "reviewed": "2026-12-18" }
+}

@@ -1,0 +1,25 @@
+{
+  "$comment": "Who owns each area of the examples folder (fictional roles). Read by scripts/check-ownership.ts in Example 12.3. A file belongs to the area with the longest matching prefix. 'authority' says where the facts in that area are decided.",
+  "version": "2026-12-17",
+  "areas": [
+    { "prefix": "", "owner": "Architecture tooling maintainer", "authority": "This repository" },
+    { "prefix": "fenmoor/", "owner": "Digital services team", "authority": "This repository" },
+    { "prefix": "ch04/", "owner": "Digital services team", "authority": "This repository" },
+    { "prefix": "ch05/", "owner": "Digital services team", "authority": "This repository" },
+    { "prefix": "ch05/glossary.md", "owner": "Enterprise architect", "authority": "Fenmoor modelling standard" },
+    { "prefix": "ch05/relationship-rules.json", "owner": "Enterprise architect", "authority": "Fenmoor modelling standard" },
+    { "prefix": "rules/", "owner": "Enterprise architect", "authority": "Fenmoor modelling standard" },
+    { "prefix": "tests/", "owner": "Enterprise architect", "authority": "Fenmoor modelling standard" },
+    { "prefix": "ch07/", "owner": "Clinical systems team", "authority": "This repository" },
+    { "prefix": "ch07/records/", "owner": "Clinical systems team", "authority": "Clinical systems catalogue" },
+    { "prefix": "ch07/generated/", "owner": "Clinical systems team", "authority": "Generated from ch07/records. Change the records, never this folder" },
+    { "prefix": "ch11/", "owner": "Enterprise architect", "authority": "This repository" },
+    { "prefix": "ch12/", "owner": "Enterprise architect", "authority": "This repository" },
+    { "prefix": "ch12/ea-export.json", "owner": "Architecture team", "authority": "EA package Clinical systems" },
+    { "prefix": "ch12/records.json", "owner": "Architecture team", "authority": "Generated from ch12/ea-export.json by scripts/ea-to-records.ts" },
+    { "prefix": "ch12/generated/", "owner": "Architecture team", "authority": "Generated from ch12/records.json. Change the EA package, never this folder" },
+    { "prefix": "case/", "owner": "Digital services team", "authority": "Evidence files. Never edited" },
+    { "prefix": "changes/", "owner": "Enterprise architect", "authority": "Change requests as raised" },
+    { "prefix": "fixtures/", "owner": "Architecture tooling maintainer", "authority": "Test fixtures. Not evidence" }
+  ]
+}

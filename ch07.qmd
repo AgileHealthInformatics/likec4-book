@@ -309,11 +309,13 @@ The generator is the longest script in the book so far. Read it in the order it 
 // Examples 7.2 and 7.3. Generates LikeC4 source for the clinical systems
 // catalogue and reports what happened to every record, by key.
 //
-// Usage:  node scripts/generate-catalogue.ts <records.json> <workspace> [--write]
+// Usage:  node scripts/generate-catalogue.ts <records.json> <workspace> [--write | --check]
 //         Without --write the run is a dry run and changes no file.
+//         With --check (Chapter 10) a run that would write anything fails.
 // Writes: <workspace>/generated/catalogue.c4 and <workspace>/generated/manifest.json
 //         Never touches any other file in the workspace.
-// Exit:   0 on success, 1 if any record is rejected (nothing is written).
+// Exit:   0 on success, 1 if any record is rejected (nothing is written),
+//         or with --check if the generated files are out of date.
 
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -325,7 +327,8 @@ import { buildCatalogue } from './catalogue/build.ts'
 
 const args = process.argv.slice(2)
 const write = args.includes('--write')
-const [recordsPath = 'ch07/records/catalogue.json', workspace = 'ch07'] = args.filter(a => a !== '--write')
+const check = args.includes('--check')
+const [recordsPath = 'ch07/records/catalogue.json', workspace = 'ch07'] = args.filter(a => !a.startsWith('--'))
 
 const catalogue: Catalogue = JSON.parse(readFileSync(recordsPath, 'utf8'))
 const { elements, relationships, outcomes } = checkCatalogue(catalogue)
@@ -397,15 +400,15 @@ const generated = header + generate(builder.build()) + '\n'
 // is caught here rather than in the next person's validation run. The
 // LikeC4 formatter is then applied so that 'likec4 format --check' accepts
 // the file and a later formatting run cannot change it.
-const check = await LikeC4.fromSource(generated, { printErrors: false })
-if (check.hasErrors()) {
-  for (const error of check.getErrors()) console.error(`generated line ${error.line + 1}: ${error.message}`)
-  await check.dispose()
+const loaded = await LikeC4.fromSource(generated, { printErrors: false })
+if (loaded.hasErrors()) {
+  for (const error of loaded.getErrors()) console.error(`generated line ${error.line + 1}: ${error.message}`)
+  await loaded.dispose()
   console.error('The generated source is invalid. Nothing was written.')
   process.exit(1)
 }
-const text = [...(await check.format()).values()][0] ?? generated
-await check.dispose()
+const text = [...(await loaded.format()).values()][0] ?? generated
+await loaded.dispose()
 const manifestText = JSON.stringify(next, null, 2) + '\n'
 
 // Git on Windows may check text files out with CRLF line endings. Compare
@@ -420,6 +423,9 @@ const pending = [
 
 if (pending.length === 0) {
   console.log('Generated files are already up to date. Nothing to write.')
+} else if (check) {
+  console.error(`Out of date: ${pending.join(', ')}. Run with --write and commit the result.`)
+  process.exit(1)
 } else if (!write) {
   console.log(`Dry run. Would write: ${pending.join(', ')}`)
 } else {

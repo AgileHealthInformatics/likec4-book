@@ -1,19 +1,797 @@
 # From Sparx EA to LikeC4
 
-**Chapter outline** · How can an EA repository remain authoritative for selected facts?
+Fenmoor's architecture team keeps its view of the clinical systems in a Sparx Enterprise Architect repository, in a package called "Clinical systems". The package holds application components, an application service, information flows and a few other relationships, drawn in ArchiMate diagrams that the team uses in design reviews. The team has no wish to move that work out of EA. It would like the same facts to reach the LikeC4 model that is published beside the handbook, so that the clinical systems in the published model match what the architects maintain, without anyone copying them by hand.
 
-## Scope
+The request raises a question that is more about authority than about tooling. If EA remains where the architects record clinical systems, then for those facts EA is the source and the LikeC4 model holds a derived copy. Which facts are selected, what happens to the ones that LikeC4's vocabulary cannot express, and who decides when the two disagree? There is a second source in play as well. [Chapter 7](ch07.qmd) already generates the same systems from the clinical systems team's catalogue, and two generators for one set of facts need a rule about which of them is authoritative.
 
-Start from the EA package in which Fenmoor's architecture team records its clinical systems and export GUIDs, types, stereotypes, notes and connectors. Pass the export through the Chapter 7 contract. Contrast UML and ArchiMate semantics with the LikeC4 vocabulary and record semantic loss. Address ownership across teams, archived releases and maintenance after tool upgrades. The process writes nothing back to EA.
+This chapter takes a fictional export of the EA package through the exchange contract from Chapter 7 without needing EA to run, records every mapping decision in a register that the conversion script reads, and compares the result with the catalogue-generated model. It then archives a release of the result, reproduces it from the archive and assigns an owner to every area of the model. Throughout, the process runs one way. It reads an export and writes LikeC4 source. Nothing is written back to EA.
 
-## Planned exercises
+## What EA keeps and what LikeC4 receives {#sec-ch12-authority}
 
-**Example 12.1**  Run the supplied fictional EA export through the generator without requiring EA.
+An EA repository and a LikeC4 workspace hold models in different ways, and an export must not carry assumptions from one to the other. In EA, elements and connectors are objects in a database, reached through an object model and changed in place. Each has a GUID, which identifies it across EA model files. Types and stereotypes classify it according to UML and whichever profiles are installed. In LikeC4, a model is text in files under version control. Elements have identifiers that people choose, their kinds come from the workspace's specification, and every change is an edit that can be reviewed.
 
-**Example 12.2**  Build a mapping register naming the source construct, target, transformation and semantic loss for each decision.
+Three consequences follow for Fenmoor. The GUID is evidence of where a fact came from, but it is not the element's identity in the LikeC4 model, since the same system could be recorded in two EA files or re-created after a repository migration. Fenmoor's durable identity is the register key from [Chapter 5](ch05.qmd), which the architects record in EA as a tagged value. A stereotype is not a LikeC4 kind, and each one needs a decision about what, if anything, it becomes. The export is a file, so the conversion can be run, tested and reviewed by people who have no EA licence.
 
-**Example 12.3**  Reproduce an archived release and assign ownership of each model area.
+The selected facts are the application components that carry register keys, and the information flows between them. EA keeps everything else, including the ArchiMate layering, the services, the composition of systems into parts and the diagrams. The LikeC4 model receives the selected facts through the Chapter 7 contract and generator, so the same checks apply to them as to the catalogue.
 
-## What to check
+## The export {#sec-ch12-export}
 
-Every in-scope element and connector is mapped, excluded with reason or reported for review.
+The export in `examples/ch12/ea-export.json` is fictional test material. No EA repository was used to make it. Its field names and type values follow the EA object model as documented by Sparx Systems for the [Element](https://sparxsystems.com/enterprise_architect_user_guide/17.2/element2.html) and [Connector](https://sparxsystems.com/enterprise_architect_user_guide/17.2/connector2_2.html) classes. An element has an `ElementGUID`, a `Name`, a `Type` such as `Component` or `Class`, a primary `Stereotype`, a `Status` such as Proposed or Approved, `Notes` and a collection of tagged values. A connector has a `ConnectorGUID`, a `Type` such as `InformationFlow` or `Realization`, a `Stereotype`, a `Direction` and tagged values. EA identifies a connector's ends by `ClientID`, the element at the source end, and `SupplierID`, the element at the target end. Those are local numbers within one repository, so the export gives the GUIDs of the two ends instead, as `ClientGUID` and `SupplierGUID`.
+
+The stereotype names in the export resemble ArchiMate concept names but are illustrative. They have not been checked against any EA profile, and a real export would use whatever names Fenmoor's installed profile defines. The mapping register is where such names are matched, so a real export with different names needs changes to the register, not to the script.
+
+How the export is produced from EA is outside this book. A script inside EA, or a query against the repository database, can write a file of this shape. What matters here is that the file is the boundary. It is produced by the architecture team, it is dated, and everything after it can be checked without EA.
+
+## Example 12.1 Run the fictional EA export through the generator {#ex-12-1}
+
+The problem is to turn the EA package into LikeC4 source using the generator from Chapter 7, and to know what happened to every element and connector in the package.
+
+The inputs are four files in `examples/ch12`. The export lists ten elements and ten connectors.
+
+```json
+{
+  "$comment": "FICTIONAL TEST MATERIAL for Chapter 12. An export of one Enterprise Architect package as Fenmoor's architecture team might produce it. Field names and Type values follow the EA object model (Element and Connector). ClientID and SupplierID are local numbers in EA, so this export gives the GUIDs of the connector's ends instead. Stereotype names are illustrative and are not checked against any EA profile. No EA repository was used to make this file.",
+  "exportedFrom": "Fenmoor architecture repository (fictional)",
+  "package": { "Name": "Clinical systems", "PackageGUID": "{6B1D2C40-8F3E-4A51-9C77-0E5A4B2D9F10}" },
+  "exportedOn": "2026-12-15",
+  "elements": [
+    { "ElementGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C001}", "Name": "Electronic patient record", "Type": "Component",
+      "Stereotype": "ApplicationComponent", "Status": "Approved",
+      "Notes": "Main record of care for community patients",
+      "TaggedValues": { "RegisterKey": "FEN-APP-0003", "Steward": "Clinical systems team" } },
+    { "ElementGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C002}", "Name": "Booking and referrals", "Type": "Component",
+      "Stereotype": "ApplicationComponent", "Status": "Approved",
+      "Notes": "Appointments and referrals between Fenmoor services",
+      "TaggedValues": { "RegisterKey": "FEN-APP-0011", "Steward": "Clinical systems team" } },
+    { "ElementGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C003}", "Name": "Electronic prescribing", "Type": "Component",
+      "Stereotype": "ApplicationComponent", "Status": "Approved",
+      "Notes": "Prescribing and medicines administration records",
+      "TaggedValues": { "RegisterKey": "FEN-APP-0014", "Steward": "Medicines management team" } },
+    { "ElementGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C004}", "Name": "Pathology results viewer", "Type": "Component",
+      "Stereotype": "ApplicationComponent", "Status": "Approved",
+      "Notes": "Shows laboratory results to community clinicians",
+      "TaggedValues": { "RegisterKey": "FEN-APP-0021", "Steward": "Clinical systems team" } },
+    { "ElementGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C005}", "Name": "Acute trust laboratory system", "Type": "Component",
+      "Stereotype": "ApplicationComponent", "Status": "Approved",
+      "Notes": "Laboratory system run by the neighbouring acute trust",
+      "TaggedValues": { "RegisterKey": "FEN-SUP-0007", "Steward": "Clinical systems team", "Supplier": "Acute trust" } },
+    { "ElementGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C006}", "Name": "Community nursing scheduler", "Type": "Component",
+      "Stereotype": "ApplicationComponent", "Status": "Approved",
+      "Notes": "Plans daily visit lists for community nurses",
+      "TaggedValues": { "Steward": "Community services" } },
+    { "ElementGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C007}", "Name": "Patient portal", "Type": "Component",
+      "Stereotype": "ApplicationComponent", "Status": "Proposed",
+      "Notes": "Proposed online access for patients",
+      "TaggedValues": { "RegisterKey": "FEN-APP-0052", "Steward": "Digital services team" } },
+    { "ElementGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C008}", "Name": "Results reporting", "Type": "Class",
+      "Stereotype": "ApplicationService", "Status": "Approved",
+      "Notes": "The service through which results reach community clinicians",
+      "TaggedValues": {} },
+    { "ElementGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C009}", "Name": "Clinical document store", "Type": "Component",
+      "Stereotype": "ApplicationComponent", "Status": "Approved",
+      "Notes": "Part of the electronic patient record that holds letters and reports",
+      "TaggedValues": {} },
+    { "ElementGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C010}", "Name": "Note", "Type": "Note",
+      "Stereotype": "", "Status": "",
+      "Notes": "Flows reviewed with the clinical safety officer in November 2026",
+      "TaggedValues": {} }
+  ],
+  "connectors": [
+    { "ConnectorGUID": "{C0FFEE00-2D3A-4B5C-8E9F-1A2B3C4D5E01}", "Name": "sends referral outcomes to", "Type": "InformationFlow",
+      "Stereotype": "Flow", "Direction": "Source -> Destination",
+      "ClientGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C002}", "SupplierGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C001}",
+      "TaggedValues": { "RegisterKey": "FEN-REL-0001" } },
+    { "ConnectorGUID": "{C0FFEE00-2D3A-4B5C-8E9F-1A2B3C4D5E02}", "Name": "sends medication records to", "Type": "InformationFlow",
+      "Stereotype": "Flow", "Direction": "Source -> Destination",
+      "ClientGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C003}", "SupplierGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C001}",
+      "TaggedValues": { "RegisterKey": "FEN-REL-0002" } },
+    { "ConnectorGUID": "{C0FFEE00-2D3A-4B5C-8E9F-1A2B3C4D5E03}", "Name": "sends test results to", "Type": "InformationFlow",
+      "Stereotype": "Flow", "Direction": "Source -> Destination",
+      "ClientGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C005}", "SupplierGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C004}",
+      "TaggedValues": { "RegisterKey": "FEN-REL-0003" } },
+    { "ConnectorGUID": "{C0FFEE00-2D3A-4B5C-8E9F-1A2B3C4D5E04}", "Name": "files reports in", "Type": "InformationFlow",
+      "Stereotype": "Flow", "Direction": "Source -> Destination",
+      "ClientGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C004}", "SupplierGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C001}",
+      "TaggedValues": { "RegisterKey": "FEN-REL-0004" } },
+    { "ConnectorGUID": "{C0FFEE00-2D3A-4B5C-8E9F-1A2B3C4D5E05}", "Name": "sends allergy records to", "Type": "InformationFlow",
+      "Stereotype": "Flow", "Direction": "Source -> Destination",
+      "ClientGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C001}", "SupplierGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C003}",
+      "TaggedValues": { "RegisterKey": "FEN-REL-0005" } },
+    { "ConnectorGUID": "{C0FFEE00-2D3A-4B5C-8E9F-1A2B3C4D5E06}", "Name": "sends visit outcomes to", "Type": "InformationFlow",
+      "Stereotype": "Flow", "Direction": "Source -> Destination",
+      "ClientGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C006}", "SupplierGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C001}",
+      "TaggedValues": { "RegisterKey": "FEN-REL-0008" } },
+    { "ConnectorGUID": "{C0FFEE00-2D3A-4B5C-8E9F-1A2B3C4D5E07}", "Name": "", "Type": "Dependency",
+      "Stereotype": "Serving", "Direction": "Source -> Destination",
+      "ClientGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C001}", "SupplierGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C002}",
+      "TaggedValues": {} },
+    { "ConnectorGUID": "{C0FFEE00-2D3A-4B5C-8E9F-1A2B3C4D5E08}", "Name": "", "Type": "Realization",
+      "Stereotype": "Realization", "Direction": "Source -> Destination",
+      "ClientGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C004}", "SupplierGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C008}",
+      "TaggedValues": {} },
+    { "ConnectorGUID": "{C0FFEE00-2D3A-4B5C-8E9F-1A2B3C4D5E09}", "Name": "", "Type": "Aggregation",
+      "Stereotype": "Composition", "Direction": "Source -> Destination",
+      "ClientGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C001}", "SupplierGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C009}",
+      "TaggedValues": {} },
+    { "ConnectorGUID": "{C0FFEE00-2D3A-4B5C-8E9F-1A2B3C4D5E10}", "Name": "exchanges appointment data with", "Type": "Association",
+      "Stereotype": "", "Direction": "Unspecified",
+      "ClientGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C002}", "SupplierGUID": "{A1F0C3D2-1B44-4E0A-8D5C-3F2E91B7C006}",
+      "TaggedValues": {} }
+  ]
+}
+```
+
+The crosswalk records the LikeC4 identifier agreed for each register key. It is the same set of identifiers that the catalogue uses, so that elements generated from either source have the same names.
+
+```json
+{
+  "$comment": "Agreed LikeC4 identifiers for register keys (fictional). Read by scripts/ea-to-records.ts. The register key is the identity. EA GUIDs are recorded in reports as provenance only.",
+  "identifiers": {
+    "FEN-APP-0003": "epr",
+    "FEN-APP-0011": "booking",
+    "FEN-APP-0014": "eprescribing",
+    "FEN-APP-0021": "results",
+    "FEN-APP-0052": "portal",
+    "FEN-SUP-0007": "lab"
+  }
+}
+```
+
+The mapping register, `ch12/mapping-register.json`, is the subject of Example 12.2. The conversion script, `examples/scripts/ea-to-records.ts`, reads all three and writes records that meet the Chapter 7 contract.
+
+```typescript
+// scripts/ea-to-records.ts
+// Example 12.1. Turns an export of one Enterprise Architect package into
+// records that meet the Chapter 7 exchange contract. Every element and
+// connector receives one outcome from the mapping register: mapped,
+// excluded with a reason, or reported for review. Nothing is written back
+// to EA, and EA is not needed to run this.
+//
+// Usage:  node scripts/ea-to-records.ts <ea-export.json> <mapping-register.json> <crosswalk.json> <records.json>
+// Writes: the records file only. Generate model source from it with
+//         scripts/generate-catalogue.ts, exactly as in Chapter 7.
+// Exit:   0 when every item has an outcome, 1 otherwise.
+
+import { writeFileSync, readFileSync } from 'node:fs'
+import type { Catalogue, ElementRecord, RelationshipRecord } from './catalogue/contract.ts'
+import { fail } from './load.ts'
+
+type EaElement = {
+  ElementGUID: string; Name: string; Type: string; Stereotype: string; Status: string; Notes: string
+  TaggedValues: Record<string, string>
+}
+type EaConnector = {
+  ConnectorGUID: string; Name: string; Type: string; Stereotype: string; Direction: string
+  ClientGUID: string; SupplierGUID: string; TaggedValues: Record<string, string>
+}
+type Entry = {
+  id: string; for: 'element' | 'connector'; type: string; stereotype: string
+  action: 'map' | 'exclude' | 'review'; target?: string; reason?: string; reviewer: string
+}
+
+const [exportPath, registerPath, crosswalkPath, recordsPath] = process.argv.slice(2)
+if (!exportPath || !registerPath || !crosswalkPath || !recordsPath) {
+  fail('Usage: node scripts/ea-to-records.ts <ea-export.json> <mapping-register.json> <crosswalk.json> <records.json>')
+}
+const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'))
+const ea: { package: { Name: string }; exportedOn: string; elements: EaElement[]; connectors: EaConnector[] } = read(exportPath)
+const register: { entries: Entry[] } = read(registerPath)
+const identifiers: Record<string, string> = read(crosswalkPath).identifiers
+
+const ruleFor = (kind: Entry['for'], item: { Type: string; Stereotype: string }) =>
+  register.entries.find(e => e.for === kind && e.type === item.Type && e.stereotype === (item.Stereotype ?? ''))
+
+type Outcome = { item: string; name: string; outcome: 'mapped' | 'excluded' | 'review'; detail: string }
+const outcomes: Outcome[] = []
+const elements: ElementRecord[] = []
+const relationships: RelationshipRecord[] = []
+const keyOfGuid = new Map<string, string>() // GUID of a mapped element -> register key
+const nameOfGuid = new Map(ea.elements.map(e => [e.ElementGUID, e.Name]))
+// The last four characters of a GUID are enough to find the item in this export.
+const short = (guid: string) => guid.slice(-5, -1)
+
+// Elements.
+for (const element of ea.elements) {
+  const item = `element ${short(element.ElementGUID)}`
+  const rule = ruleFor('element', element)
+  const record = (outcome: Outcome['outcome'], detail: string) => outcomes.push({ item, name: element.Name, outcome, detail })
+  if (!rule) { record('review', `no register entry for ${element.Type} «${element.Stereotype}»`); continue }
+  if (rule.action === 'exclude') { record('excluded', `${rule.id}: ${rule.reason}`); continue }
+  if (rule.action === 'review') { record('review', `${rule.id}: ${rule.reason}`); continue }
+  const key = element.TaggedValues.RegisterKey
+  if (!key) { record('review', `${rule.id}: no RegisterKey, so it has no durable identity`); continue }
+  const id = identifiers[key]
+  if (!id) { record('review', `${rule.id}: no agreed LikeC4 identifier for ${key} in the crosswalk`); continue }
+  elements.push({
+    key,
+    id,
+    kind: key.startsWith('FEN-SUP-') ? 'external' : 'system',
+    title: element.Name,
+    description: element.Notes,
+    steward: element.TaggedValues.Steward ?? '',
+    status: ['Approved', 'Implemented'].includes(element.Status) ? 'approved' : 'draft',
+  })
+  keyOfGuid.set(element.ElementGUID, key)
+  record('mapped', `${rule.id}: ${key} as ${id}${element.Status === 'Approved' || element.Status === 'Implemented' ? '' : ` (status ${element.Status}, so draft)`}`)
+}
+
+// Connectors. A mapped connector keeps EA's direction: the client end is the
+// source and the supplier end is the target.
+for (const connector of ea.connectors) {
+  const ends = `${nameOfGuid.get(connector.ClientGUID) ?? connector.ClientGUID} to ${nameOfGuid.get(connector.SupplierGUID) ?? connector.SupplierGUID}`
+  const item = `connector ${short(connector.ConnectorGUID)}`
+  const name = `${connector.Type} «${connector.Stereotype}» ${ends}`
+  const rule = ruleFor('connector', connector)
+  const record = (outcome: Outcome['outcome'], detail: string) => outcomes.push({ item, name, outcome, detail })
+  if (!rule) { record('review', `no register entry for ${connector.Type} «${connector.Stereotype}»`); continue }
+  if (rule.action === 'exclude') { record('excluded', `${rule.id}: ${rule.reason}`); continue }
+  if (rule.action === 'review') { record('review', `${rule.id}: ${rule.reason}`); continue }
+  const from = keyOfGuid.get(connector.ClientGUID)
+  const to = keyOfGuid.get(connector.SupplierGUID)
+  const key = connector.TaggedValues.RegisterKey
+  if (!from || !to) { record('review', `${rule.id}: ${!from ? 'source' : 'target'} element was not mapped`); continue }
+  if (!key) { record('review', `${rule.id}: no RegisterKey`); continue }
+  if (connector.Direction !== 'Source -> Destination') { record('review', `${rule.id}: direction is ${connector.Direction}`); continue }
+  relationships.push({ key, from, to, kind: rule.target!, title: connector.Name, status: 'approved' })
+  record('mapped', `${rule.id}: ${key} ${from} -[${rule.target}]-> ${to}`)
+}
+
+const catalogue: Catalogue = {
+  source: `EA package ${ea.package.Name}`,
+  sourceRevision: ea.exportedOn,
+  elements,
+  relationships,
+}
+writeFileSync(recordsPath, JSON.stringify(catalogue, null, 2) + '\n')
+
+for (const o of outcomes) console.log(`${o.item}  ${o.outcome.padEnd(8)}  ${o.name}\n    ${o.detail}`)
+const total = ea.elements.length + ea.connectors.length
+const count = (outcome: string) => outcomes.filter(o => o.outcome === outcome).length
+console.log(`${total} items: ${count('mapped')} mapped, ${count('excluded')} excluded, ${count('review')} for review`)
+console.log(`Records written to ${recordsPath}. Nothing was written to EA.`)
+if (outcomes.length !== total) fail('Some items received no outcome. This is a fault in the script.')
+```
+
+For each element and connector, the script finds the first register entry whose `for`, `type` and `stereotype` match. An entry's action decides the outcome. `exclude` records the item as excluded with the entry's reason. `review` records it for review with the entry's reason. `map` converts it, but only if everything the conversion needs is present. An element needs a register key and an agreed identifier. A connector needs both ends mapped, a register key and a stated direction. Anything missing turns the outcome into review, with the reason. An item that matches no entry is also reported for review. Every item therefore receives exactly one outcome, and the script checks that the count of outcomes equals the count of items.
+
+A mapped connector keeps EA's direction, with the client end as source and the supplier end as target. An element's status of Approved or Implemented becomes `approved`. Anything else becomes `draft`, which the contract excludes.
+
+The action is to convert, generate and validate, and then compare the result with the catalogue-generated model.
+
+```text
+node scripts/ea-to-records.ts ch12/ea-export.json ch12/mapping-register.json ch12/crosswalk.json ch12/records.json
+```
+
+```text
+element C001  mapped    Electronic patient record
+    M-01: FEN-APP-0003 as epr
+element C002  mapped    Booking and referrals
+    M-01: FEN-APP-0011 as booking
+element C003  mapped    Electronic prescribing
+    M-01: FEN-APP-0014 as eprescribing
+element C004  mapped    Pathology results viewer
+    M-01: FEN-APP-0021 as results
+element C005  mapped    Acute trust laboratory system
+    M-01: FEN-SUP-0007 as lab
+element C006  review    Community nursing scheduler
+    M-01: no RegisterKey, so it has no durable identity
+element C007  mapped    Patient portal
+    M-01: FEN-APP-0052 as portal (status Proposed, so draft)
+element C008  excluded  Results reporting
+    M-02: Fenmoor's LikeC4 vocabulary has no service kind. The components that provide the service are modelled instead.
+element C009  review    Clinical document store
+    M-01: no RegisterKey, so it has no durable identity
+element C010  excluded  Note
+    M-03: A diagram annotation, not an architectural element. Its text stays in EA.
+connector 5E01  mapped    InformationFlow «Flow» Booking and referrals to Electronic patient record
+    M-04: FEN-REL-0001 FEN-APP-0011 -[sends]-> FEN-APP-0003
+connector 5E02  mapped    InformationFlow «Flow» Electronic prescribing to Electronic patient record
+    M-04: FEN-REL-0002 FEN-APP-0014 -[sends]-> FEN-APP-0003
+connector 5E03  mapped    InformationFlow «Flow» Acute trust laboratory system to Pathology results viewer
+    M-04: FEN-REL-0003 FEN-SUP-0007 -[sends]-> FEN-APP-0021
+connector 5E04  mapped    InformationFlow «Flow» Pathology results viewer to Electronic patient record
+    M-04: FEN-REL-0004 FEN-APP-0021 -[sends]-> FEN-APP-0003
+connector 5E05  mapped    InformationFlow «Flow» Electronic patient record to Electronic prescribing
+    M-04: FEN-REL-0005 FEN-APP-0003 -[sends]-> FEN-APP-0014
+connector 5E06  review    InformationFlow «Flow» Community nursing scheduler to Electronic patient record
+    M-04: source element was not mapped
+connector 5E07  review    Dependency «Serving» Electronic patient record to Booking and referrals
+    M-05: Serving points from the provider to the element served. Fenmoor has no relationship kind with that meaning, and turning it round into a 'uses' arrow is a decision about meaning, not a format change.
+connector 5E08  excluded  Realization «Realization» Pathology results viewer to Results reporting
+    M-06: Its target is an application service, which M-02 excludes.
+connector 5E09  excluded  Aggregation «Composition» Electronic patient record to Clinical document store
+    M-07: Structure inside a system is outside the catalogue model's scope. If it were in scope it would become nesting in the authored model, not a relationship.
+connector 5E10  review    Association «» Booking and referrals to Community nursing scheduler
+    M-08: An association states no direction, and every LikeC4 relationship has one. Someone who knows the interface must say which way information moves.
+20 items: 11 mapped, 4 excluded, 5 for review
+Records written to ch12/records.json. Nothing was written to EA.
+```
+
+```text
+node scripts/generate-catalogue.ts ch12/records.json ch12
+node scripts/generate-catalogue.ts ch12/records.json ch12 --write
+npx likec4 validate ch12
+```
+
+The first run is a dry run, which would write the two generated files. The companion files already contain them, so on your copy the generator reports every record as unchanged.
+
+```text
+Records: ch12/records.json (revision 2026-12-15)
+  FEN-APP-0003	accepted	unchanged
+  FEN-APP-0011	accepted	unchanged
+  FEN-APP-0014	accepted	unchanged
+  FEN-APP-0021	accepted	unchanged
+  FEN-APP-0052	excluded	status is draft
+  FEN-REL-0001	accepted	unchanged
+  FEN-REL-0002	accepted	unchanged
+  FEN-REL-0003	accepted	unchanged
+  FEN-REL-0004	accepted	unchanged
+  FEN-REL-0005	accepted	unchanged
+  FEN-SUP-0007	accepted	unchanged
+Accepted 10 (new 0, changed 0, unchanged 10), rejected 0, excluded 1, removed 0, records in file 11
+Generated files are already up to date. Nothing to write.
+```
+
+The workspace has an authored view file, `ch12/views.c4`, with the same catalogue view as Chapter 7, and validation reports two valid files. Now compare the two models by key.
+
+```text
+node scripts/compare-revisions.ts ch07 ch12
+```
+
+```text
+FEN-APP-0003 metadata.note: 'Discharge summaries to GP practices are not yet in the catalogue' -> ''
+FEN-APP-0003 metadata.source: 'Clinical systems catalogue' -> 'EA package Clinical systems'
+FEN-APP-0003 metadata.sourceRevision: '2026-12-10' -> '2026-12-15'
+FEN-APP-0011 metadata.source: 'Clinical systems catalogue' -> 'EA package Clinical systems'
+FEN-APP-0011 metadata.sourceRevision: '2026-12-10' -> '2026-12-15'
+FEN-APP-0014 metadata.source: 'Clinical systems catalogue' -> 'EA package Clinical systems'
+FEN-APP-0014 metadata.sourceRevision: '2026-12-10' -> '2026-12-15'
+FEN-APP-0021 metadata.source: 'Clinical systems catalogue' -> 'EA package Clinical systems'
+FEN-APP-0021 metadata.sourceRevision: '2026-12-10' -> '2026-12-15'
+FEN-SUP-0007 metadata.source: 'Clinical systems catalogue' -> 'EA package Clinical systems'
+FEN-SUP-0007 metadata.sourceRevision: '2026-12-10' -> '2026-12-15'
+```
+
+The expected result is twenty items accounted for, with eleven mapped, four excluded and five for review. The contract accepts ten records and excludes the proposed patient portal as a draft. The comparison reports no difference in any element's kind, title, description or steward, and no difference in any relationship.
+
+The interpretation begins with the comparison. The EA package and the catalogue describe the same systems and flows in the same words, and the generated models differ only in where they say their facts came from and the date of the source. The note on the electronic patient record is absent because it lives in the authored `notes.c4` of the Chapter 7 workspace, not in either source. For now the two sources agree. That agreement is the evidence Fenmoor needs before it chooses one of them as the authority, and the comparison is the check to run again whenever either source changes.
+
+The five items for review are the useful output. The community nursing scheduler is in EA, approved, with a steward and a flow to the electronic patient record, but it has no register key. In EA it is a well-formed element. In Fenmoor's model it has no durable identity, so it cannot enter, and its flow cannot enter either. The remedy is to register the system, not to invent a key in the conversion. The clinical document store is part of the patient record and has no key, which is consistent with the decision to leave internal structure in EA. The serving relationship and the undirected association are held back for reasons the register states.
+
+## Semantics, direction and loss {#sec-ch12-semantics}
+
+The mapping is not a format conversion. UML, ArchiMate and Fenmoor's vocabulary each give relationships a meaning and a direction, and the directions do not always agree. [Chapter 5 of the ArchiMate 3.1 specification](https://pubs.opengroup.org/architecture/archimate31-doc/chap05.html) defines the relationships used in the export.
+
+| ArchiMate relationship | Direction in ArchiMate | Nearest Fenmoor kind | Direction in Fenmoor | Decision |
+|---|---|---|---|---|
+| Flow | From the element that transfers to the element that receives | `sends` | From sender to receiver | Map, direction kept |
+| Serving | From the element that provides a service to the element served | `uses` | From the user to what it uses | Review, because the direction is reversed and the meanings differ |
+| Realization | From the more concrete element to the more abstract one it realises | None | | Exclude, with the services |
+| Composition | From the whole to its parts | Nesting of elements | | Exclude, with internal structure |
+| Association (undirected) | None stated | Any kind needs a direction | | Review |
+
+: ArchiMate relationships in the export and Fenmoor's vocabulary {#tbl-ch12-semantics}
+
+Flow and `sends` agree in meaning and direction, so the mapping preserves both. Serving is the instructive case. A serving relationship from the electronic patient record to booking and referrals says that the record provides something booking uses. Fenmoor's `uses` would put the arrow the other way, from booking to the record. Reversing the arrow is not wrong in itself, but it is a decision about meaning that changes what a reader of each diagram sees. Serving is also about behaviour offered, and `uses` in the Fenmoor glossary is about a person or external system using a website or system. Treating them as the same would carry an ArchiMate meaning into a kind that was defined for something else. The register therefore sends serving relationships to review, so that a named person decides each one and records the decision.
+
+Every decision loses something, and the register records what. Excluding the application service loses the distinction between a service and the component that provides it. Mapping a component to a system drops its ArchiMate layer. Information items carried by a flow are not carried into LikeC4. The loss is acceptable for the published model's purpose, which is to show staff which systems exchange records, but it means that the LikeC4 model cannot answer questions that only the EA model can, and nobody should try to answer them from it.
+
+## Example 12.2 Build a mapping register {#ex-12-2}
+
+The problem is to record each mapping decision where a reviewer can read it and where the conversion cannot depart from it.
+
+The input is the list of constructs that occur in the export, which the outcome report from Example 12.1 makes visible.
+
+The action is to write one register entry for each construct, naming the source construct, the target, the transformation, the semantic loss and the reviewer who owns the decision. Fenmoor's register is `examples/ch12/mapping-register.json`.
+
+```json
+{
+  "$comment": "Fenmoor mapping register for the EA export (fictional). Read by scripts/ea-to-records.ts. Each entry is one decision about a source construct. The first entry whose type and stereotype match an item decides its outcome. An item that matches no entry is reported for review.",
+  "version": "2026-12-17",
+  "owner": "Enterprise architect",
+  "entries": [
+    { "id": "M-01", "for": "element", "type": "Component", "stereotype": "ApplicationComponent",
+      "action": "map", "target": "system, or external when the register key starts FEN-SUP",
+      "transformation": "Name to title, Notes to description, tagged values RegisterKey to key and Steward to steward. Status Approved or Implemented becomes approved, anything else draft. The LikeC4 identifier comes from crosswalk.json.",
+      "semanticLoss": "The ArchiMate layer and aspect are dropped. Other tagged values, the GUID and the package path are not carried.",
+      "reviewer": "Enterprise architect" },
+    { "id": "M-02", "for": "element", "type": "Class", "stereotype": "ApplicationService",
+      "action": "exclude", "reason": "Fenmoor's LikeC4 vocabulary has no service kind. The components that provide the service are modelled instead.",
+      "semanticLoss": "The distinction between a service and the component that provides it is lost.",
+      "reviewer": "Enterprise architect" },
+    { "id": "M-03", "for": "element", "type": "Note", "stereotype": "",
+      "action": "exclude", "reason": "A diagram annotation, not an architectural element. Its text stays in EA.",
+      "semanticLoss": "None for the model. The note's text is not published.",
+      "reviewer": "Enterprise architect" },
+    { "id": "M-04", "for": "connector", "type": "InformationFlow", "stereotype": "Flow",
+      "action": "map", "target": "sends",
+      "transformation": "Client end to source, Supplier end to target, Name to title, tagged value RegisterKey to key. Direction is kept.",
+      "semanticLoss": "Information items conveyed by the flow are not carried.",
+      "reviewer": "Clinical systems team lead" },
+    { "id": "M-05", "for": "connector", "type": "Dependency", "stereotype": "Serving",
+      "action": "review", "reason": "Serving points from the provider to the element served. Fenmoor has no relationship kind with that meaning, and turning it round into a 'uses' arrow is a decision about meaning, not a format change.",
+      "semanticLoss": "Not mapped until decided.",
+      "reviewer": "Enterprise architect" },
+    { "id": "M-06", "for": "connector", "type": "Realization", "stereotype": "Realization",
+      "action": "exclude", "reason": "Its target is an application service, which M-02 excludes.",
+      "semanticLoss": "Which component realises which service is not shown in LikeC4.",
+      "reviewer": "Enterprise architect" },
+    { "id": "M-07", "for": "connector", "type": "Aggregation", "stereotype": "Composition",
+      "action": "exclude", "reason": "Structure inside a system is outside the catalogue model's scope. If it were in scope it would become nesting in the authored model, not a relationship.",
+      "semanticLoss": "Whole and part structure is lost.",
+      "reviewer": "Enterprise architect" },
+    { "id": "M-08", "for": "connector", "type": "Association", "stereotype": "",
+      "action": "review", "reason": "An association states no direction, and every LikeC4 relationship has one. Someone who knows the interface must say which way information moves.",
+      "semanticLoss": "Not mapped until decided.",
+      "reviewer": "Clinical systems team lead" }
+  ]
+}
+```
+
+In table form, which is how the register might appear in a design document, it reads as follows.
+
+| Entry | Source construct | Target | Transformation | Semantic loss | Reviewer |
+|---|---|---|---|---|---|
+| M-01 | Component «ApplicationComponent» | `system`, or `external` for a FEN-SUP key | Name, Notes, RegisterKey and Steward carried. Status Approved or Implemented to approved. Identifier from the crosswalk | Layer, aspect, other tagged values, GUID and package path | Enterprise architect |
+| M-02 | Class «ApplicationService» | Excluded | | Service distinct from its provider | Enterprise architect |
+| M-03 | Note | Excluded | | None for the model | Enterprise architect |
+| M-04 | InformationFlow «Flow» | `sends` | Client to source, supplier to target, Name to label, RegisterKey carried | Information items conveyed | Clinical systems team lead |
+| M-05 | Dependency «Serving» | Review | | Not mapped until decided | Enterprise architect |
+| M-06 | Realization | Excluded | | Which component realises which service | Enterprise architect |
+| M-07 | Aggregation «Composition» | Excluded | | Whole and part structure | Enterprise architect |
+| M-08 | Association, undirected | Review | | Not mapped until decided | Clinical systems team lead |
+
+: Fenmoor's mapping register for the EA export {#tbl-ch12-register}
+
+The expected result is a register in which every construct in the export has an entry, and a conversion run in which every item's outcome cites an entry by its identifier.
+
+The interpretation rests on the register being data the script reads. In many projects a mapping is described in a document and implemented separately in code, and the two drift. Here the description is the configuration. To change how a construct is treated, you change its entry, and the change appears in the review packet like any other change. The reviewer named in the entry is the person who approves it. A construct that appears in a later export without an entry is reported for review by default, so a new kind of connector cannot enter the model silently.
+
+The register cannot judge individual items. M-04 maps every information flow with a key, but it cannot know whether a particular flow is current. That remains the job of the architects who maintain EA, and the generated model is only as current as the export it came from. The `sourceRevision` on each element, `2026-12-15`, says how current that is.
+
+## Example 12.3 Reproduce an archived release and assign ownership {#ex-12-3}
+
+The problem has two parts. A model that has been published must be reproducible later, after people, files and tools have changed, so that a question about what the model said on a given date can be answered. And every area of the model must have an owner, so that a change to the EA package, the catalogue, the rules or the generated source has someone who can approve it.
+
+The inputs are the `ch12` workspace with its records, and the ownership file in `examples/rules/ownership.json`.
+
+The script `examples/scripts/release.ts` archives a release and later reproduces it.
+
+```typescript
+// scripts/release.ts
+// Example 12.3. Archives a release of one workspace and later checks that
+// the archive still reproduces the same model.
+//
+// Usage:  node scripts/release.ts archive <workspace> <records.json> <release id>
+//         node scripts/release.ts reproduce <release folder>
+// Writes: archive  -> releases/<release id>/ with a copy of every source file
+//                     and release.json (file hashes, model revision, versions)
+//         reproduce -> nothing outside a temporary folder that is removed
+// Exit:   0 when the archive is written, or when the reproduction matches.
+//         1 when anything differs.
+
+import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative } from 'node:path'
+import { fail, openWorkspace, sourceFingerprint } from './load.ts'
+
+const sha256 = (path: string) =>
+  createHash('sha256').update(readFileSync(path, 'utf8').replace(/\r\n/g, '\n')).digest('hex')
+
+function filesIn(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
+    const path = join(folder, entry.name)
+    return entry.isDirectory() ? filesIn(path) : [path]
+  }).sort()
+}
+
+// The tools that turn records into source. A release records their versions
+// and the hashes of the generator's own files, which are not archived because
+// the repository's history already keeps them.
+const generatorFiles = ['scripts/generate-catalogue.ts', 'scripts/catalogue/contract.ts', 'scripts/catalogue/build.ts']
+const versions = () => ({
+  likec4: JSON.parse(readFileSync('node_modules/likec4/package.json', 'utf8')).version as string,
+  node: process.version,
+  packageLock: sha256('package-lock.json'),
+  generator: createHash('sha256')
+    .update(generatorFiles.map(sha256).join(''))
+    .digest('hex'),
+})
+
+const [mode, ...args] = process.argv.slice(2)
+
+if (mode === 'archive') {
+  const [workspace, recordsPath, id] = args
+  if (!workspace || !recordsPath || !id) fail('Usage: node scripts/release.ts archive <workspace> <records.json> <release id>')
+  const folder = join('releases', id)
+  if (existsSync(folder)) fail(`${folder} already exists. A release is never overwritten.`)
+  const likec4 = await openWorkspace(workspace) // refuses a workspace with errors
+  likec4.dispose()
+
+  // The archive holds the workspace and the records it was generated from.
+  const sources = [...new Set([...filesIn(workspace), join(recordsPath)])].sort()
+  for (const file of sources) {
+    mkdirSync(join(folder, 'files', dirname(file)), { recursive: true })
+    cpSync(file, join(folder, 'files', file))
+  }
+  const release = {
+    release: id,
+    workspace,
+    records: recordsPath,
+    modelRevision: sourceFingerprint(workspace),
+    files: Object.fromEntries(sources.map(file => [file.replace(/\\/g, '/'), sha256(file)])),
+    versions: versions(),
+    archivedAt: new Date().toISOString(),
+  }
+  writeFileSync(join(folder, 'release.json'), JSON.stringify(release, null, 2) + '\n')
+  console.log(`Archived ${workspace} as ${id}: ${sources.length} files, model revision ${release.modelRevision}`)
+  console.log(`Written to ${folder}. Keep this folder read-only.`)
+} else if (mode === 'reproduce') {
+  const [folder] = args
+  if (!folder) fail('Usage: node scripts/release.ts reproduce <release folder>')
+  const release = JSON.parse(readFileSync(join(folder, 'release.json'), 'utf8'))
+  const problems: string[] = []
+  console.log(`Release ${release.release}, archived ${release.archivedAt}`)
+
+  // 1. The archived files are the files that were archived.
+  for (const [file, hash] of Object.entries(release.files as Record<string, string>)) {
+    const path = join(folder, 'files', file)
+    if (!existsSync(path)) problems.push(`missing from the archive: ${file}`)
+    else if (sha256(path) !== hash) problems.push(`changed since archiving: ${file}`)
+  }
+  console.log(`Archived files checked: ${Object.keys(release.files).length}`)
+
+  // 2. The tools are the ones the release was made with, or the difference is stated.
+  const now = versions()
+  for (const name of ['likec4', 'node', 'packageLock', 'generator'] as const) {
+    const same = now[name] === release.versions[name]
+    console.log(`${name}: ${same ? 'same as at release' : `${release.versions[name]} at release, ${now[name]} now`}`)
+  }
+
+  // 3. In a temporary copy, regenerate from the archived records and load the result.
+  const scratch = mkdtempSync(join(tmpdir(), 'reproduce-'))
+  cpSync(join(folder, 'files'), scratch, { recursive: true })
+  const workspace = join(scratch, release.workspace)
+  const records = join(scratch, release.records)
+  const generate = spawnSync(`node scripts/generate-catalogue.ts "${records}" "${workspace}" --check`, {
+    shell: true, encoding: 'utf8',
+  })
+  console.log(generate.status === 0
+    ? 'Generated source: reproduced exactly from the archived records'
+    : 'Generated source: differs from what the archived records produce now')
+  if (generate.status !== 0) problems.push(`regeneration differs:\n${generate.stderr.trim()}`)
+  const revision = sourceFingerprint(workspace)
+  console.log(`Model revision: ${revision === release.modelRevision ? 'matches' : 'differs'} (${revision})`)
+  if (revision !== release.modelRevision) problems.push('the model revision differs')
+  const likec4 = await openWorkspace(workspace)
+  likec4.dispose()
+  console.log(`Archived workspace loads without errors: ${relative(scratch, workspace)}`)
+  rmSync(scratch, { recursive: true, force: true })
+
+  for (const problem of problems) console.error(`problem: ${problem}`)
+  console.log(problems.length === 0 ? 'Reproduced.' : 'Not reproduced.')
+  process.exit(problems.length === 0 ? 0 : 1)
+} else {
+  fail('Usage: node scripts/release.ts archive <workspace> <records.json> <release id>\n' +
+    '       node scripts/release.ts reproduce <release folder>')
+}
+```
+
+Archiving copies the workspace and its records into `releases/<id>/files/` and writes `release.json` with a hash of every file, the model revision, and the versions of LikeC4, Node.js and the package lock. It also records a hash of the generator's own files, which are not archived because the repository's history keeps them. It refuses to overwrite an existing release. Reproduction checks every archived file against its hash, reports any difference in tool versions, then copies the archive to a temporary folder, runs the generator in `--check` mode against the archived records, recomputes the model revision and loads the workspace.
+
+The action is to archive, reproduce, and then test the reproduction on a damaged copy of the archive.
+
+```text
+node scripts/release.ts archive ch12 ch12/records.json 2026-12-a
+node scripts/release.ts reproduce releases/2026-12-a
+```
+
+```text
+Archived ch12 as 2026-12-a: 7 files, model revision 2:bd4fecef1685044e
+Written to releases/2026-12-a. Keep this folder read-only.
+Release 2026-12-a, archived 2026-12-17T17:13:01.318Z
+Archived files checked: 7
+likec4: same as at release
+node: same as at release
+packageLock: same as at release
+generator: same as at release
+Generated source: reproduced exactly from the archived records
+Model revision: matches (2:bd4fecef1685044e)
+Archived workspace loads without errors: ch12
+Reproduced.
+```
+
+The release record holds the hashes and versions.
+
+```json
+{
+  "release": "2026-12-a",
+  "workspace": "ch12",
+  "records": "ch12/records.json",
+  "modelRevision": "2:bd4fecef1685044e",
+  "files": {
+    "ch12/crosswalk.json": "b10c6862609057eca4f169f7a97a3c3c0a2018d5b58013785819ac9c88752afb",
+    "ch12/ea-export.json": "1c90deaf9774ecdc162a167528b04a7dc70b34b38433d76de9ce9d5ba9041b48",
+    "ch12/generated/catalogue.c4": "a2836168879cc30e0b89e7a77251b965a50be2f11c3263359c9a7c4beeaa8939",
+    "ch12/generated/manifest.json": "b2fc870f01dfc4752c505685c775c29372b7226f72926dab01d89c99521664d1",
+    "ch12/mapping-register.json": "12147fa1710d4590f20f9c9833a545af3a4efb8125c2d80e8b7e53af490f49fd",
+    "ch12/records.json": "7e463883607be4a7067119d446af8c962f9c845e05303a45c8d104a422492b66",
+    "ch12/views.c4": "f7ff5417b0f2ec570873d6f438e792e8a5fc70c393d2bbb71776527ada91c1cd"
+  },
+  "versions": {
+    "likec4": "1.62.0",
+    "node": "v24.24.0",
+    "packageLock": "7d42d0da8fc245fb810393afa8b91e43c64dc5e4897dcbe2081306e8c94113ee",
+    "generator": "da819ba33bfea48482f474ee700d782f0a2b8e5d12ec546bbc5c1cfeb3b133a8"
+  },
+  "archivedAt": "2026-12-17T17:13:01.318Z"
+}
+```
+
+Copy the release to `scratch/release-copy`, add a line to `scratch/release-copy/files/ch12/views.c4` and reproduce the copy. Then try to archive the same release identifier again.
+
+```text
+Release 2026-12-a, archived 2026-12-17T17:13:01.318Z
+Archived files checked: 7
+likec4: same as at release
+node: same as at release
+packageLock: same as at release
+generator: same as at release
+Generated source: reproduced exactly from the archived records
+Model revision: differs (2:0ca55cefb047c3e4)
+Archived workspace loads without errors: ch12
+problem: changed since archiving: ch12/views.c4
+problem: the model revision differs
+Not reproduced.
+releases/2026-12-a already exists. A release is never overwritten.
+```
+
+Ownership comes next. `examples/rules/ownership.json` lists areas of the examples folder by path prefix. Each names an owner and the authority for the facts in that area. A file belongs to the area with the longest matching prefix.
+
+```json
+{
+  "$comment": "Who owns each area of the examples folder (fictional roles). Read by scripts/check-ownership.ts in Example 12.3. A file belongs to the area with the longest matching prefix. 'authority' says where the facts in that area are decided.",
+  "version": "2026-12-17",
+  "areas": [
+    { "prefix": "", "owner": "Architecture tooling maintainer", "authority": "This repository" },
+    { "prefix": "fenmoor/", "owner": "Digital services team", "authority": "This repository" },
+    { "prefix": "ch04/", "owner": "Digital services team", "authority": "This repository" },
+    { "prefix": "ch05/", "owner": "Digital services team", "authority": "This repository" },
+    { "prefix": "ch05/glossary.md", "owner": "Enterprise architect", "authority": "Fenmoor modelling standard" },
+    { "prefix": "ch05/relationship-rules.json", "owner": "Enterprise architect", "authority": "Fenmoor modelling standard" },
+    { "prefix": "rules/", "owner": "Enterprise architect", "authority": "Fenmoor modelling standard" },
+    { "prefix": "tests/", "owner": "Enterprise architect", "authority": "Fenmoor modelling standard" },
+    { "prefix": "ch07/", "owner": "Clinical systems team", "authority": "This repository" },
+    { "prefix": "ch07/records/", "owner": "Clinical systems team", "authority": "Clinical systems catalogue" },
+    { "prefix": "ch07/generated/", "owner": "Clinical systems team", "authority": "Generated from ch07/records. Change the records, never this folder" },
+    { "prefix": "ch11/", "owner": "Enterprise architect", "authority": "This repository" },
+    { "prefix": "ch12/", "owner": "Enterprise architect", "authority": "This repository" },
+    { "prefix": "ch12/ea-export.json", "owner": "Architecture team", "authority": "EA package Clinical systems" },
+    { "prefix": "ch12/records.json", "owner": "Architecture team", "authority": "Generated from ch12/ea-export.json by scripts/ea-to-records.ts" },
+    { "prefix": "ch12/generated/", "owner": "Architecture team", "authority": "Generated from ch12/records.json. Change the EA package, never this folder" },
+    { "prefix": "case/", "owner": "Digital services team", "authority": "Evidence files. Never edited" },
+    { "prefix": "changes/", "owner": "Enterprise architect", "authority": "Change requests as raised" },
+    { "prefix": "fixtures/", "owner": "Architecture tooling maintainer", "authority": "Test fixtures. Not evidence" }
+  ]
+}
+```
+
+The script `examples/scripts/check-ownership.ts` lists how many files each area covers and reports any file that only the catch-all area covers outside the places where the tooling maintainer is the intended owner.
+
+```typescript
+// scripts/check-ownership.ts
+// Example 12.3. Lists the owner of every file under the examples folder, by
+// the area with the longest matching prefix in an ownership file, and reports
+// files that only the catch-all area covers.
+//
+// Usage:  node scripts/check-ownership.ts <ownership.json>
+// Exit:   0 when every file outside the catch-all has a named area, 1 otherwise.
+
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { fail } from './load.ts'
+
+type Area = { prefix: string; owner: string; authority: string }
+const [ownershipPath] = process.argv.slice(2)
+if (!ownershipPath) fail('Usage: node scripts/check-ownership.ts <ownership.json>')
+const areas: Area[] = JSON.parse(readFileSync(ownershipPath, 'utf8')).areas
+
+// Folders that hold installed packages or the output of a run, never sources.
+const skip = new Set(['node_modules', 'scratch', 'reports', 'site', 'releases', '.git'])
+function files(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
+    if (skip.has(entry.name)) return []
+    const path = join(folder, entry.name)
+    return entry.isDirectory() ? files(path) : [relative('.', path).replace(/\\/g, '/')]
+  })
+}
+
+// Files at the top of the folder and in scripts/ and ci/ belong to the
+// tooling maintainer by design. Anything else left with the catch-all is a gap.
+const tooling = (file: string) => !file.includes('/') || file.startsWith('scripts/') || file.startsWith('ci/')
+const counts = new Map<string, number>()
+const gaps: string[] = []
+for (const file of files('.').sort()) {
+  const area = areas
+    .filter(a => file.startsWith(a.prefix))
+    .sort((a, b) => b.prefix.length - a.prefix.length)[0]!
+  if (area.prefix === '' && !tooling(file)) gaps.push(file)
+  const label = `${area.owner} (${area.prefix || 'everything else'}): ${area.authority}`
+  counts.set(label, (counts.get(label) ?? 0) + 1)
+}
+for (const [label, count] of [...counts].sort()) console.log(`${String(count).padStart(3)}  ${label}`)
+for (const gap of gaps) console.log(`  no named area: ${gap}`)
+console.log(gaps.length === 0 ? 'Every file has a named owner.' : `${gaps.length} file(s) have no named area.`)
+process.exit(gaps.length === 0 ? 0 : 1)
+```
+
+```text
+node scripts/check-ownership.ts rules/ownership.json
+```
+
+```text
+  1  Architecture team (ch12/ea-export.json): EA package Clinical systems
+  2  Architecture team (ch12/generated/): Generated from ch12/records.json. Change the EA package, never this folder
+  1  Architecture team (ch12/records.json): Generated from ch12/ea-export.json by scripts/ea-to-records.ts
+ 33  Architecture tooling maintainer (everything else): This repository
+ 20  Architecture tooling maintainer (fixtures/): Test fixtures. Not evidence
+  2  Clinical systems team (ch07/): This repository
+  2  Clinical systems team (ch07/generated/): Generated from ch07/records. Change the records, never this folder
+  1  Clinical systems team (ch07/records/): Clinical systems catalogue
+  1  Digital services team (case/): Evidence files. Never edited
+  5  Digital services team (ch04/): This repository
+  3  Digital services team (ch05/): This repository
+  1  Digital services team (fenmoor/): This repository
+  1  Enterprise architect (ch05/glossary.md): Fenmoor modelling standard
+  1  Enterprise architect (ch05/relationship-rules.json): Fenmoor modelling standard
+  5  Enterprise architect (ch11/): This repository
+  3  Enterprise architect (ch12/): This repository
+  2  Enterprise architect (changes/): Change requests as raised
+  3  Enterprise architect (rules/): Fenmoor modelling standard
+  1  Enterprise architect (tests/): Fenmoor modelling standard
+Every file has a named owner.
+```
+
+The expected result is a release that reproduces, a damaged copy that does not, a refusal to overwrite, and an owner for every file. If you add a new folder, such as a workspace for a new chapter, the check reports each file in it as having no named area until the ownership file is updated.
+
+The interpretation of the release starts with what "reproduced" means here. The archived files are intact, the tools are the same, the generator turned the archived records into exactly the archived source, and the workspace has the archived model revision. The damaged copy failed on the file hash and on the model revision, and the message names the file. The generated source still reproduced, because the damage was to an authored file, which shows why the checks are separate. Each one rules out a different explanation for a difference.
+
+The record says what the reproduction depends on. It records the versions of the tools and the hash of the generator, so a later reproduction with different tools states the difference instead of hiding it. The archive folder is listed in `examples/.gitignore` for the companion files, because readers create their own. In practice keep releases where they cannot be changed, such as a tagged commit with the archive attached to it or a records store with retention controls. A Git tag on the commit that produced the release is the simplest companion, since it keeps the generator's code as it was.
+
+The ownership output makes the authority decisions visible. The catalogue's records belong to the clinical systems team, with the catalogue as authority. The EA export belongs to the architecture team, with the EA package as authority. Both generated folders are owned by the teams whose records produce them, with an explicit instruction never to edit them. While both sources agree, as Example 12.1 showed, this is enough. When they disagree, someone must decide which is authoritative for that fact, and the ownership file says who to ask. A reasonable division for Fenmoor would make the catalogue authoritative for which systems exist, their keys, titles and stewards, and the EA package authoritative for the flows between them, generating each kind of fact from its authority alone. That is a decision for Fenmoor's architects and catalogue owners. This book does not make it for them.
+
+## Maintenance after a tool upgrade {#sec-ch12-upgrades}
+
+Every component of this pipeline will change. LikeC4 releases often, Node.js has a regular release schedule, and EA's export format can change with a new EA version or a new profile. Each change is a moment when the published model could change without anyone changing a fact.
+
+Treat an upgrade as a change like any other, with its own branch and review.
+
+1. On a branch, update the pinned version in `examples/package.json` and run `npm install` to update `package-lock.json`.
+2. Run `node scripts/ci.ts`. A changed rule in the LikeC4 language, a renamed API or a formatting change in generated source shows up as a failed step with its log.
+3. Run `node scripts/release.ts reproduce` on the latest release. The version lines will report the difference. If the generated source no longer reproduces, the generator now writes something different from the same records, and the difference should be reviewed as a change to the model.
+4. If the generated source changed, regenerate with `--write`, use the review packet from [Chapter 10](ch10.qmd) to show what changed, and have the owners of the generated areas approve it.
+5. Archive a new release after the upgrade is merged, so that the next reproduction starts from a release made with the new tools.
+
+For the export, keep a saved export from the current EA version as a test fixture. After an EA upgrade, export the same package again and convert both. Any difference in the outcome report comes from the export, not from Fenmoor's architecture.
+
+This procedure has not been run against a real upgrade for this book. The checks it relies on were each tested with likec4 1.62.0, and the reproduction check reported matching versions, which is the only case that could be observed.
+
+## Troubleshooting {#sec-ch12-troubleshooting}
+
+| Symptom | Likely cause | Remedy |
+|---|---|---|
+| `no register entry for ...` | The export contains a construct the register does not cover, perhaps from a different profile | Add an entry with a decision and a reviewer. Do not change the script |
+| `no RegisterKey, so it has no durable identity` | The element has no RegisterKey tagged value in EA | Register the system and record its key in EA |
+| `no agreed LikeC4 identifier for ... in the crosswalk` | A registered system has no agreed identifier yet | Agree one with the catalogue's owners and add it to `crosswalk.json` |
+| `source element was not mapped` for a flow | One end of the flow is excluded or under review | Resolve the element first. The flow follows |
+| `compare-revisions` shows a title or description difference between `ch07` and `ch12` | The catalogue and EA disagree | Ask the owners named in `rules/ownership.json` which is authoritative for that fact |
+| `changed since archiving` | A file in the release folder was edited | Restore the release from its protected copy. Never repair an archive in place |
+| `Generated source: differs` after an upgrade | The new generator writes different text from the same records | Review the difference as a model change, as in the upgrade procedure |
+
+: Troubleshooting the EA route and releases {#tbl-ch12-troubleshooting}
+
+## What to check {#sec-ch12-check}
+
+You have completed this chapter when the conversion accounts for all twenty items in the export, with each one mapped, excluded with a reason or reported for review, and every outcome citing a register entry. The generated workspace should validate, and its comparison with the Chapter 7 model should show differences only in source and revision metadata and the authored note. Each register entry should name the source construct, target, transformation, semantic loss and reviewer. The archived release should reproduce, the damaged copy should not, and every file in the examples folder should have a named owner. You should be able to explain why the serving relationship is held for review and why nothing in the process writes back to EA.

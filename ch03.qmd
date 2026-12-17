@@ -58,17 +58,19 @@ examples/
   "scripts": {
     "preview": "likec4 start fenmoor",
     "validate": "likec4 validate fenmoor",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "policy": "vitest run"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
     "likec4": "1.62.0",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   }
 }
 ```
 
-The version `1.62.0` has no range prefix such as `^`. A range would let npm install any later compatible release, and LikeC4 publishes a minor release most months. A pinned version means the book and your copy run the same code. `package-lock.json` goes further. It records the exact version of every package that the pinned packages depend on, 80 packages in all, so a second installation reproduces the first. The two TypeScript packages check the scripts that begin in [Chapter 5](ch05.qmd#ex-5-3), and [Chapter 6](ch06.qmd#sec-ch06-prerequisites) explains them.
+The version `1.62.0` has no range prefix such as `^`. A range would let npm install any later compatible release, and LikeC4 publishes a minor release most months. A pinned version means the book and your copy run the same code. `package-lock.json` goes further. It records the exact version of every package that the pinned packages depend on, 99 packages in all, so a second installation reproduces the first. The two TypeScript packages check the scripts that begin in [Chapter 5](ch05.qmd#ex-5-3), and [Chapter 6](ch06.qmd#sec-ch06-prerequisites) explains them. Vitest runs the rule tests in [Chapter 9](ch09.qmd#ex-9-2).
 
 Open a terminal in `examples` and install from the lockfile.
 
@@ -79,7 +81,7 @@ npm ci
 `npm ci` installs exactly what the lockfile lists and fails if the lockfile and `package.json` disagree. `npm install` would instead update the lockfile to suit, which is what you want when deliberately upgrading and not what you want when reproducing someone else's result. The command ends with a line like this.
 
 ```text
-added 80 packages, and audited 81 packages in 7s
+added 99 packages, and audited 100 packages in 5s
 ```
 
 Check the model, then start the preview.

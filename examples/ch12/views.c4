@@ -1,0 +1,11 @@
+// Chapter 12 workspace: authored views of the catalogue generated from the
+// EA export. The views are the same as Chapter 7's, so that any difference
+// between the two models comes from the records alone.
+
+views {
+  view catalogue {
+    title 'Clinical systems catalogue (from EA)'
+    include *
+    autoLayout LeftRight
+  }
+}

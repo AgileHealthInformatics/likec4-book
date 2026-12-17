@@ -26,6 +26,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -243,9 +278,12 @@ ul.task-list li input[type="checkbox"] {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#scope" id="toc-scope" class="nav-link active" data-scroll-target="#scope"><span class="header-section-number">8.1</span> Scope</a></li>
-  <li><a href="#planned-exercises" id="toc-planned-exercises" class="nav-link" data-scroll-target="#planned-exercises"><span class="header-section-number">8.2</span> Planned exercises</a></li>
-  <li><a href="#what-to-check" id="toc-what-to-check" class="nav-link" data-scroll-target="#what-to-check"><span class="header-section-number">8.3</span> What to check</a></li>
+  <li><a href="#sec-ch08-stages" id="toc-sec-ch08-stages" class="nav-link active" data-scroll-target="#sec-ch08-stages"><span class="header-section-number">8.1</span> Selection, proposal, approval and execution</a></li>
+  <li><a href="#ex-8-1" id="toc-ex-8-1" class="nav-link" data-scroll-target="#ex-8-1"><span class="header-section-number">8.2</span> Example 8.1 Preview a bulk metadata change</a></li>
+  <li><a href="#ex-8-2" id="toc-ex-8-2" class="nav-link" data-scroll-target="#ex-8-2"><span class="header-section-number">8.3</span> Example 8.2 Apply an approved change, repeat it and restore the baseline</a></li>
+  <li><a href="#ex-8-3" id="toc-ex-8-3" class="nav-link" data-scroll-target="#ex-8-3"><span class="header-section-number">8.4</span> Example 8.3 Report the impact of removing an element</a></li>
+  <li><a href="#sec-ch08-troubleshooting" id="toc-sec-ch08-troubleshooting" class="nav-link" data-scroll-target="#sec-ch08-troubleshooting"><span class="header-section-number">8.5</span> Troubleshooting</a></li>
+  <li><a href="#sec-ch08-check" id="toc-sec-ch08-check" class="nav-link" data-scroll-target="#sec-ch08-check"><span class="header-section-number">8.6</span> What to check</a></li>
   </ul>
 </nav>
     </div>
@@ -272,20 +310,682 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p><strong>Chapter outline</strong> · How can the reader inspect a change before applying it?</p>
-<section id="scope" class="level2" data-number="8.1">
-<h2 data-number="8.1" class="anchored" data-anchor-id="scope"><span class="header-section-number">8.1</span> Scope</h2>
-<p>Rework the familiar find, filter and apply scripting pattern for Fenmoor’s model. Separate selection, proposal, approval and execution, and explain when a changed baseline invalidates approval. Compare two revisions by durable key and distinguish potential consequences from confirmed effects.</p>
+<p>On 18 December 2026 the service desk and the infrastructure team each confirm that their entries in Fenmoor’s model are correct. The service desk knowledge base and intranet search are recorded as external systems in <a href="./ch05.html">Chapter 5</a>, and both still carry <code>reviewed 'unknown'</code>. The digital services team raises change request <code>CHG-2026-001</code> to record the date. Two lines change, and anyone could make the edit in a minute.</p>
+<p>The edit is small, but the questions around it are the same ones that a change to fifty elements would raise. Which elements does the change touch, and how was that decided? Who agreed to it, and what exactly did they see when they agreed? If the model has moved on between the agreement and the edit, does the agreement still hold? Once the edit is made, how would anyone show that it did only what was agreed, and how would they undo it? A second request makes the same questions sharper. The digital services team plans to replace the copy script that publishes the handbook, and wants to know what removing it from the model would affect before anyone deletes anything.</p>
+<p>This chapter answers both requests with scripts that read the model, propose a change as a list of exact line edits, apply it only with a recorded approval to the baseline that was approved, and compare revisions by durable key. It then separates what a removal is certain to change in the source from what it might mean for the people who depend on the element. The scripts build on the loader from <a href="./ch06.html">Chapter 6</a> and the keys and relationship kinds from <a href="./ch05.html">Chapter 5</a>. Every change in the chapter is made to a copy in <code>scratch/</code>, never to the published workspace.</p>
+<section id="sec-ch08-stages" class="level2" data-number="8.1">
+<h2 data-number="8.1" class="anchored" data-anchor-id="sec-ch08-stages"><span class="header-section-number">8.1</span> Selection, proposal, approval and execution</h2>
+<p>Repository scripting has a familiar shape. A script finds a set of elements, filters them by some property, and applies a change to each one it keeps. In a tool that holds the model in a database, the apply step usually writes to the repository at once, and the evidence of what happened is whatever the script printed. In a text-based model the same pattern can be divided into four stages, each producing something a person can read.</p>
+<div id="tbl-ch08-stages" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ch08-stages-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;8.1: The four stages of a model change
+</figcaption>
+<div aria-describedby="tbl-ch08-stages-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Stage</th>
+<th>What it produces</th>
+<th>Who acts</th>
+<th>What can go wrong</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Selection</td>
+<td>The elements that match the request’s criteria</td>
+<td>The script, from the request</td>
+<td>The criteria match too much or too little</td>
+</tr>
+<tr class="even">
+<td>Proposal</td>
+<td>An exact list of line edits, with the baseline revision they apply to</td>
+<td>The script</td>
+<td>An edit lands in the wrong place, or something that should change cannot be found</td>
+</tr>
+<tr class="odd">
+<td>Approval</td>
+<td>A named approver and a date, recorded in the proposal</td>
+<td>A person accountable for the change</td>
+<td>The approver agrees to something other than what will be applied</td>
+</tr>
+<tr class="even">
+<td>Execution</td>
+<td>Edited source, revalidated, with a receipt of the revisions before and after</td>
+<td>The script, refusing if the baseline has moved</td>
+<td>The source changed after approval, or the edited model no longer validates</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The division matters because each stage has a different failure. Selection errors are caught by reading the proposal. Proposal errors are caught by comparing each edit with the line it replaces. The hardest failure sits between approval and execution. An approver reads a proposal on Tuesday, and on Wednesday someone else edits the model. The proposal still names the same files and lines, but the lines may now hold different text, or the selection may now match different elements. Applying it would carry out a change that nobody approved.</p>
+<p>The defence is to bind the approval to the exact source it was given for. The proposal records a fingerprint of every LikeC4 source file in the workspace at the moment it was made. The apply step computes the fingerprint again and refuses to run if it differs. A changed baseline does not prove that the proposal is now wrong. It shows only that the approver did not see the source as it now stands, which is reason enough to propose again.</p>
+<p>The fingerprint comes from <code>sourceFingerprint</code> in <code>scripts/load.ts</code>, the shared loader introduced in Chapter 6.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Excerpt from scripts/load.ts. The full file is listed in Chapter 6.</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">// A fingerprint of every LikeC4 source file in the workspace: their paths</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co">// relative to the workspace and their contents. Any edit, addition, removal</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="co">// or rename of a source file changes it. Used to tie an approval to the exact</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co">// baseline it was given for (Chapter 8).</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">function</span> <span class="fu">sourceFingerprint</span>(workspace<span class="op">:</span> <span class="dt">string</span>)<span class="op">:</span> <span class="dt">string</span> {</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> files <span class="op">=</span> (<span class="fu">readdirSync</span>(workspace<span class="op">,</span> { recursive<span class="op">:</span> <span class="kw">true</span><span class="op">,</span> encoding<span class="op">:</span> <span class="st">'utf8'</span> }) <span class="im">as</span> <span class="dt">string</span>[])</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">filter</span>(name <span class="kw">=&gt;</span> name<span class="op">.</span><span class="fu">endsWith</span>(<span class="st">'.c4'</span>) <span class="op">||</span> name<span class="op">.</span><span class="fu">endsWith</span>(<span class="st">'.likec4'</span>))</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">map</span>(name <span class="kw">=&gt;</span> <span class="fu">relative</span>(workspace<span class="op">,</span> <span class="fu">join</span>(workspace<span class="op">,</span> name))<span class="op">.</span><span class="fu">split</span>(<span class="st">'</span><span class="sc">\\</span><span class="st">'</span>)<span class="op">.</span><span class="fu">join</span>(<span class="st">'/'</span>))</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">sort</span>()</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> hash <span class="op">=</span> <span class="fu">createHash</span>(<span class="st">'sha256'</span>)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> file <span class="kw">of</span> files) {</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    hash<span class="op">.</span><span class="fu">update</span>(<span class="vs">`</span><span class="sc">${</span>file<span class="sc">}\n</span><span class="vs">`</span>)<span class="op">.</span><span class="fu">update</span>(<span class="fu">readFileSync</span>(<span class="fu">join</span>(workspace<span class="op">,</span> file)<span class="op">,</span> <span class="st">'utf8'</span>)<span class="op">.</span><span class="fu">replace</span>(<span class="ss">/</span><span class="sc">\r\n</span><span class="ss">/g</span><span class="op">,</span> <span class="st">'</span><span class="sc">\n</span><span class="st">'</span>))<span class="op">.</span><span class="fu">update</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">'</span>)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> <span class="vs">`</span><span class="sc">${</span>files<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs">:</span><span class="sc">${</span>hash<span class="op">.</span><span class="fu">digest</span>(<span class="st">'hex'</span>)<span class="op">.</span><span class="fu">slice</span>(<span class="dv">0</span><span class="op">,</span> <span class="dv">16</span>)<span class="sc">}</span><span class="vs">`</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The fingerprint is the number of source files followed by the first sixteen hexadecimal digits of a SHA-256 hash over their relative paths and contents. Paths are relative to the workspace, so a copy of <code>ch05</code> in <code>scratch/ch05</code> has the same fingerprint as the original until one of them changes. Line endings are normalised, so a Windows checkout with CRLF endings does not count as a change. A Git commit identifier would serve a similar purpose, but it says nothing about uncommitted edits in a working copy, and the scripts must also work in a folder that is not a repository. LikeC4 keeps its own revision counter internally, and in likec4 1.62.0 that property is marked private, so a script cannot rely on it.</p>
+<p>The edits themselves are made as text. In likec4 1.62.0 the programmatic edit operations cover applying a model diff and safe deletion, and changing one metadata value is neither. The proposal script therefore asks LikeC4 where each element’s metadata block is, using the language services that power the editor, and proposes a replacement for one line inside that block. LikeC4 supplies the location and the script supplies the change, so the edit cannot drift into a neighbouring element.</p>
 </section>
-<section id="planned-exercises" class="level2" data-number="8.2">
-<h2 data-number="8.2" class="anchored" data-anchor-id="planned-exercises"><span class="header-section-number">8.2</span> Planned exercises</h2>
-<p><strong>Example 8.1</strong> Preview a bulk metadata change without writing to source.</p>
-<p><strong>Example 8.2</strong> Apply an approved change to a working copy, repeat the run and restore the baseline.</p>
-<p><strong>Example 8.3</strong> Report the impact of removing an element on relationships and views.</p>
+<section id="ex-8-1" class="level2" data-number="8.2">
+<h2 data-number="8.2" class="anchored" data-anchor-id="ex-8-1"><span class="header-section-number">8.2</span> Example 8.1 Preview a bulk metadata change</h2>
+<p>The problem is to see exactly what <code>CHG-2026-001</code> would change before anything changes. The request names the elements by criteria, not by identifier, because that is how such requests are usually raised. Its owners know which entries they confirmed. They do not know the model’s identifiers.</p>
+<p>The input is the change request in <code>examples/changes/CHG-2026-001.json</code>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"$comment"</span><span class="fu">:</span> <span class="st">"Fenmoor change request (fictional). Read by scripts/propose-metadata.ts in Example 8.1."</span><span class="fu">,</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"id"</span><span class="fu">:</span> <span class="st">"CHG-2026-001"</span><span class="fu">,</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"Stewards for the service desk and the infrastructure team confirmed their external entries on 18 December 2026"</span><span class="fu">,</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"requestedBy"</span><span class="fu">:</span> <span class="st">"Digital services team"</span><span class="fu">,</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"select"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"external"</span><span class="fu">,</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"metadata"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"reviewed"</span><span class="fu">:</span> <span class="st">"unknown"</span> <span class="fu">},</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"stewardIn"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"Service desk"</span><span class="ot">,</span> <span class="st">"Infrastructure team"</span><span class="ot">]</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"set"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"reviewed"</span><span class="fu">:</span> <span class="st">"2026-12-18"</span> <span class="fu">}</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <code>select</code> block reads as a filter. Choose elements of kind <code>external</code> whose <code>reviewed</code> value is <code>unknown</code> and whose steward is one of the two teams that confirmed their entries. The <code>set</code> block gives the new value. The survey supplier, <code>FEN-SUP-0019</code>, is also external with <code>reviewed 'unknown'</code>, but its steward is information governance, which has not confirmed anything. The request must leave it alone.</p>
+<p>The script is <code>examples/scripts/propose-metadata.ts</code>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/propose-metadata.ts</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Example 8.1. Selects elements, filters them and proposes a metadata change</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">// as a list of line edits. Writes the proposal file only. Never changes the</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co">// model source.</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co">// Usage:  node scripts/propose-metadata.ts &lt;workspace&gt; &lt;change.json&gt; &lt;proposal.json&gt;</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co">// Exit:   0 when a proposal (possibly empty) is written, 1 on any problem.</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { readFileSync<span class="op">,</span> writeFileSync } <span class="im">from</span> <span class="st">'node:fs'</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { relative } <span class="im">from</span> <span class="st">'node:path'</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { fileURLToPath } <span class="im">from</span> <span class="st">'node:url'</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { fail<span class="op">,</span> metadataText<span class="op">,</span> openWorkspace<span class="op">,</span> sourceFingerprint } <span class="im">from</span> <span class="st">'./load.ts'</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="kw">type</span> ChangeRequest <span class="op">=</span> {</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>  id<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>  description<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>  select<span class="op">:</span> { kind<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> metadata<span class="op">:</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">string</span><span class="op">&gt;;</span> stewardIn<span class="op">:</span> <span class="dt">string</span>[] }</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>  <span class="kw">set</span><span class="op">:</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">string</span><span class="op">&gt;</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> LineEdit <span class="op">=</span> {</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>  key<span class="op">:</span> <span class="dt">string</span> <span class="co">// durable key of the element, or its identifier if it has none</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>  element<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>  file<span class="op">:</span> <span class="dt">string</span> <span class="co">// relative to the current folder</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>  line<span class="op">:</span> <span class="dt">number</span> <span class="co">// as shown in an editor, counted from 1</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>  before<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>  after<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> [workspace<span class="op">,</span> changePath<span class="op">,</span> proposalPath] <span class="op">=</span> <span class="bu">process</span><span class="op">.</span><span class="at">argv</span><span class="op">.</span><span class="fu">slice</span>(<span class="dv">2</span>)</span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="op">!</span>workspace <span class="op">||</span> <span class="op">!</span>changePath <span class="op">||</span> <span class="op">!</span>proposalPath) {</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fail</span>(<span class="st">'Usage: node scripts/propose-metadata.ts &lt;workspace&gt; &lt;change.json&gt; &lt;proposal.json&gt;'</span>)</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> change<span class="op">:</span> ChangeRequest <span class="op">=</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">parse</span>(<span class="fu">readFileSync</span>(changePath<span class="op">,</span> <span class="st">'utf8'</span>))</span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> likec4 <span class="op">=</span> <span class="cf">await</span> <span class="fu">openWorkspace</span>(workspace)</span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> model <span class="op">=</span> <span class="cf">await</span> likec4<span class="op">.</span><span class="fu">computedModel</span>()</span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="co">// 1. Select by kind. 2. Filter by current metadata values and steward.</span></span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> selected <span class="op">=</span> [<span class="op">...</span>model<span class="op">.</span><span class="fu">elements</span>()]<span class="op">.</span><span class="fu">filter</span>(element <span class="kw">=&gt;</span></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>  element<span class="op">.</span><span class="at">kind</span> <span class="op">===</span> change<span class="op">.</span><span class="at">select</span><span class="op">.</span><span class="at">kind</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>  <span class="bu">Object</span><span class="op">.</span><span class="fu">entries</span>(change<span class="op">.</span><span class="at">select</span><span class="op">.</span><span class="at">metadata</span>)<span class="op">.</span><span class="fu">every</span>(([name<span class="op">,</span> value]) <span class="kw">=&gt;</span> <span class="fu">metadataText</span>(element<span class="op">,</span> name) <span class="op">===</span> value) <span class="op">&amp;&amp;</span></span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>  change<span class="op">.</span><span class="at">select</span><span class="op">.</span><span class="at">stewardIn</span><span class="op">.</span><span class="fu">includes</span>(<span class="fu">metadataText</span>(element<span class="op">,</span> <span class="st">'steward'</span>) <span class="op">??</span> <span class="st">''</span>))</span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a><span class="co">// 3. Propose. For each selected element, find the metadata line to change</span></span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a><span class="co">// inside the element's own metadata block, using the location LikeC4 reports.</span></span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> edits<span class="op">:</span> LineEdit[] <span class="op">=</span> []</span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> problems<span class="op">:</span> <span class="dt">string</span>[] <span class="op">=</span> []</span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> element <span class="kw">of</span> selected) {</span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> block <span class="op">=</span> likec4<span class="op">.</span><span class="at">languageServices</span><span class="op">.</span><span class="fu">locate</span>({ element<span class="op">:</span> element<span class="op">.</span><span class="at">id</span><span class="op">,</span> property<span class="op">:</span> <span class="st">'metadata'</span> })</span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="op">!</span>block) {</span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a>    problems<span class="op">.</span><span class="fu">push</span>(<span class="vs">`</span><span class="sc">${</span>element<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">: no metadata block`</span>)</span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a>    <span class="cf">continue</span></span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> file <span class="op">=</span> <span class="fu">fileURLToPath</span>(block<span class="op">.</span><span class="at">uri</span>)</span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> lines <span class="op">=</span> <span class="fu">readFileSync</span>(file<span class="op">,</span> <span class="st">'utf8'</span>)<span class="op">.</span><span class="fu">split</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">'</span>)</span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> [name<span class="op">,</span> value] <span class="kw">of</span> <span class="bu">Object</span><span class="op">.</span><span class="fu">entries</span>(change<span class="op">.</span><span class="at">set</span>)) {</span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> pattern <span class="op">=</span> <span class="kw">new</span> <span class="bu">RegExp</span>(<span class="vs">`^(</span><span class="sc">\\</span><span class="vs">s*</span><span class="sc">${</span>name<span class="sc">}\\</span><span class="vs">s+)'([^']*)'</span><span class="sc">\\</span><span class="vs">s*$`</span>)</span>
+<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> found <span class="op">=</span> <span class="kw">false</span></span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (<span class="kw">let</span> i <span class="op">=</span> block<span class="op">.</span><span class="at">range</span><span class="op">.</span><span class="at">start</span><span class="op">.</span><span class="at">line</span><span class="op">;</span> i <span class="op">&lt;=</span> block<span class="op">.</span><span class="at">range</span><span class="op">.</span><span class="at">end</span><span class="op">.</span><span class="at">line</span><span class="op">;</span> i<span class="op">++</span>) {</span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a>      <span class="kw">const</span> match <span class="op">=</span> lines[i]<span class="op">!.</span><span class="fu">match</span>(pattern)</span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a>      <span class="cf">if</span> (<span class="op">!</span>match) <span class="cf">continue</span></span>
+<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a>      found <span class="op">=</span> <span class="kw">true</span></span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a>      <span class="kw">const</span> after <span class="op">=</span> <span class="vs">`</span><span class="sc">${</span>match[<span class="dv">1</span>]<span class="sc">}</span><span class="vs">'</span><span class="sc">${</span>value<span class="sc">}</span><span class="vs">'`</span></span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a>      <span class="cf">if</span> (after <span class="op">!==</span> lines[i]) {</span>
+<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a>        edits<span class="op">.</span><span class="fu">push</span>({</span>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a>          key<span class="op">:</span> <span class="fu">metadataText</span>(element<span class="op">,</span> <span class="st">'key'</span>) <span class="op">??</span> element<span class="op">.</span><span class="at">id</span><span class="op">,</span></span>
+<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a>          element<span class="op">:</span> element<span class="op">.</span><span class="at">id</span><span class="op">,</span></span>
+<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a>          file<span class="op">:</span> <span class="fu">relative</span>(<span class="bu">process</span><span class="op">.</span><span class="fu">cwd</span>()<span class="op">,</span> file)<span class="op">,</span></span>
+<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a>          line<span class="op">:</span> i <span class="op">+</span> <span class="dv">1</span><span class="op">,</span></span>
+<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a>          before<span class="op">:</span> lines[i]<span class="op">!,</span></span>
+<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a>          after<span class="op">,</span></span>
+<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a>        })</span>
+<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a>      }</span>
+<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb3-75"><a href="#cb3-75" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Adding a new line is a different kind of change. Report it instead.</span></span>
+<span id="cb3-76"><a href="#cb3-76" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="op">!</span>found) problems<span class="op">.</span><span class="fu">push</span>(<span class="vs">`</span><span class="sc">${</span>element<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">: no '</span><span class="sc">${</span>name<span class="sc">}</span><span class="vs">' line in its metadata block`</span>)</span>
+<span id="cb3-77"><a href="#cb3-77" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb3-78"><a href="#cb3-78" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-79"><a href="#cb3-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-80"><a href="#cb3-80" aria-hidden="true" tabindex="-1"></a>edits<span class="op">.</span><span class="fu">sort</span>((a<span class="op">,</span> b) <span class="kw">=&gt;</span> a<span class="op">.</span><span class="at">key</span><span class="op">.</span><span class="fu">localeCompare</span>(b<span class="op">.</span><span class="at">key</span>) <span class="op">||</span> a<span class="op">.</span><span class="at">line</span> <span class="op">-</span> b<span class="op">.</span><span class="at">line</span>)</span>
+<span id="cb3-81"><a href="#cb3-81" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> proposal <span class="op">=</span> {</span>
+<span id="cb3-82"><a href="#cb3-82" aria-hidden="true" tabindex="-1"></a>  change<span class="op">:</span> change<span class="op">.</span><span class="at">id</span><span class="op">,</span></span>
+<span id="cb3-83"><a href="#cb3-83" aria-hidden="true" tabindex="-1"></a>  description<span class="op">:</span> change<span class="op">.</span><span class="at">description</span><span class="op">,</span></span>
+<span id="cb3-84"><a href="#cb3-84" aria-hidden="true" tabindex="-1"></a>  workspace<span class="op">,</span></span>
+<span id="cb3-85"><a href="#cb3-85" aria-hidden="true" tabindex="-1"></a>  <span class="co">// A fingerprint of every source file. Approval is valid for this exact baseline.</span></span>
+<span id="cb3-86"><a href="#cb3-86" aria-hidden="true" tabindex="-1"></a>  baselineRevision<span class="op">:</span> <span class="fu">sourceFingerprint</span>(workspace)<span class="op">,</span></span>
+<span id="cb3-87"><a href="#cb3-87" aria-hidden="true" tabindex="-1"></a>  edits<span class="op">,</span></span>
+<span id="cb3-88"><a href="#cb3-88" aria-hidden="true" tabindex="-1"></a>  approval<span class="op">:</span> { approvedBy<span class="op">:</span> <span class="dt">null</span><span class="op">,</span> approvedOn<span class="op">:</span> <span class="dt">null</span> }<span class="op">,</span></span>
+<span id="cb3-89"><a href="#cb3-89" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-90"><a href="#cb3-90" aria-hidden="true" tabindex="-1"></a>likec4<span class="op">.</span><span class="fu">dispose</span>()</span>
+<span id="cb3-91"><a href="#cb3-91" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-92"><a href="#cb3-92" aria-hidden="true" tabindex="-1"></a><span class="fu">writeFileSync</span>(proposalPath<span class="op">,</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(proposal<span class="op">,</span> <span class="kw">null</span><span class="op">,</span> <span class="dv">2</span>) <span class="op">+</span> <span class="st">'</span><span class="sc">\n</span><span class="st">'</span>)</span>
+<span id="cb3-93"><a href="#cb3-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-94"><a href="#cb3-94" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Change </span><span class="sc">${</span>change<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">: </span><span class="sc">${</span>selected<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> selected, </span><span class="sc">${</span>edits<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> edit(s) proposed`</span>)</span>
+<span id="cb3-95"><a href="#cb3-95" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> edit <span class="kw">of</span> edits) {</span>
+<span id="cb3-96"><a href="#cb3-96" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`  </span><span class="sc">${</span>edit<span class="op">.</span><span class="at">key</span><span class="sc">}</span><span class="vs"> </span><span class="sc">${</span>edit<span class="op">.</span><span class="at">element</span><span class="sc">}</span><span class="vs"> </span><span class="sc">${</span>edit<span class="op">.</span><span class="at">file</span><span class="sc">}</span><span class="vs">:</span><span class="sc">${</span>edit<span class="op">.</span><span class="at">line</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb3-97"><a href="#cb3-97" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`    - </span><span class="sc">${</span>edit<span class="op">.</span><span class="at">before</span><span class="op">.</span><span class="fu">trim</span>()<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb3-98"><a href="#cb3-98" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`    + </span><span class="sc">${</span>edit<span class="op">.</span><span class="at">after</span><span class="op">.</span><span class="fu">trim</span>()<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb3-99"><a href="#cb3-99" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-100"><a href="#cb3-100" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> problem <span class="kw">of</span> problems) <span class="bu">console</span><span class="op">.</span><span class="fu">error</span>(<span class="vs">`  not proposed: </span><span class="sc">${</span>problem<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb3-101"><a href="#cb3-101" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Proposal written to </span><span class="sc">${</span>proposalPath<span class="sc">}</span><span class="vs">. No model file was changed.`</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The script follows the stages in order. Selection and filtering are a single <code>filter</code> over the elements, using <code>metadataText</code> from the loader so that a missing value and the recorded value <code>unknown</code> are never confused. For each selected element, <code>languageServices.locate</code> returns the file and the range of lines that hold the element’s <code>metadata</code> block. The script reads that file and looks only inside the range for a line of the form <code>reviewed '...'</code>. An edit is proposed only if the new line differs from the old one. If an element has no such line, the script reports the problem instead of inventing a place to add one, because adding a line is a different change that deserves its own review.</p>
+<p><code>locate</code> reports line numbers counted from zero, as editors do internally. The proposal stores them counted from one, as editors display them, so that a reviewer can open the file at the line named. The <code>export type LineEdit</code> at the top is shared with the apply script, so the two agree on the shape of an edit.</p>
+<p>The action is to copy the workspace and run the script against the copy, from the <code>examples</code> folder.</p>
+<pre class="text"><code>mkdir scratch
+cp -r ch05 scratch/ch05
+node scripts/propose-metadata.ts scratch/ch05 changes/CHG-2026-001.json scratch/proposal.json</code></pre>
+<p>If <code>scratch</code> already exists, <code>mkdir</code> reports it and you can carry on. The expected output names each edit by durable key, identifier, file and line.</p>
+<pre class="text"><code>Change CHG-2026-001: 2 selected, 2 edit(s) proposed
+  FEN-APP-0117 serviceDesk scratch/ch05/model.c4:71
+    - reviewed 'unknown'
+    + reviewed '2026-12-18'
+  FEN-APP-0302 search scratch/ch05/model.c4:81
+    - reviewed 'unknown'
+    + reviewed '2026-12-18'
+Proposal written to scratch/proposal.json. No model file was changed.</code></pre>
+<p>The proposal file holds the same edits in a form the apply step reads, with the baseline fingerprint and an empty approval.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"change"</span><span class="fu">:</span> <span class="st">"CHG-2026-001"</span><span class="fu">,</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"Stewards for the service desk and the infrastructure team confirmed their external entries on 18 December 2026"</span><span class="fu">,</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"workspace"</span><span class="fu">:</span> <span class="st">"scratch/ch05"</span><span class="fu">,</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"baselineRevision"</span><span class="fu">:</span> <span class="st">"3:447d314f25027f8c"</span><span class="fu">,</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"edits"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"FEN-APP-0117"</span><span class="fu">,</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"element"</span><span class="fu">:</span> <span class="st">"serviceDesk"</span><span class="fu">,</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"file"</span><span class="fu">:</span> <span class="st">"scratch/ch05/model.c4"</span><span class="fu">,</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"line"</span><span class="fu">:</span> <span class="dv">71</span><span class="fu">,</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"before"</span><span class="fu">:</span> <span class="st">"      reviewed 'unknown'"</span><span class="fu">,</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"after"</span><span class="fu">:</span> <span class="st">"      reviewed '2026-12-18'"</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"FEN-APP-0302"</span><span class="fu">,</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"element"</span><span class="fu">:</span> <span class="st">"search"</span><span class="fu">,</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"file"</span><span class="fu">:</span> <span class="st">"scratch/ch05/model.c4"</span><span class="fu">,</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"line"</span><span class="fu">:</span> <span class="dv">81</span><span class="fu">,</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"before"</span><span class="fu">:</span> <span class="st">"      reviewed 'unknown'"</span><span class="fu">,</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"after"</span><span class="fu">:</span> <span class="st">"      reviewed '2026-12-18'"</span></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"approval"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"approvedBy"</span><span class="fu">:</span> <span class="kw">null</span><span class="fu">,</span></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"approvedOn"</span><span class="fu">:</span> <span class="kw">null</span></span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Then confirm that the preview changed nothing. <code>git diff --no-index</code> compares two folders that need not be in a repository, as in <a href="./ch04.html">Chapter 4</a>.</p>
+<pre class="text"><code>git diff --no-index --stat ch05 scratch/ch05</code></pre>
+<p>The command prints nothing and exits with code 0, which means the two folders are identical.</p>
+<p>The interpretation starts with the selection. Two elements were selected, and the survey supplier was not, which is the intended reading of the request. A reviewer can check this without reading code, since the proposal lists every element it would touch by key. If the criteria had been written carelessly, for example without the steward filter, the proposal would have listed three edits, and the reviewer would have seen the third before it was made.</p>
+<p>The baseline <code>3:447d314f25027f8c</code> says that the proposal was made against three source files with that content. Anyone who later asks what the approver saw can reconstruct it from version control and check it against this fingerprint.</p>
+<p>The preview has a limit worth stating. It shows the text that would change. It does not show what that change means to the people who use the model. Here the meaning is simple, since a review date changes from unknown to known. For a change to relationships the reviewer would also want the views before and after, which <a href="./ch10.html">Chapter 10</a> adds to the review packet.</p>
 </section>
-<section id="what-to-check" class="level2" data-number="8.3">
-<h2 data-number="8.3" class="anchored" data-anchor-id="what-to-check"><span class="header-section-number">8.3</span> What to check</h2>
-<p>The preview leaves source untouched, the repeat proposes zero changes, restoration is verified and the impact report separates possible from confirmed effects.</p>
+<section id="ex-8-2" class="level2" data-number="8.3">
+<h2 data-number="8.3" class="anchored" data-anchor-id="ex-8-2"><span class="header-section-number">8.3</span> Example 8.2 Apply an approved change, repeat it and restore the baseline</h2>
+<p>The problem is to make the approved change, show that it did exactly what was approved, show that running it again changes nothing, and put the model back as it was. Restoration is part of the example because a change that cannot be undone with confidence should not be made with confidence either.</p>
+<p>The inputs are the proposal from Example 8.1 and the copy in <code>scratch/ch05</code>. The script is <code>examples/scripts/apply-proposal.ts</code>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/apply-proposal.ts</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Example 8.2. Applies an approved proposal to the workspace it was made for,</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co">// or with --rollback restores the baseline and verifies the restoration.</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="co">// Usage:  node scripts/apply-proposal.ts &lt;proposal.json&gt; [--rollback]</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="co">// Writes: the model files named in the proposal, and &lt;proposal&gt;.receipt.json</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="co">// Exit:   0 on success, 1 if the proposal is unapproved, stale or does not fit.</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { existsSync<span class="op">,</span> readFileSync<span class="op">,</span> writeFileSync } <span class="im">from</span> <span class="st">'node:fs'</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { fail<span class="op">,</span> openWorkspace<span class="op">,</span> sourceFingerprint } <span class="im">from</span> <span class="st">'./load.ts'</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> <span class="im">type</span> { LineEdit } <span class="im">from</span> <span class="st">'./propose-metadata.ts'</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="kw">type</span> Proposal <span class="op">=</span> {</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>  change<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>  workspace<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>  baselineRevision<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>  edits<span class="op">:</span> LineEdit[]</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>  approval<span class="op">:</span> { approvedBy<span class="op">:</span> <span class="dt">string</span> <span class="op">|</span> <span class="dt">null</span><span class="op">;</span> approvedOn<span class="op">:</span> <span class="dt">string</span> <span class="op">|</span> <span class="dt">null</span> }</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> args <span class="op">=</span> <span class="bu">process</span><span class="op">.</span><span class="at">argv</span><span class="op">.</span><span class="fu">slice</span>(<span class="dv">2</span>)</span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> rollback <span class="op">=</span> args<span class="op">.</span><span class="fu">includes</span>(<span class="st">'--rollback'</span>)</span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> proposalPath <span class="op">=</span> args<span class="op">.</span><span class="fu">find</span>(a <span class="kw">=&gt;</span> a <span class="op">!==</span> <span class="st">'--rollback'</span>)</span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="op">!</span>proposalPath) <span class="fu">fail</span>(<span class="st">'Usage: node scripts/apply-proposal.ts &lt;proposal.json&gt; [--rollback]'</span>)</span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> proposal<span class="op">:</span> Proposal <span class="op">=</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">parse</span>(<span class="fu">readFileSync</span>(proposalPath<span class="op">,</span> <span class="st">'utf8'</span>))</span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> receiptPath <span class="op">=</span> proposalPath<span class="op">.</span><span class="fu">replace</span>(<span class="ss">/</span><span class="sc">\.</span><span class="ss">json</span><span class="sc">$</span><span class="ss">/</span><span class="op">,</span> <span class="st">''</span>) <span class="op">+</span> <span class="st">'.receipt.json'</span></span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a><span class="co">// Fingerprint the workspace after confirming that it loads without errors.</span></span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a><span class="kw">async</span> <span class="kw">function</span> <span class="fu">revisionOf</span>(workspace<span class="op">:</span> <span class="dt">string</span>) {</span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> likec4 <span class="op">=</span> <span class="cf">await</span> <span class="fu">openWorkspace</span>(workspace)</span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>  likec4<span class="op">.</span><span class="fu">dispose</span>()</span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> <span class="fu">sourceFingerprint</span>(workspace)</span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a><span class="co">// Replace lines only if every line still holds the expected text. Check all</span></span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a><span class="co">// edits before writing any, so that a mismatch leaves every file untouched.</span></span>
+<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">replaceLines</span>(edits<span class="op">:</span> LineEdit[]<span class="op">,</span> from<span class="op">:</span> <span class="st">'before'</span> <span class="op">|</span> <span class="st">'after'</span><span class="op">,</span> to<span class="op">:</span> <span class="st">'before'</span> <span class="op">|</span> <span class="st">'after'</span>) {</span>
+<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> files <span class="op">=</span> <span class="kw">new</span> <span class="bu">Map</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">string</span>[]<span class="op">&gt;</span>()</span>
+<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> edit <span class="kw">of</span> edits) {</span>
+<span id="cb8-40"><a href="#cb8-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="op">!</span>files<span class="op">.</span><span class="fu">has</span>(edit<span class="op">.</span><span class="at">file</span>)) files<span class="op">.</span><span class="fu">set</span>(edit<span class="op">.</span><span class="at">file</span><span class="op">,</span> <span class="fu">readFileSync</span>(edit<span class="op">.</span><span class="at">file</span><span class="op">,</span> <span class="st">'utf8'</span>)<span class="op">.</span><span class="fu">split</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">'</span>))</span>
+<span id="cb8-41"><a href="#cb8-41" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> current <span class="op">=</span> files<span class="op">.</span><span class="fu">get</span>(edit<span class="op">.</span><span class="at">file</span>)<span class="op">!</span>[edit<span class="op">.</span><span class="at">line</span> <span class="op">-</span> <span class="dv">1</span>]</span>
+<span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (current <span class="op">!==</span> edit[<span class="im">from</span>]) <span class="fu">fail</span>(<span class="vs">`</span><span class="sc">${</span>edit<span class="op">.</span><span class="at">file</span><span class="sc">}</span><span class="vs">:</span><span class="sc">${</span>edit<span class="op">.</span><span class="at">line</span><span class="sc">}</span><span class="vs"> does not match the proposal. Nothing was written.`</span>)</span>
+<span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> edit <span class="kw">of</span> edits) files<span class="op">.</span><span class="fu">get</span>(edit<span class="op">.</span><span class="at">file</span>)<span class="op">!</span>[edit<span class="op">.</span><span class="at">line</span> <span class="op">-</span> <span class="dv">1</span>] <span class="op">=</span> edit[to]</span>
+<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> [file<span class="op">,</span> lines] <span class="kw">of</span> files) <span class="fu">writeFileSync</span>(file<span class="op">,</span> lines<span class="op">.</span><span class="fu">join</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">'</span>))</span>
+<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="op">!</span>rollback) {</span>
+<span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="op">!</span>proposal<span class="op">.</span><span class="at">approval</span><span class="op">.</span><span class="at">approvedBy</span> <span class="op">||</span> <span class="op">!</span>proposal<span class="op">.</span><span class="at">approval</span><span class="op">.</span><span class="at">approvedOn</span>) {</span>
+<span id="cb8-50"><a href="#cb8-50" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fail</span>(<span class="vs">`</span><span class="sc">${</span>proposal<span class="op">.</span><span class="at">change</span><span class="sc">}</span><span class="vs"> has not been approved. Record approvedBy and approvedOn in the proposal first.`</span>)</span>
+<span id="cb8-51"><a href="#cb8-51" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb8-52"><a href="#cb8-52" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> current <span class="op">=</span> <span class="cf">await</span> <span class="fu">revisionOf</span>(proposal<span class="op">.</span><span class="at">workspace</span>)</span>
+<span id="cb8-53"><a href="#cb8-53" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (current <span class="op">!==</span> proposal<span class="op">.</span><span class="at">baselineRevision</span>) {</span>
+<span id="cb8-54"><a href="#cb8-54" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fail</span>(<span class="vs">`The source has changed since </span><span class="sc">${</span>proposal<span class="op">.</span><span class="at">change</span><span class="sc">}</span><span class="vs"> was proposed, so its approval no longer applies. Propose again.`</span>)</span>
+<span id="cb8-55"><a href="#cb8-55" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb8-56"><a href="#cb8-56" aria-hidden="true" tabindex="-1"></a>  <span class="fu">replaceLines</span>(proposal<span class="op">.</span><span class="at">edits</span><span class="op">,</span> <span class="st">'before'</span><span class="op">,</span> <span class="st">'after'</span>)</span>
+<span id="cb8-57"><a href="#cb8-57" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> after <span class="op">=</span> <span class="cf">await</span> <span class="fu">revisionOf</span>(proposal<span class="op">.</span><span class="at">workspace</span>) <span class="co">// also confirms the edited model is valid</span></span>
+<span id="cb8-58"><a href="#cb8-58" aria-hidden="true" tabindex="-1"></a>  <span class="fu">writeFileSync</span>(receiptPath<span class="op">,</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>({ change<span class="op">:</span> proposal<span class="op">.</span><span class="at">change</span><span class="op">,</span> revisionBefore<span class="op">:</span> current<span class="op">,</span> revisionAfter<span class="op">:</span> after }<span class="op">,</span> <span class="kw">null</span><span class="op">,</span> <span class="dv">2</span>) <span class="op">+</span> <span class="st">'</span><span class="sc">\n</span><span class="st">'</span>)</span>
+<span id="cb8-59"><a href="#cb8-59" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Applied </span><span class="sc">${</span>proposal<span class="op">.</span><span class="at">edits</span><span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> edit(s) for </span><span class="sc">${</span>proposal<span class="op">.</span><span class="at">change</span><span class="sc">}</span><span class="vs">, approved by </span><span class="sc">${</span>proposal<span class="op">.</span><span class="at">approval</span><span class="op">.</span><span class="at">approvedBy</span><span class="sc">}</span><span class="vs"> on </span><span class="sc">${</span>proposal<span class="op">.</span><span class="at">approval</span><span class="op">.</span><span class="at">approvedOn</span><span class="sc">}</span><span class="vs">.`</span>)</span>
+<span id="cb8-60"><a href="#cb8-60" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Receipt written to </span><span class="sc">${</span>receiptPath<span class="sc">}</span><span class="vs">.`</span>)</span>
+<span id="cb8-61"><a href="#cb8-61" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb8-62"><a href="#cb8-62" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="op">!</span><span class="fu">existsSync</span>(receiptPath)) <span class="fu">fail</span>(<span class="vs">`No receipt at </span><span class="sc">${</span>receiptPath<span class="sc">}</span><span class="vs">, so there is nothing to roll back.`</span>)</span>
+<span id="cb8-63"><a href="#cb8-63" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> receipt <span class="op">=</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">parse</span>(<span class="fu">readFileSync</span>(receiptPath<span class="op">,</span> <span class="st">'utf8'</span>))</span>
+<span id="cb8-64"><a href="#cb8-64" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> ((<span class="cf">await</span> <span class="fu">revisionOf</span>(proposal<span class="op">.</span><span class="at">workspace</span>)) <span class="op">!==</span> receipt<span class="op">.</span><span class="at">revisionAfter</span>) {</span>
+<span id="cb8-65"><a href="#cb8-65" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fail</span>(<span class="st">'The source has changed since the proposal was applied. Restore it from version control instead.'</span>)</span>
+<span id="cb8-66"><a href="#cb8-66" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb8-67"><a href="#cb8-67" aria-hidden="true" tabindex="-1"></a>  <span class="fu">replaceLines</span>(proposal<span class="op">.</span><span class="at">edits</span><span class="op">,</span> <span class="st">'after'</span><span class="op">,</span> <span class="st">'before'</span>)</span>
+<span id="cb8-68"><a href="#cb8-68" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> restored <span class="op">=</span> <span class="cf">await</span> <span class="fu">revisionOf</span>(proposal<span class="op">.</span><span class="at">workspace</span>)</span>
+<span id="cb8-69"><a href="#cb8-69" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (restored <span class="op">!==</span> receipt<span class="op">.</span><span class="at">revisionBefore</span>) <span class="fu">fail</span>(<span class="st">'Rollback finished but the source does not match the baseline.'</span>)</span>
+<span id="cb8-70"><a href="#cb8-70" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Rolled back </span><span class="sc">${</span>proposal<span class="op">.</span><span class="at">change</span><span class="sc">}</span><span class="vs">. The source matches the baseline revision again.`</span>)</span>
+<span id="cb8-71"><a href="#cb8-71" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The apply step checks three things before it writes anything. The proposal must name an approver and a date. The workspace must load without errors and have the fingerprint recorded in the proposal. Every line to be edited must still hold the text the proposal expects. The third check is a second line of defence behind the fingerprint. It also catches the case where someone edits the proposal file by hand after it was made. Only when every edit fits does the script write, and it writes all edits or none. After writing, it loads the workspace again, which confirms that the edited model is still valid, and records the fingerprints before and after in a receipt beside the proposal.</p>
+<p>Rollback uses the same edits in reverse, and only if the workspace still has the fingerprint recorded after the change. If someone has edited the model since, reversing two lines could remove their work or restore the wrong text, so the script refuses and directs you to version control. After reversing, it checks that the fingerprint matches the original baseline. A rollback that merely runs without error proves little. One that reproduces the baseline fingerprint shows that the source is back to exactly what it was.</p>
+<p>The action has five steps.</p>
+<ol type="1">
+<li><p>Try to apply the proposal before anyone has approved it.</p>
+<pre class="text"><code>node scripts/apply-proposal.ts scratch/proposal.json</code></pre>
+<p>The script refuses and exits with code 1.</p>
+<pre class="text"><code>CHG-2026-001 has not been approved. Record approvedBy and approvedOn in the proposal first.</code></pre></li>
+<li><p>Record the approval. Open <code>scratch/proposal.json</code> in an editor and replace the approval block with the approver’s role and the date.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="st">"approval"</span><span class="er">:</span> <span class="fu">{</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"approvedBy"</span><span class="fu">:</span> <span class="st">"Enterprise architect"</span><span class="fu">,</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"approvedOn"</span><span class="fu">:</span> <span class="st">"2026-12-18"</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Then test the stale baseline. Add any line to <code>scratch/ch05/views.c4</code>, such as a comment, save it and run the apply step again.</p>
+<pre class="text"><code>The source has changed since CHG-2026-001 was proposed, so its approval no longer applies. Propose again.</code></pre>
+<p>Remove the line you added, or delete <code>scratch/ch05</code> and copy <code>ch05</code> again. The fingerprint depends only on content, so either restores the baseline.</p></li>
+<li><p>Apply the approved proposal to the unchanged baseline.</p>
+<pre class="text"><code>node scripts/apply-proposal.ts scratch/proposal.json</code></pre>
+<pre class="text"><code>Applied 2 edit(s) for CHG-2026-001, approved by Enterprise architect on 2026-12-18.
+Receipt written to scratch/proposal.receipt.json.</code></pre>
+<p>The receipt, <code>scratch/proposal.receipt.json</code>, records the two revisions.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"change"</span><span class="fu">:</span> <span class="st">"CHG-2026-001"</span><span class="fu">,</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"revisionBefore"</span><span class="fu">:</span> <span class="st">"3:447d314f25027f8c"</span><span class="fu">,</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"revisionAfter"</span><span class="fu">:</span> <span class="st">"3:4dc8f3e2ce5b640f"</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div></li>
+<li><p>Run the proposal again against the changed copy, writing to a different file.</p>
+<pre class="text"><code>node scripts/propose-metadata.ts scratch/ch05 changes/CHG-2026-001.json scratch/proposal-repeat.json</code></pre>
+<pre class="text"><code>Change CHG-2026-001: 0 selected, 0 edit(s) proposed
+Proposal written to scratch/proposal-repeat.json. No model file was changed.</code></pre></li>
+<li><p>Compare the changed copy with the published workspace, then roll back and compare again.</p>
+<pre class="text"><code>node scripts/compare-revisions.ts ch05 scratch/ch05
+node scripts/apply-proposal.ts scratch/proposal.json --rollback
+git diff --no-index --stat ch05 scratch/ch05</code></pre>
+<p>The comparison lists the two changes. The rollback confirms the baseline, and <code>git diff</code> prints nothing.</p>
+<pre class="text"><code>FEN-APP-0117 metadata.reviewed: 'unknown' -&gt; '2026-12-18'
+FEN-APP-0302 metadata.reviewed: 'unknown' -&gt; '2026-12-18'
+Rolled back CHG-2026-001. The source matches the baseline revision again.</code></pre></li>
+</ol>
+<p>The comparison in step 5 is made by <code>examples/scripts/compare-revisions.ts</code>, a short command around the module <code>examples/scripts/compare.ts</code>. The module is separate because <a href="./ch10.html">Chapter 10</a> reuses it.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/compare.ts</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Compares two revisions of a model by durable key (Chapter 8). Elements</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co">// without a key are matched by identifier, which a rename or move defeats.</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="co">// Used by compare-revisions.ts and review-packet.ts.</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { loadModel<span class="op">,</span> metadataText } <span class="im">from</span> <span class="st">'./load.ts'</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a><span class="kw">type</span> Snapshot <span class="op">=</span> { id<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> fields<span class="op">:</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">string</span><span class="op">&gt;</span> }</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a><span class="co">// One entry per element, keyed by durable key where there is one.</span></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a><span class="kw">async</span> <span class="kw">function</span> <span class="fu">snapshot</span>(workspace<span class="op">:</span> <span class="dt">string</span>) {</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> model <span class="op">=</span> <span class="cf">await</span> <span class="fu">loadModel</span>(workspace)</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> byKey <span class="op">=</span> <span class="kw">new</span> <span class="bu">Map</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> Snapshot<span class="op">&gt;</span>()</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> keyOf <span class="op">=</span> <span class="kw">new</span> <span class="bu">Map</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">string</span><span class="op">&gt;</span>() <span class="co">// identifier -&gt; matching key</span></span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> element <span class="kw">of</span> model<span class="op">.</span><span class="fu">elements</span>()) {</span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> key <span class="op">=</span> <span class="fu">metadataText</span>(element<span class="op">,</span> <span class="st">'key'</span>) <span class="op">??</span> <span class="vs">`id:</span><span class="sc">${</span>element<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">`</span></span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>    keyOf<span class="op">.</span><span class="fu">set</span>(element<span class="op">.</span><span class="at">id</span><span class="op">,</span> key)</span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> fields<span class="op">:</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">string</span><span class="op">&gt;</span> <span class="op">=</span> {</span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>      kind<span class="op">:</span> element<span class="op">.</span><span class="at">kind</span><span class="op">,</span></span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a>      title<span class="op">:</span> element<span class="op">.</span><span class="at">title</span><span class="op">,</span></span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>      description<span class="op">:</span> element<span class="op">.</span><span class="at">description</span><span class="op">.</span><span class="at">text</span> <span class="op">??</span> <span class="st">''</span><span class="op">,</span></span>
+<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a>      tags<span class="op">:</span> [<span class="op">...</span>element<span class="op">.</span><span class="at">tags</span>]<span class="op">.</span><span class="fu">sort</span>()<span class="op">.</span><span class="fu">join</span>(<span class="st">' '</span>)<span class="op">,</span></span>
+<span id="cb20-23"><a href="#cb20-23" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb20-24"><a href="#cb20-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (<span class="kw">const</span> [name<span class="op">,</span> value] <span class="kw">of</span> <span class="bu">Object</span><span class="op">.</span><span class="fu">entries</span>(element<span class="op">.</span><span class="fu">getMetadata</span>())) fields[<span class="vs">`metadata.</span><span class="sc">${</span>name<span class="sc">}</span><span class="vs">`</span>] <span class="op">=</span> <span class="bu">String</span>(value)</span>
+<span id="cb20-25"><a href="#cb20-25" aria-hidden="true" tabindex="-1"></a>    byKey<span class="op">.</span><span class="fu">set</span>(key<span class="op">,</span> { id<span class="op">:</span> element<span class="op">.</span><span class="at">id</span><span class="op">,</span> fields })</span>
+<span id="cb20-26"><a href="#cb20-26" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb20-27"><a href="#cb20-27" aria-hidden="true" tabindex="-1"></a>  <span class="co">// Relationships have no durable key here. Describe each by its endpoints'</span></span>
+<span id="cb20-28"><a href="#cb20-28" aria-hidden="true" tabindex="-1"></a>  <span class="co">// keys, kind and label, so that a move does not look like a new arrow.</span></span>
+<span id="cb20-29"><a href="#cb20-29" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> relationships <span class="op">=</span> <span class="kw">new</span> <span class="bu">Set</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">&gt;</span>()</span>
+<span id="cb20-30"><a href="#cb20-30" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> r <span class="kw">of</span> model<span class="op">.</span><span class="fu">relationships</span>()) {</span>
+<span id="cb20-31"><a href="#cb20-31" aria-hidden="true" tabindex="-1"></a>    relationships<span class="op">.</span><span class="fu">add</span>(<span class="vs">`</span><span class="sc">${</span>keyOf<span class="op">.</span><span class="fu">get</span>(r<span class="op">.</span><span class="at">source</span><span class="op">.</span><span class="at">id</span>)<span class="sc">}</span><span class="vs"> -[</span><span class="sc">${</span>r<span class="op">.</span><span class="at">kind</span> <span class="op">??</span> <span class="st">''</span><span class="sc">}</span><span class="vs">]-&gt; </span><span class="sc">${</span>keyOf<span class="op">.</span><span class="fu">get</span>(r<span class="op">.</span><span class="at">target</span><span class="op">.</span><span class="at">id</span>)<span class="sc">}</span><span class="vs"> '</span><span class="sc">${</span>r<span class="op">.</span><span class="at">title</span> <span class="op">??</span> <span class="st">''</span><span class="sc">}</span><span class="vs">'`</span>)</span>
+<span id="cb20-32"><a href="#cb20-32" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb20-33"><a href="#cb20-33" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> { byKey<span class="op">,</span> relationships }</span>
+<span id="cb20-34"><a href="#cb20-34" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb20-35"><a href="#cb20-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-36"><a href="#cb20-36" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">async</span> <span class="kw">function</span> <span class="fu">compareRevisions</span>(beforePath<span class="op">:</span> <span class="dt">string</span><span class="op">,</span> afterPath<span class="op">:</span> <span class="dt">string</span>)<span class="op">:</span> <span class="bu">Promise</span><span class="op">&lt;</span><span class="dt">string</span>[]<span class="op">&gt;</span> {</span>
+<span id="cb20-37"><a href="#cb20-37" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> before <span class="op">=</span> <span class="cf">await</span> <span class="fu">snapshot</span>(beforePath)</span>
+<span id="cb20-38"><a href="#cb20-38" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> after <span class="op">=</span> <span class="cf">await</span> <span class="fu">snapshot</span>(afterPath)</span>
+<span id="cb20-39"><a href="#cb20-39" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> lines<span class="op">:</span> <span class="dt">string</span>[] <span class="op">=</span> []</span>
+<span id="cb20-40"><a href="#cb20-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-41"><a href="#cb20-41" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> key <span class="kw">of</span> [<span class="op">...</span><span class="kw">new</span> <span class="bu">Set</span>([<span class="op">...</span>before<span class="op">.</span><span class="at">byKey</span><span class="op">.</span><span class="fu">keys</span>()<span class="op">,</span> <span class="op">...</span>after<span class="op">.</span><span class="at">byKey</span><span class="op">.</span><span class="fu">keys</span>()])]<span class="op">.</span><span class="fu">sort</span>()) {</span>
+<span id="cb20-42"><a href="#cb20-42" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> b <span class="op">=</span> before<span class="op">.</span><span class="at">byKey</span><span class="op">.</span><span class="fu">get</span>(key)</span>
+<span id="cb20-43"><a href="#cb20-43" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> a <span class="op">=</span> after<span class="op">.</span><span class="at">byKey</span><span class="op">.</span><span class="fu">get</span>(key)</span>
+<span id="cb20-44"><a href="#cb20-44" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="op">!</span>b) { lines<span class="op">.</span><span class="fu">push</span>(<span class="vs">`</span><span class="sc">${</span>key<span class="sc">}</span><span class="vs"> added as </span><span class="sc">${</span>a<span class="op">!.</span><span class="at">id</span><span class="sc">}</span><span class="vs">`</span>)<span class="op">;</span> <span class="cf">continue</span> }</span>
+<span id="cb20-45"><a href="#cb20-45" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="op">!</span>a) { lines<span class="op">.</span><span class="fu">push</span>(<span class="vs">`</span><span class="sc">${</span>key<span class="sc">}</span><span class="vs"> removed (was </span><span class="sc">${</span>b<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">)`</span>)<span class="op">;</span> <span class="cf">continue</span> }</span>
+<span id="cb20-46"><a href="#cb20-46" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (a<span class="op">.</span><span class="at">id</span> <span class="op">!==</span> b<span class="op">.</span><span class="at">id</span>) lines<span class="op">.</span><span class="fu">push</span>(<span class="vs">`</span><span class="sc">${</span>key<span class="sc">}</span><span class="vs"> moved or renamed: </span><span class="sc">${</span>b<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs"> -&gt; </span><span class="sc">${</span>a<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb20-47"><a href="#cb20-47" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (<span class="kw">const</span> name <span class="kw">of</span> [<span class="op">...</span><span class="kw">new</span> <span class="bu">Set</span>([<span class="op">...</span><span class="bu">Object</span><span class="op">.</span><span class="fu">keys</span>(b<span class="op">.</span><span class="at">fields</span>)<span class="op">,</span> <span class="op">...</span><span class="bu">Object</span><span class="op">.</span><span class="fu">keys</span>(a<span class="op">.</span><span class="at">fields</span>)])]<span class="op">.</span><span class="fu">sort</span>()) {</span>
+<span id="cb20-48"><a href="#cb20-48" aria-hidden="true" tabindex="-1"></a>      <span class="cf">if</span> (b<span class="op">.</span><span class="at">fields</span>[name] <span class="op">!==</span> a<span class="op">.</span><span class="at">fields</span>[name]) {</span>
+<span id="cb20-49"><a href="#cb20-49" aria-hidden="true" tabindex="-1"></a>        lines<span class="op">.</span><span class="fu">push</span>(<span class="vs">`</span><span class="sc">${</span>key<span class="sc">}</span><span class="vs"> </span><span class="sc">${</span>name<span class="sc">}</span><span class="vs">: '</span><span class="sc">${</span>b<span class="op">.</span><span class="at">fields</span>[name] <span class="op">??</span> <span class="st">''</span><span class="sc">}</span><span class="vs">' -&gt; '</span><span class="sc">${</span>a<span class="op">.</span><span class="at">fields</span>[name] <span class="op">??</span> <span class="st">''</span><span class="sc">}</span><span class="vs">'`</span>)</span>
+<span id="cb20-50"><a href="#cb20-50" aria-hidden="true" tabindex="-1"></a>      }</span>
+<span id="cb20-51"><a href="#cb20-51" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb20-52"><a href="#cb20-52" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb20-53"><a href="#cb20-53" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> r <span class="kw">of</span> [<span class="op">...</span>before<span class="op">.</span><span class="at">relationships</span>]<span class="op">.</span><span class="fu">filter</span>(r <span class="kw">=&gt;</span> <span class="op">!</span>after<span class="op">.</span><span class="at">relationships</span><span class="op">.</span><span class="fu">has</span>(r))<span class="op">.</span><span class="fu">sort</span>()) lines<span class="op">.</span><span class="fu">push</span>(<span class="vs">`relationship removed: </span><span class="sc">${</span>r<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb20-54"><a href="#cb20-54" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> r <span class="kw">of</span> [<span class="op">...</span>after<span class="op">.</span><span class="at">relationships</span>]<span class="op">.</span><span class="fu">filter</span>(r <span class="kw">=&gt;</span> <span class="op">!</span>before<span class="op">.</span><span class="at">relationships</span><span class="op">.</span><span class="fu">has</span>(r))<span class="op">.</span><span class="fu">sort</span>()) lines<span class="op">.</span><span class="fu">push</span>(<span class="vs">`relationship added: </span><span class="sc">${</span>r<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb20-55"><a href="#cb20-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-56"><a href="#cb20-56" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> lines</span>
+<span id="cb20-57"><a href="#cb20-57" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/compare-revisions.ts</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Example 8.2. Prints the differences between two revisions of a model,</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="co">// matched by durable key. The comparison itself is in compare.ts.</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a><span class="co">// Usage:  node scripts/compare-revisions.ts &lt;before-workspace&gt; &lt;after-workspace&gt;</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { compareRevisions } <span class="im">from</span> <span class="st">'./compare.ts'</span></span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { fail } <span class="im">from</span> <span class="st">'./load.ts'</span></span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> [beforePath<span class="op">,</span> afterPath] <span class="op">=</span> <span class="bu">process</span><span class="op">.</span><span class="at">argv</span><span class="op">.</span><span class="fu">slice</span>(<span class="dv">2</span>)</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="op">!</span>beforePath <span class="op">||</span> <span class="op">!</span>afterPath) <span class="fu">fail</span>(<span class="st">'Usage: node scripts/compare-revisions.ts &lt;before-workspace&gt; &lt;after-workspace&gt;'</span>)</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> lines <span class="op">=</span> <span class="cf">await</span> <span class="fu">compareRevisions</span>(beforePath<span class="op">,</span> afterPath)</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(lines<span class="op">.</span><span class="at">length</span> <span class="op">===</span> <span class="dv">0</span> <span class="op">?</span> <span class="st">'No differences.'</span> <span class="op">:</span> lines<span class="op">.</span><span class="fu">join</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">'</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The comparison loads both revisions and builds a snapshot of each, keyed by durable key where an element has one and by identifier otherwise. It then reports, key by key, elements that were added or removed, elements whose identifier changed, and every field whose value changed. Relationships have no durable key in Fenmoor’s model, so each is described by the keys of its endpoints, its kind and its label. A relationship whose endpoints moved therefore still matches itself, provided the endpoints carry keys.</p>
+<p>The value of matching by key shows on the moved fixture from <a href="./ch05.html#ex-5-3">Example 5.3</a>, in which the knowledge base was moved inside a new service management platform.</p>
+<pre class="text"><code>node scripts/compare-revisions.ts ch05 fixtures/ch05-moved</code></pre>
+<pre class="text"><code>FEN-APP-0090 added as itsm
+FEN-APP-0117 moved or renamed: serviceDesk -&gt; itsm.knowledgeBase
+FEN-APP-0117 metadata.sourceRevision: '2026-11-30' -&gt; '2026-12-15'</code></pre>
+<p>A comparison by identifier would have reported <code>serviceDesk</code> removed and <code>itsm.knowledgeBase</code> added, with every field of each listed as new. The keyed comparison reports one move and one changed value, which is what happened.</p>
+<p>The interpretation rests on the evidence each step left. The refusals show that the apply step does not act without an approval and does not act on a baseline the approver never saw. The receipt ties the change to two fingerprints. The repeat run selects nothing, because the filter asks for <code>reviewed 'unknown'</code> and both elements now have a date. A change that selects by the condition it corrects is idempotent by construction, and the zero confirms it. The comparison lists exactly the two values in the proposal and nothing else. The rollback ends with the baseline fingerprint and an empty <code>git diff</code>, so the restoration is verified rather than assumed.</p>
+<p>In a repository under version control, <code>git revert</code> would also undo the change. The script’s rollback is still useful, because it works before anything is committed and because it checks its own result. Once a change is committed and shared, use version control to undo it, so that the history records both the change and its reversal.</p>
+<p>Two limits remain. The fingerprint covers LikeC4 source files only. A change to <code>glossary.md</code> or <code>relationship-rules.json</code> does not alter it, and an approval that depends on those files must name them separately. The approval itself is a line in a JSON file that anyone with write access could fill in. It records a decision, and it does not authenticate the person who made it. <a href="./ch10.html">Chapter 10</a> moves approval into pull request review, where the platform records who approved.</p>
+</section>
+<section id="ex-8-3" class="level2" data-number="8.4">
+<h2 data-number="8.4" class="anchored" data-anchor-id="ex-8-3"><span class="header-section-number">8.4</span> Example 8.3 Report the impact of removing an element</h2>
+<p>The problem is the second request. The digital services team intends to stop publishing the handbook with the copy script and wants to know what removing <code>handbook.publisher</code> from the model would affect. “Affect” means two different things here, and the example keeps them apart. Some effects are certain. Declarations in the source refer to the copy script, and removing it must change them. Other effects are possible. Elements depend on the copy script through chains of relationships, and whether that dependency matters is a question for the people responsible for them.</p>
+<p>The inputs are the <code>ch05</code> workspace, the <code>ch04</code> workspace with its dynamic and deployment views, and the stewards recorded as metadata in <code>ch05</code>.</p>
+<p>The action starts with LikeC4’s own removal analysis, which the command line offers as <code>safe-delete</code>. With <code>--dry-run</code> it reports and changes nothing.</p>
+<pre class="text"><code>npx likec4 safe-delete handbook.publisher ch05 --dry-run</code></pre>
+<pre class="text"><code>Removes 1 element(s), 4 relation(s), 0 deployed instance(s)
+Changes 5 view(s)
+Orphans (use --orphans to remove): handbook.log
+Removed together with the element (6):
+  ch05/model.c4:96:32 author -[invokes]-&gt; handbook.publisher 'runs'
+  ch05/model.c4:103:12 handbook.publisher -[reads]-&gt; handbook.rendered 'reads files from'
+  ch05/model.c4:104:12 handbook.publisher -[writes]-&gt; handbook.site 'copies files to'
+  ch05/model.c4:105:12 handbook.publisher -[writes]-&gt; handbook.log 'appends a line to'
+  ch05/views.c4:24:16 include author, handbook.sections, handbook.build, handbook.rendered, handboo...
+  ch05/views.c4:38:16 include serviceDesk, search, staff, handbook.site, handbook.publisher</code></pre>
+<p>Timestamps and start-up lines are left out of this and the following LikeC4 output. Lines are counted from one in this report. The analysis finds four relationships, two view predicates that name the copy script, five views whose drawing changes and one orphan. The publication log would be left with no relationships, since the copy script was the only thing that wrote to it.</p>
+<p>The same command on the <code>ch04</code> workspace finds more, because <code>ch04</code> also holds the dynamic view of the publication on 12 June 2026 and the deployment view from <a href="./ch04.html">Chapter 4</a>.</p>
+<pre class="text"><code>npx likec4 safe-delete handbook.publisher ch04 --dry-run</code></pre>
+<pre class="text"><code>Removes 1 element(s), 4 relation(s), 1 deployed instance(s)
+Changes 7 view(s)
+Orphans (use --orphans to remove): handbook.log
+Removed together with the element (7):
+  ch04/deployment.c4:11:27 instanceOf handbook.publisher
+  ch04/model.c4:60:22 author -&gt; handbook.publisher 'runs'
+  ch04/model.c4:69:12 handbook.publisher -&gt; handbook.rendered 'reads files from'
+  ch04/model.c4:70:12 handbook.publisher -&gt; handbook.site 'copies files to'
+  ch04/model.c4:71:12 handbook.publisher -&gt; handbook.log 'appends a line to'
+  ch04/views.c4:24:16 include author, handbook.sections, handbook.build, handbook.rendered, handboo...
+  ch04/views.c4:37:16 include serviceDesk, staff, handbook.site, handbook.publisher
+Removed only with --scoped-views or --dynamic-steps (4):
+  ch04/dynamic.c4:11:24 author -&gt; handbook.publisher 'runs'
+  ch04/dynamic.c4:12:14 handbook.publisher -&gt; handbook.rendered 'reads files from'
+  ch04/dynamic.c4:13:14 handbook.publisher -&gt; handbook.site 'copies files to'
+  ch04/dynamic.c4:14:14 handbook.publisher -&gt; handbook.log 'appends a line to'</code></pre>
+<p>The deployed instance on the author’s laptop goes with the element. The four steps of the dynamic view are listed separately, as removed only if you ask for it with <code>--dynamic-steps</code>. To see what happens if you do not ask, run the deletion for real on a copy and validate the copy.</p>
+<pre class="text"><code>cp -r ch04 scratch/ch04
+npx likec4 safe-delete handbook.publisher scratch/ch04
+npx likec4 validate scratch/ch04</code></pre>
+<pre class="text"><code>Safe delete handbook.publisher: done, 8 error(s) left to fix manually
+  scratch/ch04/dynamic.c4:11:24 Could not resolve reference to Referenceable named 'publisher'.
+  scratch/ch04/dynamic.c4:12:14 Could not resolve reference to Referenceable named 'publisher'.
+  scratch/ch04/dynamic.c4:13:14 Could not resolve reference to Referenceable named 'publisher'.
+  scratch/ch04/dynamic.c4:14:14 Could not resolve reference to Referenceable named 'publisher'.
+  scratch/ch04/dynamic.c4:11:15 Target not found (not parsed/indexed yet)
+  scratch/ch04/dynamic.c4:12:5 Source not found (not parsed/indexed yet)
+  scratch/ch04/dynamic.c4:13:5 Source not found (not parsed/indexed yet)
+  scratch/ch04/dynamic.c4:14:5 Source not found (not parsed/indexed yet)</code></pre>
+<pre class="text"><code>Invalid /path/to/examples/scratch/ch04/dynamic.c4
+    Line 10: Could not resolve reference to Referenceable named 'publisher'.
+    Line 11: Could not resolve reference to Referenceable named 'publisher'.
+    Line 12: Could not resolve reference to Referenceable named 'publisher'.
+    Line 13: Could not resolve reference to Referenceable named 'publisher'.
+    Line 10: Target not found (not parsed/indexed yet)
+    Line 11: Source not found (not parsed/indexed yet)
+    Line 12: Source not found (not parsed/indexed yet)
+    Line 13: Source not found (not parsed/indexed yet)
+✗ Invalid (5 files, 8 errors)
+validate 590ms</code></pre>
+<p>The deletion finished and left eight errors in the dynamic view. In this version the validation report numbers the lines from zero, one lower than the deletion report and your editor. Delete <code>scratch/ch04</code> when you have read the output.</p>
+<p>The script <code>examples/scripts/impact-report.ts</code> turns the same analysis into a report that separates the two kinds of effect. It calls <code>removalImpact.analyze</code>, the programmatic form of the dry run, for the confirmed part. For the possible part it follows relationships into the element, in the manner of the traversal in <a href="./ch06.html#ex-6-3">Example 6.3</a>, and looks at what the element acts on to find anything left with nothing else doing the same thing to it. Each element found is listed with its steward, taken from its own metadata or from the nearest ancestor that records one.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/impact-report.ts</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Example 8.3. Reports what removing one element would do. Confirmed effects</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="co">// come from LikeC4's own removal analysis of the source. Possible consequences</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="co">// come from following relationships to the elements that depend on it, each</span></span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a><span class="co">// with the steward recorded for it or a statement that none is recorded.</span></span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a><span class="co">// Changes nothing.</span></span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a><span class="co">// Usage:  node scripts/impact-report.ts &lt;workspace&gt; &lt;elementId&gt;</span></span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { fileURLToPath } <span class="im">from</span> <span class="st">'node:url'</span></span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { relative } <span class="im">from</span> <span class="st">'node:path'</span></span>
+<span id="cb31-12"><a href="#cb31-12" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { fail<span class="op">,</span> metadataText<span class="op">,</span> openWorkspace } <span class="im">from</span> <span class="st">'./load.ts'</span></span>
+<span id="cb31-13"><a href="#cb31-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-14"><a href="#cb31-14" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> [workspace<span class="op">,</span> target] <span class="op">=</span> <span class="bu">process</span><span class="op">.</span><span class="at">argv</span><span class="op">.</span><span class="fu">slice</span>(<span class="dv">2</span>)</span>
+<span id="cb31-15"><a href="#cb31-15" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="op">!</span>workspace <span class="op">||</span> <span class="op">!</span>target) <span class="fu">fail</span>(<span class="st">'Usage: node scripts/impact-report.ts &lt;workspace&gt; &lt;elementId&gt;'</span>)</span>
+<span id="cb31-16"><a href="#cb31-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-17"><a href="#cb31-17" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> likec4 <span class="op">=</span> <span class="cf">await</span> <span class="fu">openWorkspace</span>(workspace)</span>
+<span id="cb31-18"><a href="#cb31-18" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> model <span class="op">=</span> <span class="cf">await</span> likec4<span class="op">.</span><span class="fu">computedModel</span>()</span>
+<span id="cb31-19"><a href="#cb31-19" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> element <span class="op">=</span> model<span class="op">.</span><span class="fu">findElement</span>(target) <span class="op">??</span> <span class="fu">fail</span>(<span class="vs">`No element called </span><span class="sc">${</span>target<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb31-20"><a href="#cb31-20" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> report <span class="op">=</span> (<span class="cf">await</span> likec4<span class="op">.</span><span class="at">removalImpact</span><span class="op">.</span><span class="fu">analyze</span>([target])) <span class="op">??</span> <span class="fu">fail</span>(<span class="vs">`LikeC4 found nothing to remove for </span><span class="sc">${</span>target<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb31-21"><a href="#cb31-21" aria-hidden="true" tabindex="-1"></a>likec4<span class="op">.</span><span class="fu">dispose</span>()</span>
+<span id="cb31-22"><a href="#cb31-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-23"><a href="#cb31-23" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Impact of removing </span><span class="sc">${</span>element<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs"> (</span><span class="sc">${</span>element<span class="op">.</span><span class="at">title</span><span class="sc">}</span><span class="vs">)`</span>)</span>
+<span id="cb31-24"><a href="#cb31-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-25"><a href="#cb31-25" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">Confirmed in the source. The removal must change these declarations:'</span>)</span>
+<span id="cb31-26"><a href="#cb31-26" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> where <span class="op">=</span> (uri<span class="op">:</span> <span class="dt">string</span><span class="op">,</span> line<span class="op">:</span> <span class="dt">number</span>) <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span><span class="fu">relative</span>(<span class="bu">process</span><span class="op">.</span><span class="fu">cwd</span>()<span class="op">,</span> <span class="fu">fileURLToPath</span>(uri))<span class="sc">}</span><span class="vs">:</span><span class="sc">${</span>line <span class="op">+</span> <span class="dv">1</span><span class="sc">}</span><span class="vs">`</span></span>
+<span id="cb31-27"><a href="#cb31-27" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> describe<span class="op">:</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">string</span><span class="op">&gt;</span> <span class="op">=</span> {</span>
+<span id="cb31-28"><a href="#cb31-28" aria-hidden="true" tabindex="-1"></a>  removed<span class="op">:</span> <span class="st">'removed with the element'</span><span class="op">,</span></span>
+<span id="cb31-29"><a href="#cb31-29" aria-hidden="true" tabindex="-1"></a>  optional<span class="op">:</span> <span class="st">'removed only if requested'</span><span class="op">,</span></span>
+<span id="cb31-30"><a href="#cb31-30" aria-hidden="true" tabindex="-1"></a>  manual<span class="op">:</span> <span class="st">'must be fixed by hand'</span><span class="op">,</span></span>
+<span id="cb31-31"><a href="#cb31-31" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb31-32"><a href="#cb31-32" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> ref <span class="kw">of</span> [<span class="op">...</span>report<span class="op">.</span><span class="at">references</span>]<span class="op">.</span><span class="fu">sort</span>((a<span class="op">,</span> b) <span class="kw">=&gt;</span></span>
+<span id="cb31-33"><a href="#cb31-33" aria-hidden="true" tabindex="-1"></a>  a<span class="op">.</span><span class="at">location</span><span class="op">.</span><span class="at">uri</span><span class="op">.</span><span class="fu">localeCompare</span>(b<span class="op">.</span><span class="at">location</span><span class="op">.</span><span class="at">uri</span>) <span class="op">||</span> a<span class="op">.</span><span class="at">location</span><span class="op">.</span><span class="at">range</span><span class="op">.</span><span class="at">start</span><span class="op">.</span><span class="at">line</span> <span class="op">-</span> b<span class="op">.</span><span class="at">location</span><span class="op">.</span><span class="at">range</span><span class="op">.</span><span class="at">start</span><span class="op">.</span><span class="at">line</span>)) {</span>
+<span id="cb31-34"><a href="#cb31-34" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`  </span><span class="sc">${</span><span class="fu">where</span>(ref<span class="op">.</span><span class="at">location</span><span class="op">.</span><span class="at">uri</span><span class="op">,</span> ref<span class="op">.</span><span class="at">location</span><span class="op">.</span><span class="at">range</span><span class="op">.</span><span class="at">start</span><span class="op">.</span><span class="at">line</span>)<span class="sc">}</span><span class="vs"> [</span><span class="sc">${</span>ref<span class="op">.</span><span class="at">kind</span><span class="sc">}</span><span class="vs">, </span><span class="sc">${</span>describe[ref<span class="op">.</span><span class="at">resolution</span>]<span class="sc">}</span><span class="vs">] </span><span class="sc">${</span>ref<span class="op">.</span><span class="at">text</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb31-35"><a href="#cb31-35" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb31-36"><a href="#cb31-36" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`  Views whose drawing changes: </span><span class="sc">${</span>[<span class="op">...</span>report<span class="op">.</span><span class="at">impact</span><span class="op">.</span><span class="at">affectedViews</span>]<span class="op">.</span><span class="fu">sort</span>()<span class="op">.</span><span class="fu">join</span>(<span class="st">', '</span>) <span class="op">||</span> <span class="st">'none'</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb31-37"><a href="#cb31-37" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (report<span class="op">.</span><span class="at">impact</span><span class="op">.</span><span class="at">orphans</span><span class="op">.</span><span class="at">length</span> <span class="op">&gt;</span> <span class="dv">0</span>) {</span>
+<span id="cb31-38"><a href="#cb31-38" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`  Left without any relationship: </span><span class="sc">${</span>[<span class="op">...</span>report<span class="op">.</span><span class="at">impact</span><span class="op">.</span><span class="at">orphans</span>]<span class="op">.</span><span class="fu">sort</span>()<span class="op">.</span><span class="fu">join</span>(<span class="st">', '</span>)<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb31-39"><a href="#cb31-39" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb31-40"><a href="#cb31-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-41"><a href="#cb31-41" aria-hidden="true" tabindex="-1"></a><span class="co">// The steward of an element, or of its nearest ancestor that records one.</span></span>
+<span id="cb31-42"><a href="#cb31-42" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">stewardOf</span>(e<span class="op">:</span> <span class="kw">typeof</span> element)<span class="op">:</span> <span class="dt">string</span> {</span>
+<span id="cb31-43"><a href="#cb31-43" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">let</span> current<span class="op">:</span> <span class="kw">typeof</span> element <span class="op">|</span> <span class="dt">null</span> <span class="op">=</span> e<span class="op">;</span> current<span class="op">;</span> current <span class="op">=</span> current<span class="op">.</span><span class="at">parent</span>) {</span>
+<span id="cb31-44"><a href="#cb31-44" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> steward <span class="op">=</span> <span class="fu">metadataText</span>(current<span class="op">,</span> <span class="st">'steward'</span>)</span>
+<span id="cb31-45"><a href="#cb31-45" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (steward) <span class="cf">return</span> current <span class="op">===</span> e <span class="op">?</span> steward <span class="op">:</span> <span class="vs">`</span><span class="sc">${</span>steward<span class="sc">}</span><span class="vs"> (from </span><span class="sc">${</span>current<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">)`</span></span>
+<span id="cb31-46"><a href="#cb31-46" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb31-47"><a href="#cb31-47" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> <span class="st">'no steward recorded'</span></span>
+<span id="cb31-48"><a href="#cb31-48" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb31-49"><a href="#cb31-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-50"><a href="#cb31-50" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">Possible consequences, to be confirmed by the stewards named:'</span>)</span>
+<span id="cb31-51"><a href="#cb31-51" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> seen <span class="op">=</span> <span class="kw">new</span> <span class="bu">Set</span>([element<span class="op">.</span><span class="at">id</span>])</span>
+<span id="cb31-52"><a href="#cb31-52" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> queue<span class="op">:</span> { e<span class="op">:</span> <span class="kw">typeof</span> element<span class="op">;</span> path<span class="op">:</span> <span class="dt">string</span> }[] <span class="op">=</span> [{ e<span class="op">:</span> element<span class="op">,</span> path<span class="op">:</span> element<span class="op">.</span><span class="at">id</span> }]</span>
+<span id="cb31-53"><a href="#cb31-53" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> found<span class="op">:</span> <span class="dt">string</span>[] <span class="op">=</span> []</span>
+<span id="cb31-54"><a href="#cb31-54" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> (queue<span class="op">.</span><span class="at">length</span> <span class="op">&gt;</span> <span class="dv">0</span>) {</span>
+<span id="cb31-55"><a href="#cb31-55" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> { e<span class="op">,</span> path } <span class="op">=</span> queue<span class="op">.</span><span class="fu">shift</span>()<span class="op">!</span></span>
+<span id="cb31-56"><a href="#cb31-56" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> r <span class="kw">of</span> [<span class="op">...</span>e<span class="op">.</span><span class="fu">incoming</span>()]<span class="op">.</span><span class="fu">sort</span>((a<span class="op">,</span> b) <span class="kw">=&gt;</span> a<span class="op">.</span><span class="at">source</span><span class="op">.</span><span class="at">id</span><span class="op">.</span><span class="fu">localeCompare</span>(b<span class="op">.</span><span class="at">source</span><span class="op">.</span><span class="at">id</span>))) {</span>
+<span id="cb31-57"><a href="#cb31-57" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (seen<span class="op">.</span><span class="fu">has</span>(r<span class="op">.</span><span class="at">source</span><span class="op">.</span><span class="at">id</span>)) <span class="cf">continue</span></span>
+<span id="cb31-58"><a href="#cb31-58" aria-hidden="true" tabindex="-1"></a>    seen<span class="op">.</span><span class="fu">add</span>(r<span class="op">.</span><span class="at">source</span><span class="op">.</span><span class="at">id</span>)</span>
+<span id="cb31-59"><a href="#cb31-59" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> chain <span class="op">=</span> <span class="vs">`</span><span class="sc">${</span>r<span class="op">.</span><span class="at">source</span><span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs"> -[</span><span class="sc">${</span>r<span class="op">.</span><span class="at">title</span> <span class="op">??</span> <span class="st">''</span><span class="sc">}</span><span class="vs">]-&gt; </span><span class="sc">${</span>path<span class="sc">}</span><span class="vs">`</span></span>
+<span id="cb31-60"><a href="#cb31-60" aria-hidden="true" tabindex="-1"></a>    found<span class="op">.</span><span class="fu">push</span>(<span class="vs">`  </span><span class="sc">${</span>r<span class="op">.</span><span class="at">source</span><span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">: </span><span class="sc">${</span><span class="fu">stewardOf</span>(r<span class="op">.</span><span class="at">source</span>)<span class="sc">}</span><span class="vs">. Depends through </span><span class="sc">${</span>chain<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb31-61"><a href="#cb31-61" aria-hidden="true" tabindex="-1"></a>    queue<span class="op">.</span><span class="fu">push</span>({ e<span class="op">:</span> r<span class="op">.</span><span class="at">source</span><span class="op">,</span> path<span class="op">:</span> chain })</span>
+<span id="cb31-62"><a href="#cb31-62" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb31-63"><a href="#cb31-63" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb31-64"><a href="#cb31-64" aria-hidden="true" tabindex="-1"></a><span class="co">// An element the removed one acts on may be left with nothing else doing the</span></span>
+<span id="cb31-65"><a href="#cb31-65" aria-hidden="true" tabindex="-1"></a><span class="co">// same kind of thing to it, such as nothing else writing to it. Anything else</span></span>
+<span id="cb31-66"><a href="#cb31-66" aria-hidden="true" tabindex="-1"></a><span class="co">// connected to that element is listed for its steward to judge.</span></span>
+<span id="cb31-67"><a href="#cb31-67" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> r <span class="kw">of</span> element<span class="op">.</span><span class="fu">outgoing</span>()) {</span>
+<span id="cb31-68"><a href="#cb31-68" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> t <span class="op">=</span> r<span class="op">.</span><span class="at">target</span></span>
+<span id="cb31-69"><a href="#cb31-69" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> others <span class="op">=</span> [<span class="op">...</span>t<span class="op">.</span><span class="fu">incoming</span>()]<span class="op">.</span><span class="fu">filter</span>(o <span class="kw">=&gt;</span> o<span class="op">.</span><span class="at">source</span><span class="op">.</span><span class="at">id</span> <span class="op">!==</span> element<span class="op">.</span><span class="at">id</span> <span class="op">&amp;&amp;</span> o<span class="op">.</span><span class="at">kind</span> <span class="op">===</span> r<span class="op">.</span><span class="at">kind</span>)</span>
+<span id="cb31-70"><a href="#cb31-70" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (others<span class="op">.</span><span class="at">length</span> <span class="op">&gt;</span> <span class="dv">0</span>) <span class="cf">continue</span></span>
+<span id="cb31-71"><a href="#cb31-71" aria-hidden="true" tabindex="-1"></a>  found<span class="op">.</span><span class="fu">push</span>(<span class="vs">`  </span><span class="sc">${</span>t<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">: </span><span class="sc">${</span><span class="fu">stewardOf</span>(t)<span class="sc">}</span><span class="vs">. Nothing else </span><span class="sc">${</span>r<span class="op">.</span><span class="at">kind</span> <span class="op">?</span> <span class="vs">`has a '</span><span class="sc">${</span>r<span class="op">.</span><span class="at">kind</span><span class="sc">}</span><span class="vs">' relationship to`</span> <span class="op">:</span> <span class="st">'acts on'</span><span class="sc">}</span><span class="vs"> it after the removal`</span>)</span>
+<span id="cb31-72"><a href="#cb31-72" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> user <span class="kw">of</span> [<span class="op">...</span>t<span class="op">.</span><span class="fu">incoming</span>()]<span class="op">.</span><span class="fu">map</span>(o <span class="kw">=&gt;</span> o<span class="op">.</span><span class="at">source</span>)<span class="op">.</span><span class="fu">filter</span>(u <span class="kw">=&gt;</span> u<span class="op">.</span><span class="at">id</span> <span class="op">!==</span> element<span class="op">.</span><span class="at">id</span> <span class="op">&amp;&amp;</span> <span class="op">!</span>seen<span class="op">.</span><span class="fu">has</span>(u<span class="op">.</span><span class="at">id</span>))) {</span>
+<span id="cb31-73"><a href="#cb31-73" aria-hidden="true" tabindex="-1"></a>    seen<span class="op">.</span><span class="fu">add</span>(user<span class="op">.</span><span class="at">id</span>)</span>
+<span id="cb31-74"><a href="#cb31-74" aria-hidden="true" tabindex="-1"></a>    found<span class="op">.</span><span class="fu">push</span>(<span class="vs">`  </span><span class="sc">${</span>user<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">: </span><span class="sc">${</span><span class="fu">stewardOf</span>(user)<span class="sc">}</span><span class="vs">. Connected to </span><span class="sc">${</span>t<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">, whose only '</span><span class="sc">${</span>r<span class="op">.</span><span class="at">kind</span> <span class="op">??</span> r<span class="op">.</span><span class="at">title</span><span class="sc">}</span><span class="vs">' relationship goes with the removal`</span>)</span>
+<span id="cb31-75"><a href="#cb31-75" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb31-76"><a href="#cb31-76" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb31-77"><a href="#cb31-77" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(found<span class="op">.</span><span class="at">length</span> <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">?</span> found<span class="op">.</span><span class="fu">sort</span>()<span class="op">.</span><span class="fu">join</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">'</span>) <span class="op">:</span> <span class="st">'  none found in this model'</span>)</span>
+<span id="cb31-78"><a href="#cb31-78" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">The model cannot show effects on anything it does not contain.'</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code>node scripts/impact-report.ts ch05 handbook.publisher</code></pre>
+<pre class="text"><code>Impact of removing handbook.publisher (Copy script)
+
+Confirmed in the source. The removal must change these declarations:
+  ch05/model.c4:96 [relation, removed with the element] author -[invokes]-&gt; handbook.publisher 'runs'
+  ch05/model.c4:103 [relation, removed with the element] handbook.publisher -[reads]-&gt; handbook.rendered 'reads files from'
+  ch05/model.c4:104 [relation, removed with the element] handbook.publisher -[writes]-&gt; handbook.site 'copies files to'
+  ch05/model.c4:105 [relation, removed with the element] handbook.publisher -[writes]-&gt; handbook.log 'appends a line to'
+  ch05/views.c4:24 [view-predicate, removed with the element] include author, handbook.sections, handbook.build, handbook.rendered, handboo...
+  ch05/views.c4:38 [view-predicate, removed with the element] include serviceDesk, search, staff, handbook.site, handbook.publisher
+  Views whose drawing changes: authoring, context, handbookBuild, index, serviceDeskLinks
+  Left without any relationship: handbook.log
+
+Possible consequences, to be confirmed by the stewards named:
+  author: no steward recorded. Depends through author -[runs]-&gt; handbook.publisher
+  handbook.build: Digital services team (from handbook). Connected to handbook.rendered, whose only 'reads' relationship goes with the removal
+  handbook.log: Digital services team (from handbook). Nothing else has a 'writes' relationship to it after the removal
+  handbook.rendered: Digital services team (from handbook). Nothing else has a 'reads' relationship to it after the removal
+  handbook.site: Digital services team (from handbook). Nothing else has a 'writes' relationship to it after the removal
+  search: Infrastructure team. Connected to handbook.site, whose only 'writes' relationship goes with the removal
+  serviceDesk: Service desk. Connected to handbook.site, whose only 'writes' relationship goes with the removal
+  staff: no steward recorded. Connected to handbook.site, whose only 'writes' relationship goes with the removal
+
+The model cannot show effects on anything it does not contain.</code></pre>
+<p>The first section is confirmed. Every line names a declaration and its location, and the bracketed resolution says how a safe deletion treats it. These are facts about the source, which any reviewer can check by opening the file.</p>
+<p>The second section is possible. The author depends on the copy script directly, since the author runs it. The rendered site folder would have nothing reading it, so the site build would write pages that go nowhere. The handbook website would have nothing writing to it, and the staff, the service desk and intranet search all depend on the website. None of this says that anything will break. The digital services team may already have a new publication route in mind, and then the website will be written by something else. The report’s job is to name who must be asked. Two elements have no steward, the author and the member of staff, which is itself a finding. People appear in Fenmoor’s model without a team accountable for what the model says about them.</p>
+<p>The interpretation leads to a recommendation that the removal analysis alone would not give. The copy script should not be deleted from the model when it is retired. The dynamic view <code>publication20260612</code> records what happened on 12 June 2026, supported by the publication log in <code>case/publish.log</code>. That record remains true after the script is retired. Deleting the element would either break the view or, with <code>--dynamic-steps</code>, erase the history. Mark the element <code>#superseded</code>, as <a href="./ch05.html">Chapter 5</a> did for the Word manuscript, and add the new publication route beside it. The views that describe the current process can then exclude superseded elements, and the dated view keeps the steps it records.</p>
+<p>The report has two boundaries that its last line states. It cannot show effects on anything the model does not contain. The intranet web server’s own deployment scripts, a bookmark in someone’s browser and a scheduled task on the author’s laptop are all outside it. It also cannot rank the possible consequences. A website with nothing writing to it is serious if the website must change next week and harmless if it is about to be replaced. Those judgements belong to the stewards the report names.</p>
+</section>
+<section id="sec-ch08-troubleshooting" class="level2" data-number="8.5">
+<h2 data-number="8.5" class="anchored" data-anchor-id="sec-ch08-troubleshooting"><span class="header-section-number">8.5</span> Troubleshooting</h2>
+<div id="tbl-ch08-troubleshooting" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ch08-troubleshooting-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;8.2: Troubleshooting changes and impact reports
+</figcaption>
+<div aria-describedby="tbl-ch08-troubleshooting-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Remedy</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>not proposed: ... no 'reviewed' line in its metadata block</code></td>
+<td>The element has no line for that key, or the line is written in a form the pattern does not match</td>
+<td>Add the line by hand in its own reviewed change, or keep the value and its quotes on one line</td>
+</tr>
+<tr class="even">
+<td><code>The source has changed since ... was proposed</code></td>
+<td>Any LikeC4 source file in the workspace changed after the proposal was made</td>
+<td>Propose again and have the new proposal approved</td>
+</tr>
+<tr class="odd">
+<td><code>... does not match the proposal. Nothing was written.</code></td>
+<td>A line named in the proposal no longer holds the expected text, or the proposal was edited by hand</td>
+<td>Propose again. Do not edit the <code>before</code> or <code>after</code> text in a proposal</td>
+</tr>
+<tr class="even">
+<td><code>No receipt at ...</code> when rolling back</td>
+<td>The proposal was never applied, or the receipt was deleted</td>
+<td>Check with <code>compare-revisions.ts</code> whether the change is present, and restore from version control if it is</td>
+</tr>
+<tr class="odd">
+<td>Rollback refuses with <code>Restore it from version control instead</code></td>
+<td>The source changed after the proposal was applied</td>
+<td>Use <code>git revert</code> or <code>git checkout</code> on the files, then check with <code>compare-revisions.ts</code></td>
+</tr>
+<tr class="even">
+<td>The comparison reports an element as removed and another as added</td>
+<td>Neither revision gives the element a durable key, so it was matched by identifier</td>
+<td>Give the element a key from the register, as <a href="./ch05.html#sec-ch05-identity">Chapter 5</a> requires</td>
+</tr>
+<tr class="odd">
+<td><code>safe-delete</code> leaves errors in a dynamic view</td>
+<td>Dynamic steps are kept unless you pass <code>--dynamic-steps</code></td>
+<td>Mark the element <code>#superseded</code> instead, or decide explicitly to remove the steps</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</section>
+<section id="sec-ch08-check" class="level2" data-number="8.6">
+<h2 data-number="8.6" class="anchored" data-anchor-id="sec-ch08-check"><span class="header-section-number">8.6</span> What to check</h2>
+<p>You have completed this chapter when the proposal for <code>CHG-2026-001</code> lists two edits by key and <code>git diff</code> shows the copy unchanged after it. The apply step should refuse an unapproved proposal and a changed baseline, then apply the approved proposal and write a receipt. The repeat run should propose zero edits and the comparison should list only the two approved values. After the rollback the fingerprint should match the baseline and <code>git diff</code> should print nothing. For the copy script, you should be able to point to each confirmed effect in the source, name the steward who must judge each possible one, and explain why the element is better marked as superseded than deleted.</p>
 
 
 </section>

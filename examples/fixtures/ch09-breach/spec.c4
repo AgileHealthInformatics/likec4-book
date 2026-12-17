@@ -1,0 +1,55 @@
+// Chapter 5 workspace: Fenmoor's modelling vocabulary.
+// Fenmoor Community Health is a fictional organisation used throughout the book.
+// The meaning of every kind, tag, relationship kind and metadata key is
+// defined in glossary.md. Change both files in the same commit.
+// Tested with likec4 1.62.0 on Node.js 24.24.0.
+
+specification {
+  // Element kinds say what a thing is. They rarely change.
+  element person {
+    style {
+      shape person
+    }
+  }
+  element system
+  element container
+  element datastore {
+    style {
+      shape storage
+    }
+  }
+  element website {
+    style {
+      shape browser
+    }
+  }
+  element external {
+    style {
+      color muted
+    }
+  }
+
+  // Tags record a state that can change without the thing becoming
+  // something else. Colours are declared so that every tool draws them alike.
+  tag generated {
+    color #7c3aed
+  }
+  tag superseded {
+    color #9ca3af
+  }
+
+  // Relationship kinds record what an arrow means (Example 5.2).
+  // Permitted source and target kinds are in relationship-rules.json.
+  relationship invokes
+  relationship edits
+  relationship reads
+  relationship writes
+  relationship uses
+  relationship references {
+    line dotted
+  }
+  relationship loads {
+    line dotted
+  }
+  relationship sends
+}

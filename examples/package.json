@@ -9,11 +9,13 @@
   "scripts": {
     "preview": "likec4 start fenmoor",
     "validate": "likec4 validate fenmoor",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "policy": "vitest run"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
     "likec4": "1.62.0",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   }
 }

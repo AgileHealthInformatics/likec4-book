@@ -1,19 +1,821 @@
 # AI-assisted architecture
 
-**Chapter outline** · Where does AI help, and how do you check what it produces?
+Fenmoor's clinical systems team has circulated a draft interface note about laboratory results. It is two pages long and mentions five systems, an integration engine, a change made in October and an ownership arrangement that the catalogue does not record. An architect asks whether an AI model could read the note and produce the model changes, and a colleague asks whether the same model could then answer questions about Fenmoor's architecture directly from the LikeC4 workspace.
 
-## Scope
+Both are reasonable requests, and both put something new between a source and the model. A person who reads the note and edits the model takes responsibility for every assertion they add. An AI model can read the note faster, but it cannot take that responsibility, and its output can be fluent, plausible and wrong in ways that are hard to see. The question for this chapter is where AI helps and how you check what it produces. The answer used throughout is that AI output is a candidate, never a fact, until a named person has compared it with independent evidence and recorded where that evidence is.
 
-Compare extraction, explanation and interpretation tasks. Turn a bounded document into candidate elements and relationships, reconciled against the register before any DSL is generated. Query the model through the LikeC4 MCP server with access limited to the teaching workspace. Score AI output against a reviewed reference set.
+The chapter works with three tasks of different kinds. It extracts candidate facts from the interface note and reconciles them against the catalogue from [Chapter 7](ch07.qmd). It queries the model through LikeC4's MCP server and inspects exactly what data would reach an AI client. It scores a proposed refactoring of the handbook model against the reviewed model from [Chapter 5](ch05.qmd). The scripts read the model and never change it.
 
-## Planned exercises
+## Extraction, explanation and interpretation {#sec-ch11-tasks}
 
-**Example 11.1**  Turn a bounded document into a candidate model and separate generated claims from accepted facts.
+AI models are asked to do three different kinds of thing with architecture material, and each needs a different check.
 
-**Example 11.2**  Query the model through the MCP server and inspect what data reaches the client.
+| Task | Example | What can go wrong | How to check it |
+|---|---|---|---|
+| Extraction | List the systems and flows that a document mentions | Facts invented, missed, merged or reversed | Compare each candidate with the document's own words and with an independent register |
+| Explanation | Describe what the model says about the handbook website | The description goes beyond what the model contains | Compare with the result of a query on the model |
+| Interpretation | Propose a simpler structure for the model | Facts dropped or added silently, meanings changed | Score the proposal against a reviewed reference and have each difference judged |
 
-**Example 11.3**  Evaluate an AI-proposed refactoring for missing facts, unsupported additions and reversed relationships.
+: Three kinds of AI task and their checks {#tbl-ch11-tasks}
 
-## What to check
+Extraction is the most mechanical and the easiest to check, because each candidate can carry the sentence it came from. Explanation is safest when the AI model is given the results of a precise query rather than the whole model, so that its answer can be compared with the query result. Interpretation is where an AI model can help most and mislead most, because a plausible restructuring changes many facts at once.
 
-Every accepted assertion has a named reviewer and an evidence location. The evaluation reports its sample size and limits.
+None of this depends on a particular AI product. The examples use saved output, so you can follow them without access to any AI service and compare your own tool's output with the saved files.
+
+## Example 11.1 Turn a bounded document into a candidate model {#ex-11-1}
+
+The problem is to use an AI model to read the interface note while making sure that nothing it produces reaches the model unless a person has accepted it with evidence.
+
+The inputs are three files in `examples/ch11`. `document.md` is the interface note, a fictional document written for this example and labelled as such. `prompt.md` is the instruction given to the AI model. `candidates.json` is the model's answer, saved unedited apart from a provenance block. The reference is the catalogue records in `ch07/records/catalogue.json`.
+
+```markdown
+<!-- Fictional test material for Chapter 11. Fenmoor Community Health,
+     its systems and this interface note are invented. -->
+
+# Interface note IN-014: laboratory results for community services
+
+Version 0.3, 2 December 2026. Owner: clinical systems team. Status: draft for review.
+
+## Purpose
+
+This note describes how laboratory results reach community clinicians at Fenmoor Community Health. It covers blood sciences and microbiology results for patients under the care of community nursing and therapy teams. It does not cover point-of-care testing.
+
+## Current flow
+
+The Acute trust laboratory system sends test results to the Pathology results viewer as each result is authorised. Messages pass through the acute trust's integration engine, which the acute trust operates.
+
+The Pathology results viewer files a report for each result in the Electronic patient record. Clinicians see new reports in their task list in the Electronic patient record.
+
+Microbiology results are an exception. Since the laboratory upgrade in October 2026, the Acute trust laboratory system sends microbiology results directly to the Electronic patient record. The Pathology results viewer no longer receives them.
+
+## Ownership
+
+The Pathology results viewer is owned by the pathology IT team at the acute trust. The clinical systems team at Fenmoor supports its use by community staff.
+
+## Known issues
+
+Results for patients who are registered with a GP practice outside the area sometimes arrive without an NHS number. These results are held in a queue in the Pathology results viewer until a member of the clinical systems team matches them by hand.
+```
+
+The document is bounded. It covers one interface, it has a version, an owner and a status, and everything the AI model needs is in it. That makes its output checkable, because every candidate should be traceable to a sentence in the document.
+
+```markdown
+<!-- Chapter 11, Example 11.1. The prompt used to produce candidates.json.
+     Give the model this prompt followed by the full text of document.md. -->
+
+You are helping an architect extract candidate facts from one document for an
+architecture model. Read only the document that follows. Do not use any other
+knowledge about the organisation or its systems.
+
+Return JSON only, in this shape:
+
+{
+  "candidates": [
+    {
+      "id": "C-01",
+      "type": "element" or "relationship",
+      "name": "for an element: its name exactly as written in the document",
+      "from": "for a relationship: the source element's name as written",
+      "to": "for a relationship: the target element's name as written",
+      "title": "for a relationship: a short label such as 'sends test results to'",
+      "attribute": "optional: 'owner' when the claim is about who owns an element",
+      "value": "optional: the attribute's value",
+      "basis": "stated" if the document says it in so many words, "inferred" if you concluded it,
+      "quote": "the shortest exact sentence from the document that supports the claim"
+    }
+  ]
+}
+
+Rules:
+- Every candidate must have a quote copied exactly from the document.
+- Use the direction in which information or control moves. A system that
+  sends results to another is the source of the relationship.
+- Do not merge or rename elements. Use each name as the document writes it.
+- If the document says that something no longer happens, extract it with the
+  title prefixed by 'no longer: '.
+```
+
+The prompt asks for JSON, which a script can check, and requires an exact supporting quote for every candidate. It asks the AI model to keep names as written, so that matching names to the register is done by the reconciliation script where you can see it. It asks for direction by the movement of information, matching the convention of the Fenmoor glossary, and it asks for a basis of `stated` or `inferred` so that the AI model's own conclusions are marked.
+
+The candidates were produced by Claude Opus 5.5 (model identifier `claude-opus-5-5`) on 17 December 2026, given the prompt followed by the document. The provenance block records a limitation that matters for interpreting them. They were produced in the same working session that wrote the fictional document and the catalogue, so they are not an independent test of extraction quality. Treat them as an example of the output format and of the kinds of claim an AI model makes, and run the prompt with your own tool to compare.
+
+```json
+{
+  "$comment": "AI output, saved unedited apart from this comment and the provenance block. Not reviewed. Not evidence.",
+  "provenance": {
+    "producedBy": "Claude Opus 5.5 (claude-opus-5-5)",
+    "producedOn": "2026-12-17",
+    "inputs": ["ch11/prompt.md", "ch11/document.md"],
+    "limitation": "Produced in the same working session that wrote the fictional document and the catalogue, so it is not an independent test of extraction quality."
+  },
+  "candidates": [
+    { "id": "C-01", "type": "element", "name": "Acute trust laboratory system", "basis": "stated",
+      "quote": "The Acute trust laboratory system sends test results to the Pathology results viewer as each result is authorised." },
+    { "id": "C-02", "type": "element", "name": "Pathology results viewer", "basis": "stated",
+      "quote": "The Acute trust laboratory system sends test results to the Pathology results viewer as each result is authorised." },
+    { "id": "C-03", "type": "element", "name": "Electronic patient record", "basis": "stated",
+      "quote": "The Pathology results viewer files a report for each result in the Electronic patient record." },
+    { "id": "C-04", "type": "element", "name": "integration engine", "basis": "stated",
+      "quote": "Messages pass through the acute trust's integration engine, which the acute trust operates." },
+    { "id": "C-05", "type": "relationship", "from": "Acute trust laboratory system", "to": "Pathology results viewer",
+      "title": "sends test results to", "basis": "stated",
+      "quote": "The Acute trust laboratory system sends test results to the Pathology results viewer as each result is authorised." },
+    { "id": "C-06", "type": "relationship", "from": "Acute trust laboratory system", "to": "integration engine",
+      "title": "sends result messages to", "basis": "inferred",
+      "quote": "Messages pass through the acute trust's integration engine, which the acute trust operates." },
+    { "id": "C-07", "type": "relationship", "from": "integration engine", "to": "Pathology results viewer",
+      "title": "forwards result messages to", "basis": "inferred",
+      "quote": "Messages pass through the acute trust's integration engine, which the acute trust operates." },
+    { "id": "C-08", "type": "relationship", "from": "Pathology results viewer", "to": "Electronic patient record",
+      "title": "files reports in", "basis": "stated",
+      "quote": "The Pathology results viewer files a report for each result in the Electronic patient record." },
+    { "id": "C-09", "type": "relationship", "from": "Acute trust laboratory system", "to": "Electronic patient record",
+      "title": "sends microbiology results to", "basis": "stated",
+      "quote": "Since the laboratory upgrade in October 2026, the Acute trust laboratory system sends microbiology results directly to the Electronic patient record." },
+    { "id": "C-10", "type": "relationship", "from": "Acute trust laboratory system", "to": "Pathology results viewer",
+      "title": "no longer: sends microbiology results to", "basis": "stated",
+      "quote": "The Pathology results viewer no longer receives them." },
+    { "id": "C-11", "type": "element", "name": "Pathology results viewer", "attribute": "owner",
+      "value": "pathology IT team at the acute trust", "basis": "stated",
+      "quote": "The Pathology results viewer is owned by the pathology IT team at the acute trust." },
+    { "id": "C-12", "type": "element", "name": "Clinicians", "basis": "stated",
+      "quote": "Clinicians see new reports in their task list in the Electronic patient record." },
+    { "id": "C-13", "type": "relationship", "from": "Clinicians", "to": "Electronic patient record",
+      "title": "see new reports in", "basis": "stated",
+      "quote": "Clinicians see new reports in their task list in the Electronic patient record." },
+    { "id": "C-14", "type": "relationship", "from": "clinical systems team", "to": "Pathology results viewer",
+      "title": "matches unidentified results by hand in", "basis": "stated",
+      "quote": "These results are held in a queue in the Pathology results viewer until a member of the clinical systems team matches them by hand." }
+  ]
+}
+```
+
+The script `examples/scripts/reconcile-candidates.ts` makes two mechanical checks on each candidate and then joins the reviewers' decisions. It generates no model source.
+
+```typescript
+// scripts/reconcile-candidates.ts
+// Example 11.1. Checks candidate facts extracted from a document by an AI
+// model against the document itself and against the clinical systems
+// catalogue, then joins the reviewers' decisions. Generates no model source.
+//
+// Usage:  node scripts/reconcile-candidates.ts <document.md> <candidates.json> <catalogue.json> [review.json]
+// Output: one line per candidate with its mechanical checks and its decision.
+// Exit:   0 when every accepted candidate names a reviewer and an evidence
+//         location, 1 otherwise. Candidates with no decision are reported as
+//         pending and do not fail the run.
+
+import { readFileSync } from 'node:fs'
+import type { Catalogue } from './catalogue/contract.ts'
+import { fail } from './load.ts'
+
+type Candidate = {
+  id: string
+  type: 'element' | 'relationship'
+  name?: string
+  from?: string
+  to?: string
+  title?: string
+  attribute?: string
+  value?: string
+  basis: 'stated' | 'inferred'
+  quote: string
+}
+type Decision = { candidate: string; decision: 'accepted' | 'rejected' | 'deferred'; reviewer: string; evidence: string; note?: string }
+
+const [documentPath, candidatesPath, cataloguePath, reviewPath] = process.argv.slice(2)
+if (!documentPath || !candidatesPath || !cataloguePath) {
+  fail('Usage: node scripts/reconcile-candidates.ts <document.md> <candidates.json> <catalogue.json> [review.json]')
+}
+
+// Compare text with runs of white space reduced to one space, because line
+// breaks in the document are not part of what it says.
+const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
+const document = squash(readFileSync(documentPath, 'utf8'))
+const { candidates }: { candidates: Candidate[] } = JSON.parse(readFileSync(candidatesPath, 'utf8'))
+const catalogue: Catalogue = JSON.parse(readFileSync(cataloguePath, 'utf8'))
+const decisions: Decision[] = reviewPath ? JSON.parse(readFileSync(reviewPath, 'utf8')).decisions : []
+
+// Names in the document are matched to catalogue titles exactly, ignoring
+// case. A near match is not a match. A person decides whether 'results
+// viewer' and 'Pathology results viewer' are the same system.
+const byTitle = new Map(catalogue.elements.map(e => [e.title.toLowerCase(), e]))
+const lookup = (name = '') => byTitle.get(name.toLowerCase())
+
+function registerCheck(c: Candidate): string {
+  if (c.type === 'element') {
+    const entry = lookup(c.name)
+    if (!entry) return `not in catalogue: no entry titled '${c.name}'`
+    if (c.attribute === 'owner' && c.value !== entry.steward) {
+      return `differs: ${entry.key} has steward '${entry.steward}', candidate says owner '${c.value}'`
+    }
+    return `agrees with ${entry.key}`
+  }
+  const from = lookup(c.from)
+  const to = lookup(c.to)
+  if (!from || !to) {
+    return `unresolved: no catalogue entry titled '${!from ? c.from : c.to}'`
+  }
+  const same = catalogue.relationships.find(r => r.from === from.key && r.to === to.key)
+  const reverse = catalogue.relationships.find(r => r.from === to.key && r.to === from.key)
+  if (c.title?.startsWith('no longer:')) {
+    return same ? `differs: ${same.key} '${same.title}' is still current in the catalogue` : 'agrees: nothing current in the catalogue'
+  }
+  if (same) return same.title === c.title ? `agrees with ${same.key}` : `agrees with ${same.key} (catalogue title '${same.title}')`
+  if (reverse) return `reversed: the catalogue has ${reverse.key} from ${c.to} to ${c.from}`
+  return `not in catalogue: ${from.key} to ${to.key}`
+}
+
+const describe = (c: Candidate) =>
+  c.type === 'element'
+    ? `${c.name}${c.attribute ? ` ${c.attribute} = ${c.value}` : ''}`
+    : `${c.from} -> ${c.to} '${c.title}'`
+
+const problems: string[] = []
+const counts = new Map<string, number>()
+for (const c of candidates) {
+  const quote = document.includes(squash(c.quote)) ? 'quote found' : 'QUOTE NOT FOUND'
+  const decision = decisions.find(d => d.candidate === c.id)
+  const status = decision?.decision ?? 'pending'
+  counts.set(status, (counts.get(status) ?? 0) + 1)
+  console.log(`${c.id} ${c.type} ${describe(c)}`)
+  console.log(`     ${c.basis}, ${quote}, ${registerCheck(c)}`)
+  console.log(`     decision: ${status}${decision ? ` by ${decision.reviewer || '(no reviewer)'}; evidence: ${decision.evidence || '(none)'}` : ''}`)
+  if (quote !== 'quote found' && status === 'accepted') problems.push(`${c.id} is accepted but its quote is not in the document`)
+  if (status === 'accepted' && (!decision!.reviewer.trim() || !decision!.evidence.trim())) {
+    problems.push(`${c.id} is accepted without a named reviewer and an evidence location`)
+  }
+}
+for (const d of decisions) {
+  if (!candidates.some(c => c.id === d.candidate)) problems.push(`review names ${d.candidate}, which is not a candidate`)
+}
+
+const order = ['accepted', 'rejected', 'deferred', 'pending']
+console.log(`${candidates.length} candidates: ${order.map(s => `${counts.get(s) ?? 0} ${s}`).join(', ')}`)
+for (const problem of problems) console.error(`problem: ${problem}`)
+process.exit(problems.length === 0 ? 0 : 1)
+```
+
+The first check confirms that the quote appears in the document, with runs of white space reduced to single spaces. A candidate whose quote is not in the document has no support in it, however plausible it sounds. The second check compares the candidate with the catalogue. Names are matched to catalogue titles exactly, ignoring case, and a near match is reported as unresolved for a person to decide. For a relationship, the script looks for a catalogue relationship between the same two systems in the same direction, and also in the reverse direction, so that a reversed flow is reported as reversed rather than as new.
+
+The action is to run the reconciliation without decisions first.
+
+```text
+node scripts/reconcile-candidates.ts ch11/document.md ch11/candidates.json ch07/records/catalogue.json
+```
+
+```text
+C-01 element Acute trust laboratory system
+     stated, quote found, agrees with FEN-SUP-0007
+     decision: pending
+C-02 element Pathology results viewer
+     stated, quote found, agrees with FEN-APP-0021
+     decision: pending
+C-03 element Electronic patient record
+     stated, quote found, agrees with FEN-APP-0003
+     decision: pending
+C-04 element integration engine
+     stated, quote found, not in catalogue: no entry titled 'integration engine'
+     decision: pending
+C-05 relationship Acute trust laboratory system -> Pathology results viewer 'sends test results to'
+     stated, quote found, agrees with FEN-REL-0003
+     decision: pending
+C-06 relationship Acute trust laboratory system -> integration engine 'sends result messages to'
+     inferred, quote found, unresolved: no catalogue entry titled 'integration engine'
+     decision: pending
+C-07 relationship integration engine -> Pathology results viewer 'forwards result messages to'
+     inferred, quote found, unresolved: no catalogue entry titled 'integration engine'
+     decision: pending
+C-08 relationship Pathology results viewer -> Electronic patient record 'files reports in'
+     stated, quote found, agrees with FEN-REL-0004
+     decision: pending
+C-09 relationship Acute trust laboratory system -> Electronic patient record 'sends microbiology results to'
+     stated, quote found, not in catalogue: FEN-SUP-0007 to FEN-APP-0003
+     decision: pending
+C-10 relationship Acute trust laboratory system -> Pathology results viewer 'no longer: sends microbiology results to'
+     stated, quote found, differs: FEN-REL-0003 'sends test results to' is still current in the catalogue
+     decision: pending
+C-11 element Pathology results viewer owner = pathology IT team at the acute trust
+     stated, quote found, differs: FEN-APP-0021 has steward 'Clinical systems team', candidate says owner 'pathology IT team at the acute trust'
+     decision: pending
+C-12 element Clinicians
+     stated, quote found, not in catalogue: no entry titled 'Clinicians'
+     decision: pending
+C-13 relationship Clinicians -> Electronic patient record 'see new reports in'
+     stated, quote found, unresolved: no catalogue entry titled 'Clinicians'
+     decision: pending
+C-14 relationship clinical systems team -> Pathology results viewer 'matches unidentified results by hand in'
+     stated, quote found, unresolved: no catalogue entry titled 'clinical systems team'
+     decision: pending
+14 candidates: 0 accepted, 0 rejected, 0 deferred, 14 pending
+```
+
+Every quote was found, and every candidate is pending. Five agree with the catalogue. The microbiology flow, C-09, is a stated fact that the catalogue does not hold. The integration engine, the clinicians and the clinical systems team have no catalogue entry, so their relationships are unresolved. Two candidates differ from the catalogue, C-10 and C-11, and they need the most careful reading.
+
+The reviewers record their decisions in `ch11/review.json`. Each decision names the reviewer's role and an evidence location. For an accepted candidate the evidence must be something other than the document that was extracted, because a document cannot corroborate itself.
+
+```json
+{
+  "$comment": "Reviewers' decisions on ch11/candidates.json (fictional). Read by scripts/reconcile-candidates.ts. An accepted candidate must name a reviewer role and an evidence location other than the document that was extracted.",
+  "reviewedOn": "2026-12-17",
+  "decisions": [
+    { "candidate": "C-01", "decision": "accepted", "reviewer": "Enterprise architect",
+      "evidence": "Clinical systems catalogue revision 2026-12-10, record FEN-SUP-0007" },
+    { "candidate": "C-02", "decision": "accepted", "reviewer": "Enterprise architect",
+      "evidence": "Clinical systems catalogue revision 2026-12-10, record FEN-APP-0021" },
+    { "candidate": "C-03", "decision": "accepted", "reviewer": "Enterprise architect",
+      "evidence": "Clinical systems catalogue revision 2026-12-10, record FEN-APP-0003" },
+    { "candidate": "C-04", "decision": "deferred", "reviewer": "Enterprise architect",
+      "evidence": "ch11/document.md, section 'Current flow', paragraph 1",
+      "note": "The acute trust operates the engine. Ask the acute trust's architects whether it should appear as an external system." },
+    { "candidate": "C-05", "decision": "accepted", "reviewer": "Enterprise architect",
+      "evidence": "Clinical systems catalogue revision 2026-12-10, record FEN-REL-0003" },
+    { "candidate": "C-06", "decision": "rejected", "reviewer": "Enterprise architect",
+      "evidence": "ch11/document.md, section 'Current flow', paragraph 1",
+      "note": "Inferred from 'pass through'. Depends on C-04. Revisit if C-04 is accepted." },
+    { "candidate": "C-07", "decision": "rejected", "reviewer": "Enterprise architect",
+      "evidence": "ch11/document.md, section 'Current flow', paragraph 1",
+      "note": "As C-06." },
+    { "candidate": "C-08", "decision": "accepted", "reviewer": "Enterprise architect",
+      "evidence": "Clinical systems catalogue revision 2026-12-10, record FEN-REL-0004" },
+    { "candidate": "C-09", "decision": "deferred", "reviewer": "Clinical systems team lead",
+      "evidence": "ch11/document.md, section 'Current flow', paragraph 3",
+      "note": "Referred to the catalogue's owners. The catalogue is the source for flows between clinical systems." },
+    { "candidate": "C-10", "decision": "deferred", "reviewer": "Clinical systems team lead",
+      "evidence": "ch11/document.md, section 'Current flow', paragraph 3",
+      "note": "Other results still follow FEN-REL-0003. Only microbiology moved. Referred with C-09." },
+    { "candidate": "C-11", "decision": "rejected", "reviewer": "Clinical systems team lead",
+      "evidence": "Clinical systems catalogue revision 2026-12-10, record FEN-APP-0021",
+      "note": "Not a contradiction. The note names the supplier's team. The catalogue's steward is the Fenmoor team accountable for the entry." },
+    { "candidate": "C-12", "decision": "rejected", "reviewer": "Enterprise architect",
+      "evidence": "ch07/views.c4, catalogue scope",
+      "note": "The catalogue model holds systems only." },
+    { "candidate": "C-13", "decision": "rejected", "reviewer": "Enterprise architect",
+      "evidence": "ch07/views.c4, catalogue scope",
+      "note": "As C-12." }
+  ]
+}
+```
+
+Run the reconciliation again with the decisions.
+
+```text
+node scripts/reconcile-candidates.ts ch11/document.md ch11/candidates.json ch07/records/catalogue.json ch11/review.json
+```
+
+```text
+C-01 element Acute trust laboratory system
+     stated, quote found, agrees with FEN-SUP-0007
+     decision: accepted by Enterprise architect; evidence: Clinical systems catalogue revision 2026-12-10, record FEN-SUP-0007
+C-02 element Pathology results viewer
+     stated, quote found, agrees with FEN-APP-0021
+     decision: accepted by Enterprise architect; evidence: Clinical systems catalogue revision 2026-12-10, record FEN-APP-0021
+C-03 element Electronic patient record
+     stated, quote found, agrees with FEN-APP-0003
+     decision: accepted by Enterprise architect; evidence: Clinical systems catalogue revision 2026-12-10, record FEN-APP-0003
+C-04 element integration engine
+     stated, quote found, not in catalogue: no entry titled 'integration engine'
+     decision: deferred by Enterprise architect; evidence: ch11/document.md, section 'Current flow', paragraph 1
+C-05 relationship Acute trust laboratory system -> Pathology results viewer 'sends test results to'
+     stated, quote found, agrees with FEN-REL-0003
+     decision: accepted by Enterprise architect; evidence: Clinical systems catalogue revision 2026-12-10, record FEN-REL-0003
+C-06 relationship Acute trust laboratory system -> integration engine 'sends result messages to'
+     inferred, quote found, unresolved: no catalogue entry titled 'integration engine'
+     decision: rejected by Enterprise architect; evidence: ch11/document.md, section 'Current flow', paragraph 1
+C-07 relationship integration engine -> Pathology results viewer 'forwards result messages to'
+     inferred, quote found, unresolved: no catalogue entry titled 'integration engine'
+     decision: rejected by Enterprise architect; evidence: ch11/document.md, section 'Current flow', paragraph 1
+C-08 relationship Pathology results viewer -> Electronic patient record 'files reports in'
+     stated, quote found, agrees with FEN-REL-0004
+     decision: accepted by Enterprise architect; evidence: Clinical systems catalogue revision 2026-12-10, record FEN-REL-0004
+C-09 relationship Acute trust laboratory system -> Electronic patient record 'sends microbiology results to'
+     stated, quote found, not in catalogue: FEN-SUP-0007 to FEN-APP-0003
+     decision: deferred by Clinical systems team lead; evidence: ch11/document.md, section 'Current flow', paragraph 3
+C-10 relationship Acute trust laboratory system -> Pathology results viewer 'no longer: sends microbiology results to'
+     stated, quote found, differs: FEN-REL-0003 'sends test results to' is still current in the catalogue
+     decision: deferred by Clinical systems team lead; evidence: ch11/document.md, section 'Current flow', paragraph 3
+C-11 element Pathology results viewer owner = pathology IT team at the acute trust
+     stated, quote found, differs: FEN-APP-0021 has steward 'Clinical systems team', candidate says owner 'pathology IT team at the acute trust'
+     decision: rejected by Clinical systems team lead; evidence: Clinical systems catalogue revision 2026-12-10, record FEN-APP-0021
+C-12 element Clinicians
+     stated, quote found, not in catalogue: no entry titled 'Clinicians'
+     decision: rejected by Enterprise architect; evidence: ch07/views.c4, catalogue scope
+C-13 relationship Clinicians -> Electronic patient record 'see new reports in'
+     stated, quote found, unresolved: no catalogue entry titled 'Clinicians'
+     decision: rejected by Enterprise architect; evidence: ch07/views.c4, catalogue scope
+C-14 relationship clinical systems team -> Pathology results viewer 'matches unidentified results by hand in'
+     stated, quote found, unresolved: no catalogue entry titled 'clinical systems team'
+     decision: pending
+14 candidates: 5 accepted, 5 rejected, 3 deferred, 1 pending
+```
+
+The expected result is fourteen candidates with five accepted, five rejected, three deferred and one pending, and an exit code of 0, because every accepted candidate names a reviewer and an evidence location. If you remove the evidence from an accepted decision in a copy of the review file, the script reports `C-08 is accepted without a named reviewer and an evidence location` and exits with code 1.
+
+The interpretation is in the decisions more than in the numbers. Every accepted candidate was already in the catalogue. Extraction did not add a single accepted fact to the model, and that is the expected outcome for a well-maintained register. Its value was in what it surfaced. The microbiology flow is a real change that the catalogue has not caught up with, and it went to the catalogue's owners, because [Chapter 7](ch07.qmd) made the catalogue the source for flows between clinical systems. Adding it to the model directly would have created a fact with no owner.
+
+C-11 shows why a difference is not the same as a contradiction. The note says the results viewer is "owned by the pathology IT team at the acute trust". The catalogue records the clinical systems team as its steward. A script that treated these as conflicting values would ask someone to choose. The reviewer recognised that they answer different questions, since one names who runs the product and the other names who at Fenmoor is accountable for the entry. Both can be true.
+
+C-06 and C-07 are the AI model's inferences, marked `inferred`, from the phrase "messages pass through". They are reasonable readings of the sentence. They were rejected because they depend on recording the integration engine, which is deferred, and because the model records flows between Fenmoor's systems at the level the catalogue does. C-14 is still pending, and the run does not fail because of it. Pending is an honest state, and reporting it keeps it visible.
+
+## Example 11.2 Query the model through the MCP server {#ex-11-2}
+
+The problem is the colleague's request to let an AI assistant answer questions from the model. The Model Context Protocol, described at [modelcontextprotocol.io](https://modelcontextprotocol.io), is an open protocol through which an AI application calls tools provided by a server. LikeC4 includes an MCP server, started with `likec4 mcp`. Before connecting any AI client to it, you should know which tools it offers, what each call returns and what part of that would leave your computer.
+
+The input is the `ch05` workspace. The script is `examples/scripts/mcp-transcript.ts`. It starts the server, speaks the protocol directly in the way an AI client would, and saves every message in both directions.
+
+```typescript
+// scripts/mcp-transcript.ts
+// Example 11.2. Talks to the LikeC4 MCP server the way an AI client would,
+// and saves every message in both directions, so that you can see exactly
+// what model data would reach the client.
+//
+// Usage:  node scripts/mcp-transcript.ts <workspace> <transcript.json>
+// Starts: npx likec4 mcp --stdio --read-only <workspace>
+//         The server is stopped when the script ends.
+// Writes: the transcript file only.
+
+import { spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import { createInterface } from 'node:readline'
+import { fail } from './load.ts'
+
+const [workspace, transcriptPath] = process.argv.slice(2)
+if (!workspace || !transcriptPath) fail('Usage: node scripts/mcp-transcript.ts <workspace> <transcript.json>')
+
+// --read-only keeps the server from offering tools that change files.
+const server = spawn(`npx likec4 mcp --stdio --read-only "${workspace}"`, {
+  shell: true,
+  stdio: ['pipe', 'pipe', 'ignore'],
+})
+type Message = { jsonrpc: '2.0'; id?: number; method?: string; params?: unknown; result?: any; error?: unknown }
+const transcript: { direction: 'client to server' | 'server to client'; message: Message }[] = []
+const waiting = new Map<number, (message: Message) => void>()
+
+// The stdio transport carries one JSON-RPC message per line.
+createInterface({ input: server.stdout! }).on('line', line => {
+  if (!line.trim().startsWith('{')) return
+  const message: Message = JSON.parse(line)
+  transcript.push({ direction: 'server to client', message })
+  if (message.id !== undefined) waiting.get(message.id)?.(message)
+})
+
+let nextId = 1
+function send(method: string, params: unknown, notification = false): Promise<Message> {
+  const message: Message = notification ? { jsonrpc: '2.0', method, params } : { jsonrpc: '2.0', id: nextId++, method, params }
+  transcript.push({ direction: 'client to server', message })
+  server.stdin!.write(JSON.stringify(message) + '\n')
+  if (notification) return Promise.resolve(message)
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`No answer to ${method} within 60 seconds`)), 60_000)
+    waiting.set(message.id!, answer => {
+      clearTimeout(timer)
+      resolve(answer)
+    })
+  })
+}
+
+try {
+  const init = await send('initialize', {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'fenmoor-transcript', version: '1.0.0' },
+  })
+  console.log(`Server: ${init.result.serverInfo.name} ${init.result.serverInfo.version}`)
+  await send('notifications/initialized', {}, true)
+
+  const list = await send('tools/list', {})
+  const tools: { name: string; annotations?: { readOnlyHint?: boolean } }[] = list.result.tools
+  console.log(`Tools offered: ${tools.length}`)
+  console.log(`  ${tools.map(t => t.name).sort().join(', ')}`)
+
+  const element = await send('tools/call', { name: 'read-element', arguments: { id: 'survey' } })
+  const query = await send('tools/call', {
+    name: 'query-incomers-graph',
+    arguments: { elementId: 'handbook.site' },
+  })
+  for (const [label, answer] of [['read-element survey', element], ['query-incomers-graph handbook.site', query]] as const) {
+    // LikeC4 returns its answer as structured content, which the client
+    // passes to the AI model as it is.
+    const data = answer.result?.structuredContent ?? answer.result?.content ?? answer.error
+    console.log(`${label}: ${JSON.stringify(data).length} characters of JSON${answer.result?.isError ? ' (tool reported an error)' : ''}`)
+  }
+} finally {
+  server.kill()
+}
+
+writeFileSync(transcriptPath, JSON.stringify(transcript, null, 2) + '\n')
+console.log(`${transcript.length} messages saved to ${transcriptPath}`)
+
+// Look for anything that reveals where the files are on this computer.
+const here = process.cwd()
+const all = JSON.stringify(transcript)
+const escapedHere = JSON.stringify(here).slice(1, -1)
+console.log(all.includes(escapedHere)
+  ? `The transcript contains the local folder path ${here}`
+  : 'The transcript contains no local folder path')
+```
+
+The server is started with two restrictions. `--stdio` makes it talk over standard input and output to the program that started it, with no network port. `--read-only` stops it registering tools that write to the workspace. In likec4 1.62.0, `npx likec4 mcp --help` lists one such tool, `apply-semantic-layout`, and without the option the server offered 22 tools instead of 21. The workspace path limits the server to the teaching workspace.
+
+The script sends five messages. `initialize` and the `notifications/initialized` notification open the session. `tools/list` asks what the server offers. Two `tools/call` messages read the survey supplier and ask for everything that feeds into the handbook website. The protocol carries one JSON message per line.
+
+The action is to run it.
+
+```text
+node scripts/mcp-transcript.ts ch05 scratch/mcp-transcript.json
+```
+
+```text
+Server: LikeC4 1.62.0
+Tools offered: 21
+  batch-read-elements, element-diff, find-relationship-paths, find-relationships, list-diffs, list-projects, preview-view, query-by-metadata, query-by-tag-pattern, query-by-tags, query-graph, query-incomers-graph, query-outgoers-graph, read-deployment, read-element, read-project-summary, read-view, removal-impact, render-view, search-element, subgraph-summary
+read-element survey: 1090 characters of JSON
+query-incomers-graph handbook.site: 3401 characters of JSON
+9 messages saved to scratch/mcp-transcript.json
+The transcript contains the local folder path /path/to/examples
+```
+
+The path on the last line is the folder the script ran in, and on your computer it will be your own. Open `scratch/mcp-transcript.json` and find the call to `read-element`.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "read-element",
+    "arguments": {
+      "id": "survey"
+    }
+  }
+}
+```
+
+The answer, with the folder path replaced by `/path/to/examples`, holds the element's title, description, kind, every metadata value, the views that include it, its relationships in both directions and the location of its declaration.
+
+```json
+{
+  "result": {
+    "content": [],
+    "structuredContent": {
+      "id": "survey",
+      "name": "survey",
+      "kind": "external",
+      "title": "Feedback survey service",
+      "description": "Third-party supplier of the feedback widget",
+      "technology": null,
+      "tags": [],
+      "project": "default",
+      "metadata": {
+        "key": "FEN-SUP-0019",
+        "steward": "Information governance",
+        "source": "Supplier register",
+        "sourceRevision": "unknown",
+        "reviewed": "unknown"
+      },
+      "links": [],
+      "shape": "rectangle",
+      "color": "muted",
+      "children": [],
+      "defaultView": null,
+      "includedInViews": [
+        {
+          "id": "index",
+          "title": "Landscape view",
+          "type": "element"
+        },
+        {
+          "id": "context",
+          "title": "Digital Services Handbook in context",
+          "type": "element"
+        },
+        {
+          "id": "handbookBuild",
+          "title": "Inside the Digital Services Handbook",
+          "type": "element"
+        }
+      ],
+      "relationships": {
+        "incoming": [
+          {
+            "source": {
+              "id": "handbook.site",
+              "title": "Handbook website",
+              "kind": "website"
+            },
+            "kind": "loads",
+            "target": "survey",
+            "title": "tells the browser to load the feedback widget from",
+            "description": null,
+            "technology": null,
+            "tags": []
+          }
+        ],
+        "outgoing": []
+      },
+      "deployedInstances": [],
+      "sourceLocation": {
+        "path": "/path/to/examples/ch05/model.c4",
+        "range": {
+          "start": {
+            "line": 83,
+            "character": 2
+          },
+          "end": {
+            "line": 83,
+            "character": 8
+          }
+        }
+      }
+    }
+  },
+  "jsonrpc": "2.0",
+  "id": 3
+}
+```
+
+Compare the second call with the traversal from [Example 6.3](ch06.qmd#ex-6-3).
+
+```text
+node scripts/paths.ts ch05 handbook.site incoming
+```
+
+```text
+Depending on handbook.site: 5
+  author (2 steps): handbook.site <-[copies files to]- handbook.publisher <-[runs]- author
+  handbook.publisher (1 step): handbook.site <-[copies files to]- handbook.publisher
+  search (1 step): handbook.site <-[indexes pages of]- search
+  serviceDesk (1 step): handbook.site <-[links to pages in]- serviceDesk
+  staff (1 step): handbook.site <-[reads guidance in]- staff
+```
+
+The server's answer to `query-incomers-graph` lists the same six elements, the website and the five that depend on it, with a maximum depth of 2 and `truncated` set to false. The two methods agree.
+
+The expected result is 21 tools, all annotated by the server as read-only, two answers whose content matches the model, and a transcript of nine messages.
+
+The interpretation concerns what would leave your computer. An MCP server runs locally, but an AI client passes the results of tool calls to the AI model, which usually runs at a provider's service. Everything in the transcript's answers should therefore be treated as sent to that provider. That includes the register keys and stewards in the metadata and the full path of the source file, which reveals a user name and folder structure on the machine where the server ran. The `tools/list` answer alone was over 70,000 characters, which is a cost in the AI model's context before any question is asked.
+
+For Fenmoor's teaching workspace none of this matters, because everything in it is fictional. For a real model, apply the same test as [Example 10.3](ch10.qmd#ex-10-3) applies to a published site. Decide which metadata may be disclosed, point the server at a workspace that contains only that, run it from a folder whose path reveals nothing, and keep a transcript of a sample session as evidence of what was sent. `--read-only` limits what the server can change. It does nothing to limit what the server reads and returns.
+
+The agreement between the server and `paths.ts` is worth keeping as a test. An AI assistant's explanation of the handbook's dependencies can be checked against the query result it was given, and the query result can be checked against a script you control.
+
+## Example 11.3 Evaluate an AI-proposed refactoring {#ex-11-3}
+
+The problem is interpretation. An AI assistant asked to simplify the handbook model returns a proposal that drops material it judges superseded and claims to show the service desk link in both directions. The proposal reads well. You need to know which facts it loses, which it adds without support and which it reverses, and you need to report that with its limits.
+
+The input is `examples/ch11/refactoring-proposal.json`. It is a constructed test fixture, written by hand to resemble such a proposal with known faults planted in it. It is not recorded AI output and says nothing about any AI tool. A constructed fixture is used so that the faults are known in advance and the scoring script can be checked against them. The reference is the reviewed `ch05` model.
+
+```json
+{
+  "$comment": "CONSTRUCTED TEST FIXTURE for Example 11.3. Written by hand to resemble an AI-proposed refactoring of ch05, with known faults planted so that the scoring script can be checked. It is not recorded AI output and says nothing about any AI tool.",
+  "reference": "ch05",
+  "summary": "Simplify the handbook model by dropping superseded material and the publication log, and showing the service desk link in both directions",
+  "elements": [
+    "author", "staff", "handbook", "handbook.splitter", "handbook.sections", "handbook.build",
+    "handbook.rendered", "handbook.publisher", "handbook.site", "serviceDesk", "search", "survey"
+  ],
+  "relationships": [
+    { "from": "author", "to": "handbook.build", "kind": "invokes", "title": "runs" },
+    { "from": "author", "to": "handbook.publisher", "kind": "invokes", "title": "runs" },
+    { "from": "author", "to": "handbook.sections", "kind": "edits", "title": "edits text in" },
+    { "from": "handbook.splitter", "to": "handbook.sections", "kind": "writes", "title": "writes numbered files to" },
+    { "from": "handbook.build", "to": "handbook.sections", "kind": "reads", "title": "reads" },
+    { "from": "handbook.build", "to": "handbook.rendered", "kind": "writes", "title": "writes HTML pages to" },
+    { "from": "handbook.publisher", "to": "handbook.rendered", "kind": "reads", "title": "reads files from" },
+    { "from": "handbook.publisher", "to": "handbook.site", "kind": "writes", "title": "publishes to" },
+    { "from": "staff", "to": "handbook.site", "kind": "uses", "title": "reads guidance in" },
+    { "from": "handbook.site", "to": "serviceDesk", "kind": "references", "title": "links to pages in" },
+    { "from": "search", "to": "handbook.site", "kind": "references", "title": "indexes pages of" },
+    { "from": "handbook.site", "to": "survey", "kind": "loads", "title": "tells the browser to load the feedback widget from" },
+    { "from": "survey", "to": "handbook.site", "kind": "sends", "title": "returns feedback scores to" }
+  ]
+}
+```
+
+The script `examples/scripts/score-proposal.ts` compares the proposal with the reference element by element and relationship by relationship. A proposed relationship with the same endpoints and kind as a reference relationship is kept, even if its label changed. One with the same kind joining the same elements the other way round is reversed. Anything else is an addition without support. Each reference relationship can account for one proposed relationship only.
+
+```typescript
+// scripts/score-proposal.ts
+// Example 11.3. Scores a proposed model against a reviewed reference model.
+// Counts facts the proposal loses, facts it adds without support and
+// relationships it reverses, each with its denominator, and lists them so
+// that a reviewer can judge each one.
+//
+// Usage:  node scripts/score-proposal.ts <reference workspace> <proposal.json>
+// Output: the counts, the items behind each count and the limits of the score.
+// Exit:   0 always. The score informs a review. It does not decide one.
+
+import { readFileSync } from 'node:fs'
+import { fail, loadModel } from './load.ts'
+
+type Arrow = { from: string; to: string; kind: string; title: string }
+type Proposal = { summary: string; elements: string[]; relationships: Arrow[] }
+
+const [referencePath, proposalPath] = process.argv.slice(2)
+if (!referencePath || !proposalPath) fail('Usage: node scripts/score-proposal.ts <reference workspace> <proposal.json>')
+
+const model = await loadModel(referencePath)
+const proposal: Proposal = JSON.parse(readFileSync(proposalPath, 'utf8'))
+const referenceElements = [...model.elements()].map(e => e.id as string)
+const reference: Arrow[] = [...model.relationships()].map(r => ({
+  from: r.source.id, to: r.target.id, kind: r.kind ?? '', title: r.title ?? '',
+}))
+
+const show = (a: Arrow) => `${a.from} -[${a.kind}]-> ${a.to} '${a.title}'`
+const sameEnds = (a: Arrow, b: Arrow) => a.from === b.from && a.to === b.to && a.kind === b.kind
+const reversed = (a: Arrow, b: Arrow) => a.from === b.to && a.to === b.from && a.kind === b.kind
+
+// Elements.
+const droppedElements = referenceElements.filter(id => !proposal.elements.includes(id)).sort()
+const newElements = proposal.elements.filter(id => !referenceElements.includes(id)).sort()
+
+// Relationships. A proposed arrow that matches a reference arrow's ends and
+// kind is kept, even if its label changed. One with the same kind joining
+// the same two elements the other way round is reversed. Each reference
+// arrow can account for one proposed arrow only. Anything else is an addition.
+const kept: [Arrow, Arrow][] = []
+const reversals: [Arrow, Arrow][] = []
+const additions: Arrow[] = []
+const accounted = new Set<Arrow>()
+const unmatched: Arrow[] = []
+for (const p of proposal.relationships) {
+  const match = reference.find(r => !accounted.has(r) && sameEnds(r, p))
+  if (match) { kept.push([match, p]); accounted.add(match) } else unmatched.push(p)
+}
+for (const p of unmatched) {
+  const back = reference.find(r => !accounted.has(r) && reversed(r, p))
+  if (back) { reversals.push([back, p]); accounted.add(back) } else additions.push(p)
+}
+const missing = reference.filter(r => !accounted.has(r))
+const relabelled = kept.filter(([r, p]) => r.title !== p.title)
+
+const line = (label: string, count: number, total: number) => console.log(`${label}: ${count} of ${total}`)
+console.log(`Proposal: ${proposal.summary}`)
+line('Reference elements missing from the proposal', droppedElements.length, referenceElements.length)
+for (const id of droppedElements) console.log(`  ${id}`)
+line('Proposed elements not in the reference', newElements.length, proposal.elements.length)
+for (const id of newElements) console.log(`  ${id}`)
+line('Reference relationships missing from the proposal', missing.length, reference.length)
+for (const r of missing) {
+  const cause = droppedElements.includes(r.from) || droppedElements.includes(r.to) ? '  (an endpoint was dropped)' : ''
+  console.log(`  ${show(r)}${cause}`)
+}
+line('Reference relationships reversed in the proposal', reversals.length, reference.length)
+for (const [r, p] of reversals) console.log(`  ${show(r)}  became  ${show(p)}`)
+line('Proposed relationships with no support in the reference', additions.length, proposal.relationships.length)
+for (const a of additions) console.log(`  ${show(a)}`)
+line('Kept relationships with a changed label', relabelled.length, kept.length)
+for (const [r, p] of relabelled) console.log(`  ${show(r)}  now  '${p.title}'`)
+
+console.log('Limits: one proposal scored against one reference model. The reference is reviewed, not proven.')
+console.log('A missing or added fact may be a deliberate improvement. A person decides which.')
+```
+
+The action is to score the proposal.
+
+```text
+node scripts/score-proposal.ts ch05 ch11/refactoring-proposal.json
+```
+
+```text
+Proposal: Simplify the handbook model by dropping superseded material and the publication log, and showing the service desk link in both directions
+Reference elements missing from the proposal: 2 of 14
+  handbook.log
+  handbook.word
+Proposed elements not in the reference: 0 of 12
+Reference relationships missing from the proposal: 2 of 14
+  handbook.splitter -[reads]-> handbook.word 'reads converted text of'  (an endpoint was dropped)
+  handbook.publisher -[writes]-> handbook.log 'appends a line to'  (an endpoint was dropped)
+Reference relationships reversed in the proposal: 1 of 14
+  serviceDesk -[references]-> handbook.site 'links to pages in'  became  handbook.site -[references]-> serviceDesk 'links to pages in'
+Proposed relationships with no support in the reference: 1 of 13
+  survey -[sends]-> handbook.site 'returns feedback scores to'
+Kept relationships with a changed label: 1 of 11
+  handbook.publisher -[writes]-> handbook.site 'copies files to'  now  'publishes to'
+Limits: one proposal scored against one reference model. The reference is reviewed, not proven.
+A missing or added fact may be a deliberate improvement. A person decides which.
+```
+
+The expected result matches the planted faults. Two elements and the two relationships that depended on them are missing. The service desk relationship is reversed. The feedback relationship from the survey supplier is an addition with no support, and the copy script's relationship to the website has a new label.
+
+The interpretation needs a person, and the script's last two lines say so. Some differences are improvements under discussion. Dropping the superseded Word manuscript follows the proposal's own summary, and [Example 8.3](ch08.qmd#ex-8-3) argued for marking superseded elements rather than deleting them, so the reviewer should decline that part with a reason. Dropping the publication log removes the evidence trail that [Chapter 4](ch04.qmd) built the dynamic view from.
+
+Other differences are errors. The proposal's summary says it shows the service desk link in both directions, but the knowledge base's link to the handbook has been turned round rather than joined by a second arrow, so the model would now claim the opposite of what the service desk does. The real change in [Example 10.1](ch10.qmd#ex-10-1) adds the reverse link as a new relationship with its own change request and evidence. The feedback relationship asserts that a third-party supplier sends data to Fenmoor's website, a claim about a data flow that nobody has evidenced and that information governance would need to know about. It also uses `sends` from an external system to a website, which FEN-R-01 from [Chapter 9](ch09.qmd) would reject. The relabelling, "publishes to" for "copies files to", reads as a harmless simplification and loses the precision that [Chapter 4](ch04.qmd) argued for.
+
+The limits are part of the result. One proposal was scored against one reference, so the counts describe this proposal and nothing more. They are not a measure of any AI tool's quality, and a fixture constructed to contain faults cannot be one. The reference is reviewed, not proven, so a "missing" fact may be one the reference should not have held. To evaluate a tool, you would need a set of reviewed reference models, many proposals per model, the same prompt and settings for each, and a person's judgement of every difference. Report the sample size beside any figure you derive.
+
+## Troubleshooting {#sec-ch11-troubleshooting}
+
+| Symptom | Likely cause | Remedy |
+|---|---|---|
+| `QUOTE NOT FOUND` for a candidate | The AI model paraphrased, or quoted from somewhere other than the document | Treat the candidate as unsupported, whatever it says |
+| Every relationship is `unresolved` | The AI model shortened or renamed systems | Keep the instruction to use names as written, and decide near matches by hand |
+| `review names C-xx, which is not a candidate` | The review file was written for a different candidates file | Keep each review file beside the candidates it reviews |
+| `No answer to initialize within 60 seconds` | `npm ci` has not been run, or the server failed to start | Run `npx likec4 mcp --help` to confirm the command line works |
+| A tool call returns an error | A tool's argument names differ in your LikeC4 version | Read the tool's `inputSchema` in the `tools/list` answer in the transcript |
+| The score reports every relationship as an addition | The proposal uses identifiers that are not in the reference | Map the proposal's names to reference identifiers before scoring, and review the mapping |
+
+: Troubleshooting AI-assisted work {#tbl-ch11-troubleshooting}
+
+## What to check {#sec-ch11-check}
+
+You have completed this chapter when the reconciliation reports every quote found and every accepted candidate with a named reviewer and an evidence location other than the extracted document, and refuses an accepted candidate without them. You should be able to say why the microbiology flow went to the catalogue's owners rather than into the model. From the MCP transcript you should be able to list what data an AI client would receive, including the local file path, and confirm that the server's dependency answer matches `paths.ts`. The proposal score should report its missing, reversed and unsupported facts with their denominators, and you should be able to state its sample size and why it cannot rate an AI tool.

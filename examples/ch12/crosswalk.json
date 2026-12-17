@@ -1,0 +1,11 @@
+{
+  "$comment": "Agreed LikeC4 identifiers for register keys (fictional). Read by scripts/ea-to-records.ts. The register key is the identity. EA GUIDs are recorded in reports as provenance only.",
+  "identifiers": {
+    "FEN-APP-0003": "epr",
+    "FEN-APP-0011": "booking",
+    "FEN-APP-0014": "eprescribing",
+    "FEN-APP-0021": "results",
+    "FEN-APP-0052": "portal",
+    "FEN-SUP-0007": "lab"
+  }
+}

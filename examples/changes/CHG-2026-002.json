@@ -1,0 +1,7 @@
+{
+  "$comment": "Fenmoor change request (fictional). Example 10.1. The proposed model is in fixtures/ch10-head.",
+  "id": "CHG-2026-002",
+  "description": "Add a 'Getting help' link from every handbook page to the service desk knowledge base",
+  "requestedBy": "Service desk",
+  "reason": "Staff who cannot find an answer in the handbook should reach the service desk article for the same system in one step"
+}

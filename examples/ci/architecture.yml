@@ -1,0 +1,58 @@
+# ci/architecture.yml
+# Chapter 10. A GitHub Actions workflow that runs scripts/ci.ts on every pull
+# request and on every push to main, and keeps the reports whether or not
+# the run passes.
+#
+# This file does nothing where it is. GitHub only runs workflows stored in
+# .github/workflows at the top of a repository. To use it, copy it to
+# .github/workflows/architecture.yml in your own repository.
+#
+# Action major versions follow the actions' own documentation as of
+# December 2026. This workflow has not yet been run on GitHub for the book.
+# Fenmoor is fictional.
+
+name: Architecture checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The checks only read the repository.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: examples/package-lock.json
+
+      # npm ci installs exactly the versions in package-lock.json.
+      - run: npm ci
+
+      - run: node scripts/ci.ts
+
+      # Keep the reports even when a step fails. That is when they matter.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: architecture-reports
+          path: examples/reports/
+
+      # The site is kept only when every check and the build passed.
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: architecture-site
+          path: examples/site/

@@ -4,7 +4,7 @@
 
 How do you know whether a diagram still describes the software it represents? This handbook follows one fictional organisation’s publishing workflow from its first context diagram to a versioned model that readers can query, test and compare with build evidence.
 
-The five parts below outline the planned handbook. Each chapter sets out a question, three exercises and a way to check the result. The full text and executable examples are in development.
+The handbook has five parts. Each chapter sets out a question, works through three examples and ends with a way to check the result. The companion examples run on the versions stated in Chapter 3.
 
 
 ::: {.content-visible when-format="html"}

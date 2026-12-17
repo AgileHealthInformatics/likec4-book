@@ -1,0 +1,45 @@
+{
+  "source": "EA package Clinical systems",
+  "records": {
+    "FEN-APP-0003": {
+      "hash": "2dc17dbe199ca581",
+      "sourceRevision": "2026-12-15"
+    },
+    "FEN-APP-0011": {
+      "hash": "cc85519a9458a11d",
+      "sourceRevision": "2026-12-15"
+    },
+    "FEN-APP-0014": {
+      "hash": "0d075a9d1f34c7ec",
+      "sourceRevision": "2026-12-15"
+    },
+    "FEN-APP-0021": {
+      "hash": "59f5a99b83bd5841",
+      "sourceRevision": "2026-12-15"
+    },
+    "FEN-SUP-0007": {
+      "hash": "4f0f6ab0cdf51be5",
+      "sourceRevision": "2026-12-15"
+    },
+    "FEN-REL-0001": {
+      "hash": "dedc8d0151b2e7e3",
+      "sourceRevision": "2026-12-15"
+    },
+    "FEN-REL-0002": {
+      "hash": "9f4038d94fd09f71",
+      "sourceRevision": "2026-12-15"
+    },
+    "FEN-REL-0003": {
+      "hash": "320f822f1a2abdf7",
+      "sourceRevision": "2026-12-15"
+    },
+    "FEN-REL-0004": {
+      "hash": "9e63f20d1290d6d6",
+      "sourceRevision": "2026-12-15"
+    },
+    "FEN-REL-0005": {
+      "hash": "f1f352e3ef81d2f8",
+      "sourceRevision": "2026-12-15"
+    }
+  }
+}

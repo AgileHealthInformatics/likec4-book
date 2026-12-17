@@ -1,19 +1,742 @@
 # Safe changes and their impact
 
-**Chapter outline** · How can the reader inspect a change before applying it?
+On 18 December 2026 the service desk and the infrastructure team each confirm that their entries in Fenmoor's model are correct. The service desk knowledge base and intranet search are recorded as external systems in [Chapter 5](ch05.qmd), and both still carry `reviewed 'unknown'`. The digital services team raises change request `CHG-2026-001` to record the date. Two lines change, and anyone could make the edit in a minute.
 
-## Scope
+The edit is small, but the questions around it are the same ones that a change to fifty elements would raise. Which elements does the change touch, and how was that decided? Who agreed to it, and what exactly did they see when they agreed? If the model has moved on between the agreement and the edit, does the agreement still hold? Once the edit is made, how would anyone show that it did only what was agreed, and how would they undo it? A second request makes the same questions sharper. The digital services team plans to replace the copy script that publishes the handbook, and wants to know what removing it from the model would affect before anyone deletes anything.
 
-Rework the familiar find, filter and apply scripting pattern for Fenmoor's model. Separate selection, proposal, approval and execution, and explain when a changed baseline invalidates approval. Compare two revisions by durable key and distinguish potential consequences from confirmed effects.
+This chapter answers both requests with scripts that read the model, propose a change as a list of exact line edits, apply it only with a recorded approval to the baseline that was approved, and compare revisions by durable key. It then separates what a removal is certain to change in the source from what it might mean for the people who depend on the element. The scripts build on the loader from [Chapter 6](ch06.qmd) and the keys and relationship kinds from [Chapter 5](ch05.qmd). Every change in the chapter is made to a copy in `scratch/`, never to the published workspace.
 
-## Planned exercises
+## Selection, proposal, approval and execution {#sec-ch08-stages}
 
-**Example 8.1**  Preview a bulk metadata change without writing to source.
+Repository scripting has a familiar shape. A script finds a set of elements, filters them by some property, and applies a change to each one it keeps. In a tool that holds the model in a database, the apply step usually writes to the repository at once, and the evidence of what happened is whatever the script printed. In a text-based model the same pattern can be divided into four stages, each producing something a person can read.
 
-**Example 8.2**  Apply an approved change to a working copy, repeat the run and restore the baseline.
+| Stage | What it produces | Who acts | What can go wrong |
+|---|---|---|---|
+| Selection | The elements that match the request's criteria | The script, from the request | The criteria match too much or too little |
+| Proposal | An exact list of line edits, with the baseline revision they apply to | The script | An edit lands in the wrong place, or something that should change cannot be found |
+| Approval | A named approver and a date, recorded in the proposal | A person accountable for the change | The approver agrees to something other than what will be applied |
+| Execution | Edited source, revalidated, with a receipt of the revisions before and after | The script, refusing if the baseline has moved | The source changed after approval, or the edited model no longer validates |
 
-**Example 8.3**  Report the impact of removing an element on relationships and views.
+: The four stages of a model change {#tbl-ch08-stages}
 
-## What to check
+The division matters because each stage has a different failure. Selection errors are caught by reading the proposal. Proposal errors are caught by comparing each edit with the line it replaces. The hardest failure sits between approval and execution. An approver reads a proposal on Tuesday, and on Wednesday someone else edits the model. The proposal still names the same files and lines, but the lines may now hold different text, or the selection may now match different elements. Applying it would carry out a change that nobody approved.
 
-The preview leaves source untouched, the repeat proposes zero changes, restoration is verified and the impact report separates possible from confirmed effects.
+The defence is to bind the approval to the exact source it was given for. The proposal records a fingerprint of every LikeC4 source file in the workspace at the moment it was made. The apply step computes the fingerprint again and refuses to run if it differs. A changed baseline does not prove that the proposal is now wrong. It shows only that the approver did not see the source as it now stands, which is reason enough to propose again.
+
+The fingerprint comes from `sourceFingerprint` in `scripts/load.ts`, the shared loader introduced in Chapter 6.
+
+```typescript
+// Excerpt from scripts/load.ts. The full file is listed in Chapter 6.
+
+// A fingerprint of every LikeC4 source file in the workspace: their paths
+// relative to the workspace and their contents. Any edit, addition, removal
+// or rename of a source file changes it. Used to tie an approval to the exact
+// baseline it was given for (Chapter 8).
+export function sourceFingerprint(workspace: string): string {
+  const files = (readdirSync(workspace, { recursive: true, encoding: 'utf8' }) as string[])
+    .filter(name => name.endsWith('.c4') || name.endsWith('.likec4'))
+    .map(name => relative(workspace, join(workspace, name)).split('\\').join('/'))
+    .sort()
+  const hash = createHash('sha256')
+  for (const file of files) {
+    hash.update(`${file}\n`).update(readFileSync(join(workspace, file), 'utf8').replace(/\r\n/g, '\n')).update('\n')
+  }
+  return `${files.length}:${hash.digest('hex').slice(0, 16)}`
+}
+```
+
+The fingerprint is the number of source files followed by the first sixteen hexadecimal digits of a SHA-256 hash over their relative paths and contents. Paths are relative to the workspace, so a copy of `ch05` in `scratch/ch05` has the same fingerprint as the original until one of them changes. Line endings are normalised, so a Windows checkout with CRLF endings does not count as a change. A Git commit identifier would serve a similar purpose, but it says nothing about uncommitted edits in a working copy, and the scripts must also work in a folder that is not a repository. LikeC4 keeps its own revision counter internally, and in likec4 1.62.0 that property is marked private, so a script cannot rely on it.
+
+The edits themselves are made as text. In likec4 1.62.0 the programmatic edit operations cover applying a model diff and safe deletion, and changing one metadata value is neither. The proposal script therefore asks LikeC4 where each element's metadata block is, using the language services that power the editor, and proposes a replacement for one line inside that block. LikeC4 supplies the location and the script supplies the change, so the edit cannot drift into a neighbouring element.
+
+## Example 8.1 Preview a bulk metadata change {#ex-8-1}
+
+The problem is to see exactly what `CHG-2026-001` would change before anything changes. The request names the elements by criteria, not by identifier, because that is how such requests are usually raised. Its owners know which entries they confirmed. They do not know the model's identifiers.
+
+The input is the change request in `examples/changes/CHG-2026-001.json`.
+
+```json
+{
+  "$comment": "Fenmoor change request (fictional). Read by scripts/propose-metadata.ts in Example 8.1.",
+  "id": "CHG-2026-001",
+  "description": "Stewards for the service desk and the infrastructure team confirmed their external entries on 18 December 2026",
+  "requestedBy": "Digital services team",
+  "select": {
+    "kind": "external",
+    "metadata": { "reviewed": "unknown" },
+    "stewardIn": ["Service desk", "Infrastructure team"]
+  },
+  "set": { "reviewed": "2026-12-18" }
+}
+```
+
+The `select` block reads as a filter. Choose elements of kind `external` whose `reviewed` value is `unknown` and whose steward is one of the two teams that confirmed their entries. The `set` block gives the new value. The survey supplier, `FEN-SUP-0019`, is also external with `reviewed 'unknown'`, but its steward is information governance, which has not confirmed anything. The request must leave it alone.
+
+The script is `examples/scripts/propose-metadata.ts`.
+
+```typescript
+// scripts/propose-metadata.ts
+// Example 8.1. Selects elements, filters them and proposes a metadata change
+// as a list of line edits. Writes the proposal file only. Never changes the
+// model source.
+//
+// Usage:  node scripts/propose-metadata.ts <workspace> <change.json> <proposal.json>
+// Exit:   0 when a proposal (possibly empty) is written, 1 on any problem.
+
+import { readFileSync, writeFileSync } from 'node:fs'
+import { relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { fail, metadataText, openWorkspace, sourceFingerprint } from './load.ts'
+
+type ChangeRequest = {
+  id: string
+  description: string
+  select: { kind: string; metadata: Record<string, string>; stewardIn: string[] }
+  set: Record<string, string>
+}
+
+export type LineEdit = {
+  key: string // durable key of the element, or its identifier if it has none
+  element: string
+  file: string // relative to the current folder
+  line: number // as shown in an editor, counted from 1
+  before: string
+  after: string
+}
+
+const [workspace, changePath, proposalPath] = process.argv.slice(2)
+if (!workspace || !changePath || !proposalPath) {
+  fail('Usage: node scripts/propose-metadata.ts <workspace> <change.json> <proposal.json>')
+}
+const change: ChangeRequest = JSON.parse(readFileSync(changePath, 'utf8'))
+const likec4 = await openWorkspace(workspace)
+const model = await likec4.computedModel()
+
+// 1. Select by kind. 2. Filter by current metadata values and steward.
+const selected = [...model.elements()].filter(element =>
+  element.kind === change.select.kind &&
+  Object.entries(change.select.metadata).every(([name, value]) => metadataText(element, name) === value) &&
+  change.select.stewardIn.includes(metadataText(element, 'steward') ?? ''))
+
+// 3. Propose. For each selected element, find the metadata line to change
+// inside the element's own metadata block, using the location LikeC4 reports.
+const edits: LineEdit[] = []
+const problems: string[] = []
+for (const element of selected) {
+  const block = likec4.languageServices.locate({ element: element.id, property: 'metadata' })
+  if (!block) {
+    problems.push(`${element.id}: no metadata block`)
+    continue
+  }
+  const file = fileURLToPath(block.uri)
+  const lines = readFileSync(file, 'utf8').split('\n')
+  for (const [name, value] of Object.entries(change.set)) {
+    const pattern = new RegExp(`^(\\s*${name}\\s+)'([^']*)'\\s*$`)
+    let found = false
+    for (let i = block.range.start.line; i <= block.range.end.line; i++) {
+      const match = lines[i]!.match(pattern)
+      if (!match) continue
+      found = true
+      const after = `${match[1]}'${value}'`
+      if (after !== lines[i]) {
+        edits.push({
+          key: metadataText(element, 'key') ?? element.id,
+          element: element.id,
+          file: relative(process.cwd(), file),
+          line: i + 1,
+          before: lines[i]!,
+          after,
+        })
+      }
+    }
+    // Adding a new line is a different kind of change. Report it instead.
+    if (!found) problems.push(`${element.id}: no '${name}' line in its metadata block`)
+  }
+}
+
+edits.sort((a, b) => a.key.localeCompare(b.key) || a.line - b.line)
+const proposal = {
+  change: change.id,
+  description: change.description,
+  workspace,
+  // A fingerprint of every source file. Approval is valid for this exact baseline.
+  baselineRevision: sourceFingerprint(workspace),
+  edits,
+  approval: { approvedBy: null, approvedOn: null },
+}
+likec4.dispose()
+
+writeFileSync(proposalPath, JSON.stringify(proposal, null, 2) + '\n')
+
+console.log(`Change ${change.id}: ${selected.length} selected, ${edits.length} edit(s) proposed`)
+for (const edit of edits) {
+  console.log(`  ${edit.key} ${edit.element} ${edit.file}:${edit.line}`)
+  console.log(`    - ${edit.before.trim()}`)
+  console.log(`    + ${edit.after.trim()}`)
+}
+for (const problem of problems) console.error(`  not proposed: ${problem}`)
+console.log(`Proposal written to ${proposalPath}. No model file was changed.`)
+```
+
+The script follows the stages in order. Selection and filtering are a single `filter` over the elements, using `metadataText` from the loader so that a missing value and the recorded value `unknown` are never confused. For each selected element, `languageServices.locate` returns the file and the range of lines that hold the element's `metadata` block. The script reads that file and looks only inside the range for a line of the form `reviewed '...'`. An edit is proposed only if the new line differs from the old one. If an element has no such line, the script reports the problem instead of inventing a place to add one, because adding a line is a different change that deserves its own review.
+
+`locate` reports line numbers counted from zero, as editors do internally. The proposal stores them counted from one, as editors display them, so that a reviewer can open the file at the line named. The `export type LineEdit` at the top is shared with the apply script, so the two agree on the shape of an edit.
+
+The action is to copy the workspace and run the script against the copy, from the `examples` folder.
+
+```text
+mkdir scratch
+cp -r ch05 scratch/ch05
+node scripts/propose-metadata.ts scratch/ch05 changes/CHG-2026-001.json scratch/proposal.json
+```
+
+If `scratch` already exists, `mkdir` reports it and you can carry on. The expected output names each edit by durable key, identifier, file and line.
+
+```text
+Change CHG-2026-001: 2 selected, 2 edit(s) proposed
+  FEN-APP-0117 serviceDesk scratch/ch05/model.c4:71
+    - reviewed 'unknown'
+    + reviewed '2026-12-18'
+  FEN-APP-0302 search scratch/ch05/model.c4:81
+    - reviewed 'unknown'
+    + reviewed '2026-12-18'
+Proposal written to scratch/proposal.json. No model file was changed.
+```
+
+The proposal file holds the same edits in a form the apply step reads, with the baseline fingerprint and an empty approval.
+
+```json
+{
+  "change": "CHG-2026-001",
+  "description": "Stewards for the service desk and the infrastructure team confirmed their external entries on 18 December 2026",
+  "workspace": "scratch/ch05",
+  "baselineRevision": "3:447d314f25027f8c",
+  "edits": [
+    {
+      "key": "FEN-APP-0117",
+      "element": "serviceDesk",
+      "file": "scratch/ch05/model.c4",
+      "line": 71,
+      "before": "      reviewed 'unknown'",
+      "after": "      reviewed '2026-12-18'"
+    },
+    {
+      "key": "FEN-APP-0302",
+      "element": "search",
+      "file": "scratch/ch05/model.c4",
+      "line": 81,
+      "before": "      reviewed 'unknown'",
+      "after": "      reviewed '2026-12-18'"
+    }
+  ],
+  "approval": {
+    "approvedBy": null,
+    "approvedOn": null
+  }
+}
+```
+
+Then confirm that the preview changed nothing. `git diff --no-index` compares two folders that need not be in a repository, as in [Chapter 4](ch04.qmd).
+
+```text
+git diff --no-index --stat ch05 scratch/ch05
+```
+
+The command prints nothing and exits with code 0, which means the two folders are identical.
+
+The interpretation starts with the selection. Two elements were selected, and the survey supplier was not, which is the intended reading of the request. A reviewer can check this without reading code, since the proposal lists every element it would touch by key. If the criteria had been written carelessly, for example without the steward filter, the proposal would have listed three edits, and the reviewer would have seen the third before it was made.
+
+The baseline `3:447d314f25027f8c` says that the proposal was made against three source files with that content. Anyone who later asks what the approver saw can reconstruct it from version control and check it against this fingerprint.
+
+The preview has a limit worth stating. It shows the text that would change. It does not show what that change means to the people who use the model. Here the meaning is simple, since a review date changes from unknown to known. For a change to relationships the reviewer would also want the views before and after, which [Chapter 10](ch10.qmd) adds to the review packet.
+
+## Example 8.2 Apply an approved change, repeat it and restore the baseline {#ex-8-2}
+
+The problem is to make the approved change, show that it did exactly what was approved, show that running it again changes nothing, and put the model back as it was. Restoration is part of the example because a change that cannot be undone with confidence should not be made with confidence either.
+
+The inputs are the proposal from Example 8.1 and the copy in `scratch/ch05`. The script is `examples/scripts/apply-proposal.ts`.
+
+```typescript
+// scripts/apply-proposal.ts
+// Example 8.2. Applies an approved proposal to the workspace it was made for,
+// or with --rollback restores the baseline and verifies the restoration.
+//
+// Usage:  node scripts/apply-proposal.ts <proposal.json> [--rollback]
+// Writes: the model files named in the proposal, and <proposal>.receipt.json
+// Exit:   0 on success, 1 if the proposal is unapproved, stale or does not fit.
+
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { fail, openWorkspace, sourceFingerprint } from './load.ts'
+import type { LineEdit } from './propose-metadata.ts'
+
+type Proposal = {
+  change: string
+  workspace: string
+  baselineRevision: string
+  edits: LineEdit[]
+  approval: { approvedBy: string | null; approvedOn: string | null }
+}
+
+const args = process.argv.slice(2)
+const rollback = args.includes('--rollback')
+const proposalPath = args.find(a => a !== '--rollback')
+if (!proposalPath) fail('Usage: node scripts/apply-proposal.ts <proposal.json> [--rollback]')
+const proposal: Proposal = JSON.parse(readFileSync(proposalPath, 'utf8'))
+const receiptPath = proposalPath.replace(/\.json$/, '') + '.receipt.json'
+
+// Fingerprint the workspace after confirming that it loads without errors.
+async function revisionOf(workspace: string) {
+  const likec4 = await openWorkspace(workspace)
+  likec4.dispose()
+  return sourceFingerprint(workspace)
+}
+
+// Replace lines only if every line still holds the expected text. Check all
+// edits before writing any, so that a mismatch leaves every file untouched.
+function replaceLines(edits: LineEdit[], from: 'before' | 'after', to: 'before' | 'after') {
+  const files = new Map<string, string[]>()
+  for (const edit of edits) {
+    if (!files.has(edit.file)) files.set(edit.file, readFileSync(edit.file, 'utf8').split('\n'))
+    const current = files.get(edit.file)![edit.line - 1]
+    if (current !== edit[from]) fail(`${edit.file}:${edit.line} does not match the proposal. Nothing was written.`)
+  }
+  for (const edit of edits) files.get(edit.file)![edit.line - 1] = edit[to]
+  for (const [file, lines] of files) writeFileSync(file, lines.join('\n'))
+}
+
+if (!rollback) {
+  if (!proposal.approval.approvedBy || !proposal.approval.approvedOn) {
+    fail(`${proposal.change} has not been approved. Record approvedBy and approvedOn in the proposal first.`)
+  }
+  const current = await revisionOf(proposal.workspace)
+  if (current !== proposal.baselineRevision) {
+    fail(`The source has changed since ${proposal.change} was proposed, so its approval no longer applies. Propose again.`)
+  }
+  replaceLines(proposal.edits, 'before', 'after')
+  const after = await revisionOf(proposal.workspace) // also confirms the edited model is valid
+  writeFileSync(receiptPath, JSON.stringify({ change: proposal.change, revisionBefore: current, revisionAfter: after }, null, 2) + '\n')
+  console.log(`Applied ${proposal.edits.length} edit(s) for ${proposal.change}, approved by ${proposal.approval.approvedBy} on ${proposal.approval.approvedOn}.`)
+  console.log(`Receipt written to ${receiptPath}.`)
+} else {
+  if (!existsSync(receiptPath)) fail(`No receipt at ${receiptPath}, so there is nothing to roll back.`)
+  const receipt = JSON.parse(readFileSync(receiptPath, 'utf8'))
+  if ((await revisionOf(proposal.workspace)) !== receipt.revisionAfter) {
+    fail('The source has changed since the proposal was applied. Restore it from version control instead.')
+  }
+  replaceLines(proposal.edits, 'after', 'before')
+  const restored = await revisionOf(proposal.workspace)
+  if (restored !== receipt.revisionBefore) fail('Rollback finished but the source does not match the baseline.')
+  console.log(`Rolled back ${proposal.change}. The source matches the baseline revision again.`)
+}
+```
+
+The apply step checks three things before it writes anything. The proposal must name an approver and a date. The workspace must load without errors and have the fingerprint recorded in the proposal. Every line to be edited must still hold the text the proposal expects. The third check is a second line of defence behind the fingerprint. It also catches the case where someone edits the proposal file by hand after it was made. Only when every edit fits does the script write, and it writes all edits or none. After writing, it loads the workspace again, which confirms that the edited model is still valid, and records the fingerprints before and after in a receipt beside the proposal.
+
+Rollback uses the same edits in reverse, and only if the workspace still has the fingerprint recorded after the change. If someone has edited the model since, reversing two lines could remove their work or restore the wrong text, so the script refuses and directs you to version control. After reversing, it checks that the fingerprint matches the original baseline. A rollback that merely runs without error proves little. One that reproduces the baseline fingerprint shows that the source is back to exactly what it was.
+
+The action has five steps.
+
+1. Try to apply the proposal before anyone has approved it.
+
+    ```text
+    node scripts/apply-proposal.ts scratch/proposal.json
+    ```
+
+    The script refuses and exits with code 1.
+
+    ```text
+    CHG-2026-001 has not been approved. Record approvedBy and approvedOn in the proposal first.
+    ```
+
+2. Record the approval. Open `scratch/proposal.json` in an editor and replace the approval block with the approver's role and the date.
+
+    ```json
+    "approval": {
+      "approvedBy": "Enterprise architect",
+      "approvedOn": "2026-12-18"
+    }
+    ```
+
+    Then test the stale baseline. Add any line to `scratch/ch05/views.c4`, such as a comment, save it and run the apply step again.
+
+    ```text
+    The source has changed since CHG-2026-001 was proposed, so its approval no longer applies. Propose again.
+    ```
+
+    Remove the line you added, or delete `scratch/ch05` and copy `ch05` again. The fingerprint depends only on content, so either restores the baseline.
+
+3. Apply the approved proposal to the unchanged baseline.
+
+    ```text
+    node scripts/apply-proposal.ts scratch/proposal.json
+    ```
+
+    ```text
+    Applied 2 edit(s) for CHG-2026-001, approved by Enterprise architect on 2026-12-18.
+    Receipt written to scratch/proposal.receipt.json.
+    ```
+
+    The receipt, `scratch/proposal.receipt.json`, records the two revisions.
+
+    ```json
+    {
+      "change": "CHG-2026-001",
+      "revisionBefore": "3:447d314f25027f8c",
+      "revisionAfter": "3:4dc8f3e2ce5b640f"
+    }
+    ```
+
+4. Run the proposal again against the changed copy, writing to a different file.
+
+    ```text
+    node scripts/propose-metadata.ts scratch/ch05 changes/CHG-2026-001.json scratch/proposal-repeat.json
+    ```
+
+    ```text
+    Change CHG-2026-001: 0 selected, 0 edit(s) proposed
+    Proposal written to scratch/proposal-repeat.json. No model file was changed.
+    ```
+
+5. Compare the changed copy with the published workspace, then roll back and compare again.
+
+    ```text
+    node scripts/compare-revisions.ts ch05 scratch/ch05
+    node scripts/apply-proposal.ts scratch/proposal.json --rollback
+    git diff --no-index --stat ch05 scratch/ch05
+    ```
+
+    The comparison lists the two changes. The rollback confirms the baseline, and `git diff` prints nothing.
+
+    ```text
+    FEN-APP-0117 metadata.reviewed: 'unknown' -> '2026-12-18'
+    FEN-APP-0302 metadata.reviewed: 'unknown' -> '2026-12-18'
+    Rolled back CHG-2026-001. The source matches the baseline revision again.
+    ```
+
+The comparison in step 5 is made by `examples/scripts/compare-revisions.ts`, a short command around the module `examples/scripts/compare.ts`. The module is separate because [Chapter 10](ch10.qmd) reuses it.
+
+```typescript
+// scripts/compare.ts
+// Compares two revisions of a model by durable key (Chapter 8). Elements
+// without a key are matched by identifier, which a rename or move defeats.
+// Used by compare-revisions.ts and review-packet.ts.
+
+import { loadModel, metadataText } from './load.ts'
+
+type Snapshot = { id: string; fields: Record<string, string> }
+
+// One entry per element, keyed by durable key where there is one.
+async function snapshot(workspace: string) {
+  const model = await loadModel(workspace)
+  const byKey = new Map<string, Snapshot>()
+  const keyOf = new Map<string, string>() // identifier -> matching key
+  for (const element of model.elements()) {
+    const key = metadataText(element, 'key') ?? `id:${element.id}`
+    keyOf.set(element.id, key)
+    const fields: Record<string, string> = {
+      kind: element.kind,
+      title: element.title,
+      description: element.description.text ?? '',
+      tags: [...element.tags].sort().join(' '),
+    }
+    for (const [name, value] of Object.entries(element.getMetadata())) fields[`metadata.${name}`] = String(value)
+    byKey.set(key, { id: element.id, fields })
+  }
+  // Relationships have no durable key here. Describe each by its endpoints'
+  // keys, kind and label, so that a move does not look like a new arrow.
+  const relationships = new Set<string>()
+  for (const r of model.relationships()) {
+    relationships.add(`${keyOf.get(r.source.id)} -[${r.kind ?? ''}]-> ${keyOf.get(r.target.id)} '${r.title ?? ''}'`)
+  }
+  return { byKey, relationships }
+}
+
+export async function compareRevisions(beforePath: string, afterPath: string): Promise<string[]> {
+  const before = await snapshot(beforePath)
+  const after = await snapshot(afterPath)
+  const lines: string[] = []
+
+  for (const key of [...new Set([...before.byKey.keys(), ...after.byKey.keys()])].sort()) {
+    const b = before.byKey.get(key)
+    const a = after.byKey.get(key)
+    if (!b) { lines.push(`${key} added as ${a!.id}`); continue }
+    if (!a) { lines.push(`${key} removed (was ${b.id})`); continue }
+    if (a.id !== b.id) lines.push(`${key} moved or renamed: ${b.id} -> ${a.id}`)
+    for (const name of [...new Set([...Object.keys(b.fields), ...Object.keys(a.fields)])].sort()) {
+      if (b.fields[name] !== a.fields[name]) {
+        lines.push(`${key} ${name}: '${b.fields[name] ?? ''}' -> '${a.fields[name] ?? ''}'`)
+      }
+    }
+  }
+  for (const r of [...before.relationships].filter(r => !after.relationships.has(r)).sort()) lines.push(`relationship removed: ${r}`)
+  for (const r of [...after.relationships].filter(r => !before.relationships.has(r)).sort()) lines.push(`relationship added: ${r}`)
+
+  return lines
+}
+```
+
+```typescript
+// scripts/compare-revisions.ts
+// Example 8.2. Prints the differences between two revisions of a model,
+// matched by durable key. The comparison itself is in compare.ts.
+//
+// Usage:  node scripts/compare-revisions.ts <before-workspace> <after-workspace>
+
+import { compareRevisions } from './compare.ts'
+import { fail } from './load.ts'
+
+const [beforePath, afterPath] = process.argv.slice(2)
+if (!beforePath || !afterPath) fail('Usage: node scripts/compare-revisions.ts <before-workspace> <after-workspace>')
+
+const lines = await compareRevisions(beforePath, afterPath)
+console.log(lines.length === 0 ? 'No differences.' : lines.join('\n'))
+```
+
+The comparison loads both revisions and builds a snapshot of each, keyed by durable key where an element has one and by identifier otherwise. It then reports, key by key, elements that were added or removed, elements whose identifier changed, and every field whose value changed. Relationships have no durable key in Fenmoor's model, so each is described by the keys of its endpoints, its kind and its label. A relationship whose endpoints moved therefore still matches itself, provided the endpoints carry keys.
+
+The value of matching by key shows on the moved fixture from [Example 5.3](ch05.qmd#ex-5-3), in which the knowledge base was moved inside a new service management platform.
+
+```text
+node scripts/compare-revisions.ts ch05 fixtures/ch05-moved
+```
+
+```text
+FEN-APP-0090 added as itsm
+FEN-APP-0117 moved or renamed: serviceDesk -> itsm.knowledgeBase
+FEN-APP-0117 metadata.sourceRevision: '2026-11-30' -> '2026-12-15'
+```
+
+A comparison by identifier would have reported `serviceDesk` removed and `itsm.knowledgeBase` added, with every field of each listed as new. The keyed comparison reports one move and one changed value, which is what happened.
+
+The interpretation rests on the evidence each step left. The refusals show that the apply step does not act without an approval and does not act on a baseline the approver never saw. The receipt ties the change to two fingerprints. The repeat run selects nothing, because the filter asks for `reviewed 'unknown'` and both elements now have a date. A change that selects by the condition it corrects is idempotent by construction, and the zero confirms it. The comparison lists exactly the two values in the proposal and nothing else. The rollback ends with the baseline fingerprint and an empty `git diff`, so the restoration is verified rather than assumed.
+
+In a repository under version control, `git revert` would also undo the change. The script's rollback is still useful, because it works before anything is committed and because it checks its own result. Once a change is committed and shared, use version control to undo it, so that the history records both the change and its reversal.
+
+Two limits remain. The fingerprint covers LikeC4 source files only. A change to `glossary.md` or `relationship-rules.json` does not alter it, and an approval that depends on those files must name them separately. The approval itself is a line in a JSON file that anyone with write access could fill in. It records a decision, and it does not authenticate the person who made it. [Chapter 10](ch10.qmd) moves approval into pull request review, where the platform records who approved.
+
+## Example 8.3 Report the impact of removing an element {#ex-8-3}
+
+The problem is the second request. The digital services team intends to stop publishing the handbook with the copy script and wants to know what removing `handbook.publisher` from the model would affect. "Affect" means two different things here, and the example keeps them apart. Some effects are certain. Declarations in the source refer to the copy script, and removing it must change them. Other effects are possible. Elements depend on the copy script through chains of relationships, and whether that dependency matters is a question for the people responsible for them.
+
+The inputs are the `ch05` workspace, the `ch04` workspace with its dynamic and deployment views, and the stewards recorded as metadata in `ch05`.
+
+The action starts with LikeC4's own removal analysis, which the command line offers as `safe-delete`. With `--dry-run` it reports and changes nothing.
+
+```text
+npx likec4 safe-delete handbook.publisher ch05 --dry-run
+```
+
+```text
+Removes 1 element(s), 4 relation(s), 0 deployed instance(s)
+Changes 5 view(s)
+Orphans (use --orphans to remove): handbook.log
+Removed together with the element (6):
+  ch05/model.c4:96:32 author -[invokes]-> handbook.publisher 'runs'
+  ch05/model.c4:103:12 handbook.publisher -[reads]-> handbook.rendered 'reads files from'
+  ch05/model.c4:104:12 handbook.publisher -[writes]-> handbook.site 'copies files to'
+  ch05/model.c4:105:12 handbook.publisher -[writes]-> handbook.log 'appends a line to'
+  ch05/views.c4:24:16 include author, handbook.sections, handbook.build, handbook.rendered, handboo...
+  ch05/views.c4:38:16 include serviceDesk, search, staff, handbook.site, handbook.publisher
+```
+
+Timestamps and start-up lines are left out of this and the following LikeC4 output. Lines are counted from one in this report. The analysis finds four relationships, two view predicates that name the copy script, five views whose drawing changes and one orphan. The publication log would be left with no relationships, since the copy script was the only thing that wrote to it.
+
+The same command on the `ch04` workspace finds more, because `ch04` also holds the dynamic view of the publication on 12 June 2026 and the deployment view from [Chapter 4](ch04.qmd).
+
+```text
+npx likec4 safe-delete handbook.publisher ch04 --dry-run
+```
+
+```text
+Removes 1 element(s), 4 relation(s), 1 deployed instance(s)
+Changes 7 view(s)
+Orphans (use --orphans to remove): handbook.log
+Removed together with the element (7):
+  ch04/deployment.c4:11:27 instanceOf handbook.publisher
+  ch04/model.c4:60:22 author -> handbook.publisher 'runs'
+  ch04/model.c4:69:12 handbook.publisher -> handbook.rendered 'reads files from'
+  ch04/model.c4:70:12 handbook.publisher -> handbook.site 'copies files to'
+  ch04/model.c4:71:12 handbook.publisher -> handbook.log 'appends a line to'
+  ch04/views.c4:24:16 include author, handbook.sections, handbook.build, handbook.rendered, handboo...
+  ch04/views.c4:37:16 include serviceDesk, staff, handbook.site, handbook.publisher
+Removed only with --scoped-views or --dynamic-steps (4):
+  ch04/dynamic.c4:11:24 author -> handbook.publisher 'runs'
+  ch04/dynamic.c4:12:14 handbook.publisher -> handbook.rendered 'reads files from'
+  ch04/dynamic.c4:13:14 handbook.publisher -> handbook.site 'copies files to'
+  ch04/dynamic.c4:14:14 handbook.publisher -> handbook.log 'appends a line to'
+```
+
+The deployed instance on the author's laptop goes with the element. The four steps of the dynamic view are listed separately, as removed only if you ask for it with `--dynamic-steps`. To see what happens if you do not ask, run the deletion for real on a copy and validate the copy.
+
+```text
+cp -r ch04 scratch/ch04
+npx likec4 safe-delete handbook.publisher scratch/ch04
+npx likec4 validate scratch/ch04
+```
+
+```text
+Safe delete handbook.publisher: done, 8 error(s) left to fix manually
+  scratch/ch04/dynamic.c4:11:24 Could not resolve reference to Referenceable named 'publisher'.
+  scratch/ch04/dynamic.c4:12:14 Could not resolve reference to Referenceable named 'publisher'.
+  scratch/ch04/dynamic.c4:13:14 Could not resolve reference to Referenceable named 'publisher'.
+  scratch/ch04/dynamic.c4:14:14 Could not resolve reference to Referenceable named 'publisher'.
+  scratch/ch04/dynamic.c4:11:15 Target not found (not parsed/indexed yet)
+  scratch/ch04/dynamic.c4:12:5 Source not found (not parsed/indexed yet)
+  scratch/ch04/dynamic.c4:13:5 Source not found (not parsed/indexed yet)
+  scratch/ch04/dynamic.c4:14:5 Source not found (not parsed/indexed yet)
+```
+
+```text
+Invalid /path/to/examples/scratch/ch04/dynamic.c4
+    Line 10: Could not resolve reference to Referenceable named 'publisher'.
+    Line 11: Could not resolve reference to Referenceable named 'publisher'.
+    Line 12: Could not resolve reference to Referenceable named 'publisher'.
+    Line 13: Could not resolve reference to Referenceable named 'publisher'.
+    Line 10: Target not found (not parsed/indexed yet)
+    Line 11: Source not found (not parsed/indexed yet)
+    Line 12: Source not found (not parsed/indexed yet)
+    Line 13: Source not found (not parsed/indexed yet)
+✗ Invalid (5 files, 8 errors)
+validate 590ms
+```
+
+The deletion finished and left eight errors in the dynamic view. In this version the validation report numbers the lines from zero, one lower than the deletion report and your editor. Delete `scratch/ch04` when you have read the output.
+
+The script `examples/scripts/impact-report.ts` turns the same analysis into a report that separates the two kinds of effect. It calls `removalImpact.analyze`, the programmatic form of the dry run, for the confirmed part. For the possible part it follows relationships into the element, in the manner of the traversal in [Example 6.3](ch06.qmd#ex-6-3), and looks at what the element acts on to find anything left with nothing else doing the same thing to it. Each element found is listed with its steward, taken from its own metadata or from the nearest ancestor that records one.
+
+```typescript
+// scripts/impact-report.ts
+// Example 8.3. Reports what removing one element would do. Confirmed effects
+// come from LikeC4's own removal analysis of the source. Possible consequences
+// come from following relationships to the elements that depend on it, each
+// with the steward recorded for it or a statement that none is recorded.
+// Changes nothing.
+//
+// Usage:  node scripts/impact-report.ts <workspace> <elementId>
+
+import { fileURLToPath } from 'node:url'
+import { relative } from 'node:path'
+import { fail, metadataText, openWorkspace } from './load.ts'
+
+const [workspace, target] = process.argv.slice(2)
+if (!workspace || !target) fail('Usage: node scripts/impact-report.ts <workspace> <elementId>')
+
+const likec4 = await openWorkspace(workspace)
+const model = await likec4.computedModel()
+const element = model.findElement(target) ?? fail(`No element called ${target}`)
+const report = (await likec4.removalImpact.analyze([target])) ?? fail(`LikeC4 found nothing to remove for ${target}`)
+likec4.dispose()
+
+console.log(`Impact of removing ${element.id} (${element.title})`)
+
+console.log('\nConfirmed in the source. The removal must change these declarations:')
+const where = (uri: string, line: number) => `${relative(process.cwd(), fileURLToPath(uri))}:${line + 1}`
+const describe: Record<string, string> = {
+  removed: 'removed with the element',
+  optional: 'removed only if requested',
+  manual: 'must be fixed by hand',
+}
+for (const ref of [...report.references].sort((a, b) =>
+  a.location.uri.localeCompare(b.location.uri) || a.location.range.start.line - b.location.range.start.line)) {
+  console.log(`  ${where(ref.location.uri, ref.location.range.start.line)} [${ref.kind}, ${describe[ref.resolution]}] ${ref.text}`)
+}
+console.log(`  Views whose drawing changes: ${[...report.impact.affectedViews].sort().join(', ') || 'none'}`)
+if (report.impact.orphans.length > 0) {
+  console.log(`  Left without any relationship: ${[...report.impact.orphans].sort().join(', ')}`)
+}
+
+// The steward of an element, or of its nearest ancestor that records one.
+function stewardOf(e: typeof element): string {
+  for (let current: typeof element | null = e; current; current = current.parent) {
+    const steward = metadataText(current, 'steward')
+    if (steward) return current === e ? steward : `${steward} (from ${current.id})`
+  }
+  return 'no steward recorded'
+}
+
+console.log('\nPossible consequences, to be confirmed by the stewards named:')
+const seen = new Set([element.id])
+const queue: { e: typeof element; path: string }[] = [{ e: element, path: element.id }]
+const found: string[] = []
+while (queue.length > 0) {
+  const { e, path } = queue.shift()!
+  for (const r of [...e.incoming()].sort((a, b) => a.source.id.localeCompare(b.source.id))) {
+    if (seen.has(r.source.id)) continue
+    seen.add(r.source.id)
+    const chain = `${r.source.id} -[${r.title ?? ''}]-> ${path}`
+    found.push(`  ${r.source.id}: ${stewardOf(r.source)}. Depends through ${chain}`)
+    queue.push({ e: r.source, path: chain })
+  }
+}
+// An element the removed one acts on may be left with nothing else doing the
+// same kind of thing to it, such as nothing else writing to it. Anything else
+// connected to that element is listed for its steward to judge.
+for (const r of element.outgoing()) {
+  const t = r.target
+  const others = [...t.incoming()].filter(o => o.source.id !== element.id && o.kind === r.kind)
+  if (others.length > 0) continue
+  found.push(`  ${t.id}: ${stewardOf(t)}. Nothing else ${r.kind ? `has a '${r.kind}' relationship to` : 'acts on'} it after the removal`)
+  for (const user of [...t.incoming()].map(o => o.source).filter(u => u.id !== element.id && !seen.has(u.id))) {
+    seen.add(user.id)
+    found.push(`  ${user.id}: ${stewardOf(user)}. Connected to ${t.id}, whose only '${r.kind ?? r.title}' relationship goes with the removal`)
+  }
+}
+console.log(found.length > 0 ? found.sort().join('\n') : '  none found in this model')
+console.log('\nThe model cannot show effects on anything it does not contain.')
+```
+
+```text
+node scripts/impact-report.ts ch05 handbook.publisher
+```
+
+```text
+Impact of removing handbook.publisher (Copy script)
+
+Confirmed in the source. The removal must change these declarations:
+  ch05/model.c4:96 [relation, removed with the element] author -[invokes]-> handbook.publisher 'runs'
+  ch05/model.c4:103 [relation, removed with the element] handbook.publisher -[reads]-> handbook.rendered 'reads files from'
+  ch05/model.c4:104 [relation, removed with the element] handbook.publisher -[writes]-> handbook.site 'copies files to'
+  ch05/model.c4:105 [relation, removed with the element] handbook.publisher -[writes]-> handbook.log 'appends a line to'
+  ch05/views.c4:24 [view-predicate, removed with the element] include author, handbook.sections, handbook.build, handbook.rendered, handboo...
+  ch05/views.c4:38 [view-predicate, removed with the element] include serviceDesk, search, staff, handbook.site, handbook.publisher
+  Views whose drawing changes: authoring, context, handbookBuild, index, serviceDeskLinks
+  Left without any relationship: handbook.log
+
+Possible consequences, to be confirmed by the stewards named:
+  author: no steward recorded. Depends through author -[runs]-> handbook.publisher
+  handbook.build: Digital services team (from handbook). Connected to handbook.rendered, whose only 'reads' relationship goes with the removal
+  handbook.log: Digital services team (from handbook). Nothing else has a 'writes' relationship to it after the removal
+  handbook.rendered: Digital services team (from handbook). Nothing else has a 'reads' relationship to it after the removal
+  handbook.site: Digital services team (from handbook). Nothing else has a 'writes' relationship to it after the removal
+  search: Infrastructure team. Connected to handbook.site, whose only 'writes' relationship goes with the removal
+  serviceDesk: Service desk. Connected to handbook.site, whose only 'writes' relationship goes with the removal
+  staff: no steward recorded. Connected to handbook.site, whose only 'writes' relationship goes with the removal
+
+The model cannot show effects on anything it does not contain.
+```
+
+The first section is confirmed. Every line names a declaration and its location, and the bracketed resolution says how a safe deletion treats it. These are facts about the source, which any reviewer can check by opening the file.
+
+The second section is possible. The author depends on the copy script directly, since the author runs it. The rendered site folder would have nothing reading it, so the site build would write pages that go nowhere. The handbook website would have nothing writing to it, and the staff, the service desk and intranet search all depend on the website. None of this says that anything will break. The digital services team may already have a new publication route in mind, and then the website will be written by something else. The report's job is to name who must be asked. Two elements have no steward, the author and the member of staff, which is itself a finding. People appear in Fenmoor's model without a team accountable for what the model says about them.
+
+The interpretation leads to a recommendation that the removal analysis alone would not give. The copy script should not be deleted from the model when it is retired. The dynamic view `publication20260612` records what happened on 12 June 2026, supported by the publication log in `case/publish.log`. That record remains true after the script is retired. Deleting the element would either break the view or, with `--dynamic-steps`, erase the history. Mark the element `#superseded`, as [Chapter 5](ch05.qmd) did for the Word manuscript, and add the new publication route beside it. The views that describe the current process can then exclude superseded elements, and the dated view keeps the steps it records.
+
+The report has two boundaries that its last line states. It cannot show effects on anything the model does not contain. The intranet web server's own deployment scripts, a bookmark in someone's browser and a scheduled task on the author's laptop are all outside it. It also cannot rank the possible consequences. A website with nothing writing to it is serious if the website must change next week and harmless if it is about to be replaced. Those judgements belong to the stewards the report names.
+
+## Troubleshooting {#sec-ch08-troubleshooting}
+
+| Symptom | Likely cause | Remedy |
+|---|---|---|
+| `not proposed: ... no 'reviewed' line in its metadata block` | The element has no line for that key, or the line is written in a form the pattern does not match | Add the line by hand in its own reviewed change, or keep the value and its quotes on one line |
+| `The source has changed since ... was proposed` | Any LikeC4 source file in the workspace changed after the proposal was made | Propose again and have the new proposal approved |
+| `... does not match the proposal. Nothing was written.` | A line named in the proposal no longer holds the expected text, or the proposal was edited by hand | Propose again. Do not edit the `before` or `after` text in a proposal |
+| `No receipt at ...` when rolling back | The proposal was never applied, or the receipt was deleted | Check with `compare-revisions.ts` whether the change is present, and restore from version control if it is |
+| Rollback refuses with `Restore it from version control instead` | The source changed after the proposal was applied | Use `git revert` or `git checkout` on the files, then check with `compare-revisions.ts` |
+| The comparison reports an element as removed and another as added | Neither revision gives the element a durable key, so it was matched by identifier | Give the element a key from the register, as [Chapter 5](ch05.qmd#sec-ch05-identity) requires |
+| `safe-delete` leaves errors in a dynamic view | Dynamic steps are kept unless you pass `--dynamic-steps` | Mark the element `#superseded` instead, or decide explicitly to remove the steps |
+
+: Troubleshooting changes and impact reports {#tbl-ch08-troubleshooting}
+
+## What to check {#sec-ch08-check}
+
+You have completed this chapter when the proposal for `CHG-2026-001` lists two edits by key and `git diff` shows the copy unchanged after it. The apply step should refuse an unapproved proposal and a changed baseline, then apply the approved proposal and write a receipt. The repeat run should propose zero edits and the comparison should list only the two approved values. After the rollback the fingerprint should match the baseline and `git diff` should print nothing. For the copy script, you should be able to point to each confirmed effect in the source, name the steward who must judge each possible one, and explain why the element is better marked as superseded than deleted.

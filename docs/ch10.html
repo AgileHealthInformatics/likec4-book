@@ -26,6 +26,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -243,9 +278,14 @@ ul.task-list li input[type="checkbox"] {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#scope" id="toc-scope" class="nav-link active" data-scroll-target="#scope"><span class="header-section-number">10.1</span> Scope</a></li>
-  <li><a href="#planned-exercises" id="toc-planned-exercises" class="nav-link" data-scroll-target="#planned-exercises"><span class="header-section-number">10.2</span> Planned exercises</a></li>
-  <li><a href="#what-to-check" id="toc-what-to-check" class="nav-link" data-scroll-target="#what-to-check"><span class="header-section-number">10.3</span> What to check</a></li>
+  <li><a href="#sec-ch10-review" id="toc-sec-ch10-review" class="nav-link active" data-scroll-target="#sec-ch10-review"><span class="header-section-number">10.1</span> Branches, pull requests and review responsibilities</a></li>
+  <li><a href="#ex-10-1" id="toc-ex-10-1" class="nav-link" data-scroll-target="#ex-10-1"><span class="header-section-number">10.2</span> Example 10.1 Prepare a focused pull request with before and after views</a></li>
+  <li><a href="#sec-ch10-pipeline" id="toc-sec-ch10-pipeline" class="nav-link" data-scroll-target="#sec-ch10-pipeline"><span class="header-section-number">10.3</span> One set of checks, locally and in automation</a></li>
+  <li><a href="#ex-10-2" id="toc-ex-10-2" class="nav-link" data-scroll-target="#ex-10-2"><span class="header-section-number">10.4</span> Example 10.2 Follow a failing check from its report to a corrected commit</a></li>
+  <li><a href="#sec-ch10-publish" id="toc-sec-ch10-publish" class="nav-link" data-scroll-target="#sec-ch10-publish"><span class="header-section-number">10.5</span> Publishing the model beside the handbook</a></li>
+  <li><a href="#ex-10-3" id="toc-ex-10-3" class="nav-link" data-scroll-target="#ex-10-3"><span class="header-section-number">10.6</span> Example 10.3 Serve the handbook and its model and confirm the revision</a></li>
+  <li><a href="#sec-ch10-troubleshooting" id="toc-sec-ch10-troubleshooting" class="nav-link" data-scroll-target="#sec-ch10-troubleshooting"><span class="header-section-number">10.7</span> Troubleshooting</a></li>
+  <li><a href="#sec-ch10-check" id="toc-sec-ch10-check" class="nav-link" data-scroll-target="#sec-ch10-check"><span class="header-section-number">10.8</span> What to check</a></li>
   </ul>
 </nav>
     </div>
@@ -272,20 +312,848 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p><strong>Chapter outline</strong> · Which errors should stop publication, and how does a reader reach the evidence?</p>
-<section id="scope" class="level2" data-number="10.1">
-<h2 data-number="10.1" class="anchored" data-anchor-id="scope"><span class="header-section-number">10.1</span> Scope</h2>
-<p>Introduce branches, pull requests and review responsibilities through the Chapter 8 change. Assemble a GitHub Actions workflow with installation, validation, policy tests and build, and preserve diagnostic output on failure. Publish the LikeC4 site beside Fenmoor’s handbook and inspect generated files for hidden material before release.</p>
+<p>The service desk asks for a change to the handbook. Section 07, “Getting help”, should link every handbook page to the service desk article for the same system, so that a member of staff who cannot find an answer reaches the right article in one step. The request is recorded as <code>CHG-2026-002</code>. In the model it is one new relationship, from the handbook website to the service desk knowledge base. It also closes the loop that <a href="./ch06.html">Chapter 6</a> anticipated, since the knowledge base already links back to handbook pages.</p>
+<p>One relationship raises several questions about process. Who should review it, and what should they look at? Four views change, and the person best placed to judge the change, the service desk’s knowledge manager, does not read <code>.c4</code> files. If someone makes a mistake in the same change, such as the prohibited relationship from <a href="./ch09.html">Chapter 9</a>, what stops it reaching the published model? Once the model is published, how does a reader of a diagram know which revision of the source it came from?</p>
+<p>This chapter answers with three pieces of practice. A focused pull request carries a review packet that shows the change by key and the affected views before and after. One script runs every check in the same order on your computer and in GitHub Actions, keeps a report of each step and builds the site only when every check has passed. The build writes a record of the revision it published, and a release check compares that record with the page a reader sees and inspects the built files for material that should not be there.</p>
+<section id="sec-ch10-review" class="level2" data-number="10.1">
+<h2 data-number="10.1" class="anchored" data-anchor-id="sec-ch10-review"><span class="header-section-number">10.1</span> Branches, pull requests and review responsibilities</h2>
+<p>A branch is a line of work in a Git repository that does not affect the main line until it is merged. A pull request is GitHub’s proposal to merge a branch, with a place for discussion, review and automated checks. For a model, the pull request is where the approval from <a href="./ch08.html">Chapter 8</a> becomes a recorded act. The platform records who approved, when, and which commits they saw. A new commit after approval is visible to everyone, and GitHub can be configured to dismiss earlier approvals when new commits change what the pull request would merge.</p>
+<p>GitHub’s <a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches">protected branch settings</a> can require approving reviews and passing status checks before anything is merged into the main branch. These settings belong to the repository’s administrators. They are what turns “should be reviewed” into “cannot be merged unreviewed”.</p>
+<p>Review responsibilities follow from the model itself. The impact report in <a href="./ch08.html#ex-8-3">Example 8.3</a> names the stewards of the elements a change touches, and the rule records in <a href="./ch09.html#ex-9-1">Example 9.1</a> name the owners of the rules.</p>
+<div id="tbl-ch10-reviewers" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ch10-reviewers-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;10.1: Review responsibilities for a model change
+</figcaption>
+<div aria-describedby="tbl-ch10-reviewers-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Reviewer</th>
+<th>Reviews</th>
+<th>Looks at</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Steward of each element the change touches</td>
+<td>Whether the change is true</td>
+<td>The change by key and the views their audience reads</td>
+</tr>
+<tr class="even">
+<td>Owner of any rule the change adds, alters or relies on</td>
+<td>Whether the rule still says what it should</td>
+<td>The rule record and the test</td>
+</tr>
+<tr class="odd">
+<td>Maintainer of the model</td>
+<td>Whether the change is well formed and focused</td>
+<td>The source diff and the check report</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>A focused pull request contains one change request. If the review packet lists more changes than the request describes, the pull request is not focused, and the extra changes deserve their own request and their own reviewers.</p>
 </section>
-<section id="planned-exercises" class="level2" data-number="10.2">
-<h2 data-number="10.2" class="anchored" data-anchor-id="planned-exercises"><span class="header-section-number">10.2</span> Planned exercises</h2>
-<p><strong>Example 10.1</strong> Prepare a focused pull request with before and after views.</p>
-<p><strong>Example 10.2</strong> Follow a failing check from its report to a corrected commit and successful build.</p>
-<p><strong>Example 10.3</strong> Serve the handbook and its model together and confirm the visible revision matches the build record.</p>
+<section id="ex-10-1" class="level2" data-number="10.2">
+<h2 data-number="10.2" class="anchored" data-anchor-id="ex-10-1"><span class="header-section-number">10.2</span> Example 10.1 Prepare a focused pull request with before and after views</h2>
+<p>The problem is to give each reviewer what they need to judge <code>CHG-2026-002</code> without asking them to read LikeC4 source.</p>
+<p>The inputs are the change request in <code>examples/changes/CHG-2026-002.json</code> and the proposed model.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"$comment"</span><span class="fu">:</span> <span class="st">"Fenmoor change request (fictional). Example 10.1. The proposed model is in fixtures/ch10-head."</span><span class="fu">,</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"id"</span><span class="fu">:</span> <span class="st">"CHG-2026-002"</span><span class="fu">,</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"Add a 'Getting help' link from every handbook page to the service desk knowledge base"</span><span class="fu">,</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"requestedBy"</span><span class="fu">:</span> <span class="st">"Service desk"</span><span class="fu">,</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"reason"</span><span class="fu">:</span> <span class="st">"Staff who cannot find an answer in the handbook should reach the service desk article for the same system in one step"</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>In your own repository, the proposed model is your branch. Create the branch, make the change and keep a second checkout of the main branch beside it for comparison. <code>git worktree</code> creates that second checkout without copying the repository.</p>
+<pre class="text"><code>git switch -c chg-2026-002
+# edit ch05/model.c4, then:
+git worktree add ../base main
+node scripts/review-packet.ts ../base/examples/ch05 ch05 scratch/packet.md
+git worktree remove ../base</code></pre>
+<p>The paths assume that <code>examples</code> is a folder inside your repository, as it is in the book’s repository. So that you can run the example without a repository, the companion files include the proposed revision as <code>examples/fixtures/ch10-head</code>. It is a copy of <code>ch05</code> with one relationship added and a header that labels it as a proposed revision, not the agreed model.</p>
+<pre class="text"><code>  // CHG-2026-002: the new 'Getting help' link on every handbook page.
+  handbook.site -[references]-&gt; serviceDesk 'links to articles in'</code></pre>
+<p>The script is <code>examples/scripts/review-packet.ts</code>. It uses the comparison module from <a href="./ch08.html#ex-8-2">Example 8.2</a> for the change by key, and the LikeC4 command <code>likec4 gen mermaid</code> to draw every view of both revisions as Mermaid text. It keeps the views whose text differs.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/review-packet.ts</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Example 10.1. Writes a review packet for a proposed model change: the</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">// changes by durable key, and before and after diagrams of every view whose</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">// drawing changes. Paste it into the pull request description.</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co">// Usage:  node scripts/review-packet.ts &lt;base workspace&gt; &lt;head workspace&gt; &lt;packet.md&gt;</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co">// Writes: the packet file only. Diagrams are generated in a temporary folder</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="co">//         that is removed afterwards.</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co">// Needs:  the likec4 command line (installed by npm ci) for 'likec4 gen mermaid'.</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { spawnSync } <span class="im">from</span> <span class="st">'node:child_process'</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { existsSync<span class="op">,</span> mkdtempSync<span class="op">,</span> readdirSync<span class="op">,</span> readFileSync<span class="op">,</span> rmSync<span class="op">,</span> writeFileSync } <span class="im">from</span> <span class="st">'node:fs'</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { tmpdir } <span class="im">from</span> <span class="st">'node:os'</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { join } <span class="im">from</span> <span class="st">'node:path'</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { compareRevisions } <span class="im">from</span> <span class="st">'./compare.ts'</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { fail } <span class="im">from</span> <span class="st">'./load.ts'</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> [base<span class="op">,</span> head<span class="op">,</span> packetPath] <span class="op">=</span> <span class="bu">process</span><span class="op">.</span><span class="at">argv</span><span class="op">.</span><span class="fu">slice</span>(<span class="dv">2</span>)</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="op">!</span>base <span class="op">||</span> <span class="op">!</span>head <span class="op">||</span> <span class="op">!</span>packetPath) {</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fail</span>(<span class="st">'Usage: node scripts/review-packet.ts &lt;base workspace&gt; &lt;head workspace&gt; &lt;packet.md&gt;'</span>)</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="co">// 1. What changed in the model, by durable key. This also refuses to go on</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="co">// if either revision fails to load.</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> changes <span class="op">=</span> <span class="cf">await</span> <span class="fu">compareRevisions</span>(base<span class="op">,</span> head)</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="co">// 2. Draw every view of both revisions as Mermaid text with the LikeC4</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="co">// generator, then keep only the views whose text differs.</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">mermaid</span>(workspace<span class="op">:</span> <span class="dt">string</span>)<span class="op">:</span> <span class="bu">Map</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">string</span><span class="op">&gt;</span> {</span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> out <span class="op">=</span> <span class="fu">mkdtempSync</span>(<span class="fu">join</span>(<span class="fu">tmpdir</span>()<span class="op">,</span> <span class="st">'review-'</span>))</span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> result <span class="op">=</span> <span class="fu">spawnSync</span>(<span class="vs">`npx likec4 gen mermaid -o "</span><span class="sc">${</span>out<span class="sc">}</span><span class="vs">" "</span><span class="sc">${</span>workspace<span class="sc">}</span><span class="vs">"`</span><span class="op">,</span> { shell<span class="op">:</span> <span class="kw">true</span><span class="op">,</span> encoding<span class="op">:</span> <span class="st">'utf8'</span> })</span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (result<span class="op">.</span><span class="at">status</span> <span class="op">!==</span> <span class="dv">0</span>) <span class="fu">fail</span>(<span class="vs">`Could not draw the views of </span><span class="sc">${</span>workspace<span class="sc">}</span><span class="vs">:</span><span class="sc">\n${</span>result<span class="op">.</span><span class="at">stderr</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> views <span class="op">=</span> <span class="kw">new</span> <span class="bu">Map</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">string</span><span class="op">&gt;</span>()</span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> file <span class="kw">of</span> <span class="fu">readdirSync</span>(out)<span class="op">.</span><span class="fu">filter</span>(f <span class="kw">=&gt;</span> f<span class="op">.</span><span class="fu">endsWith</span>(<span class="st">'.mmd'</span>))) {</span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>    views<span class="op">.</span><span class="fu">set</span>(file<span class="op">.</span><span class="fu">replace</span>(<span class="ss">/</span><span class="sc">\.</span><span class="ss">mmd</span><span class="sc">$</span><span class="ss">/</span><span class="op">,</span> <span class="st">''</span>)<span class="op">,</span> <span class="fu">readFileSync</span>(<span class="fu">join</span>(out<span class="op">,</span> file)<span class="op">,</span> <span class="st">'utf8'</span>)<span class="op">.</span><span class="fu">replace</span>(<span class="ss">/</span><span class="sc">\r\n</span><span class="ss">/g</span><span class="op">,</span> <span class="st">'</span><span class="sc">\n</span><span class="st">'</span>)<span class="op">.</span><span class="fu">trim</span>())</span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rmSync</span>(out<span class="op">,</span> { recursive<span class="op">:</span> <span class="kw">true</span><span class="op">,</span> force<span class="op">:</span> <span class="kw">true</span> })</span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> views</span>
+<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> before <span class="op">=</span> <span class="fu">mermaid</span>(base)</span>
+<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> after <span class="op">=</span> <span class="fu">mermaid</span>(head)</span>
+<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> viewIds <span class="op">=</span> [<span class="op">...</span><span class="kw">new</span> <span class="bu">Set</span>([<span class="op">...</span>before<span class="op">.</span><span class="fu">keys</span>()<span class="op">,</span> <span class="op">...</span>after<span class="op">.</span><span class="fu">keys</span>()])]<span class="op">.</span><span class="fu">sort</span>()</span>
+<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> changedViews <span class="op">=</span> viewIds<span class="op">.</span><span class="fu">filter</span>(id <span class="kw">=&gt;</span> before<span class="op">.</span><span class="fu">get</span>(id) <span class="op">!==</span> after<span class="op">.</span><span class="fu">get</span>(id))</span>
+<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> block <span class="op">=</span> (text<span class="op">:</span> <span class="dt">string</span> <span class="op">|</span> <span class="dt">undefined</span>) <span class="kw">=&gt;</span></span>
+<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a>  text <span class="op">===</span> <span class="kw">undefined</span> <span class="op">?</span> [<span class="st">'Not present in this revision.'</span>] <span class="op">:</span> [<span class="st">'```mermaid'</span><span class="op">,</span> text<span class="op">,</span> <span class="st">'```'</span>]</span>
+<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> packet <span class="op">=</span> [</span>
+<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a>  <span class="vs">`# Review packet: </span><span class="sc">${</span>head<span class="sc">}</span><span class="vs"> against </span><span class="sc">${</span>base<span class="sc">}</span><span class="vs">`</span><span class="op">,</span></span>
+<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a>  <span class="st">''</span><span class="op">,</span></span>
+<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a>  <span class="st">'## Model changes by durable key'</span><span class="op">,</span></span>
+<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a>  <span class="st">''</span><span class="op">,</span></span>
+<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a>  <span class="op">...</span>(changes<span class="op">.</span><span class="at">length</span> <span class="op">===</span> <span class="dv">0</span> <span class="op">?</span> [<span class="st">'No differences.'</span>] <span class="op">:</span> [<span class="st">'```text'</span><span class="op">,</span> <span class="op">...</span>changes<span class="op">,</span> <span class="st">'```'</span>])<span class="op">,</span></span>
+<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a>  <span class="st">''</span><span class="op">,</span></span>
+<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a>  <span class="vs">`## Views whose drawing changes (</span><span class="sc">${</span>changedViews<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> of </span><span class="sc">${</span>viewIds<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs">)`</span><span class="op">,</span></span>
+<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a>  <span class="st">''</span><span class="op">,</span></span>
+<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a>  <span class="op">...</span>changedViews<span class="op">.</span><span class="fu">flatMap</span>(id <span class="kw">=&gt;</span> [</span>
+<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a>    <span class="vs">`### </span><span class="sc">${</span>id<span class="sc">}</span><span class="vs">`</span><span class="op">,</span> <span class="st">''</span><span class="op">,</span> <span class="st">'**Before**'</span><span class="op">,</span> <span class="st">''</span><span class="op">,</span> <span class="op">...</span><span class="fu">block</span>(before<span class="op">.</span><span class="fu">get</span>(id))<span class="op">,</span> <span class="st">''</span><span class="op">,</span> <span class="st">'**After**'</span><span class="op">,</span> <span class="st">''</span><span class="op">,</span> <span class="op">...</span><span class="fu">block</span>(after<span class="op">.</span><span class="fu">get</span>(id))<span class="op">,</span> <span class="st">''</span><span class="op">,</span></span>
+<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a>  ])<span class="op">,</span></span>
+<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a>  <span class="st">'Generated by scripts/review-packet.ts. Diagrams use LikeC4</span><span class="sc">\'</span><span class="st">s Mermaid output and need Mermaid 11.3 or later to render.'</span><span class="op">,</span></span>
+<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a>  <span class="st">''</span><span class="op">,</span></span>
+<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">existsSync</span>(packetPath)) <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Replacing </span><span class="sc">${</span>packetPath<span class="sc">}</span><span class="vs">.`</span>)</span>
+<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a><span class="fu">writeFileSync</span>(packetPath<span class="op">,</span> packet<span class="op">.</span><span class="fu">join</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">'</span>))</span>
+<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`</span><span class="sc">${</span>changes<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> model change(s), </span><span class="sc">${</span>changedViews<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> of </span><span class="sc">${</span>viewIds<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> view(s) drawn differently.`</span>)</span>
+<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Packet written to </span><span class="sc">${</span>packetPath<span class="sc">}</span><span class="vs">. No model file was changed.`</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The action is to run it against the fixture.</p>
+<pre class="text"><code>node scripts/review-packet.ts ch05 fixtures/ch10-head scratch/packet.md</code></pre>
+<pre class="text"><code>1 model change(s), 4 of 6 view(s) drawn differently.
+Packet written to scratch/packet.md. No model file was changed.</code></pre>
+<p>The packet starts with the change by key and lists the four views whose drawing changes. The section for the service desk’s own view, <code>serviceDeskLinks</code>, is reproduced here. The full packet is in <code>scratch/packet.md</code>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">## Model changes by durable key</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="in">relationship added: id:handbook.site -[references]-&gt; FEN-APP-0117 'links to articles in'</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="fu">## Views whose drawing changes (4 of 6)</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="fu">### serviceDeskLinks</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>**Before**</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="in">```mermaid</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>title: <span class="ot">"</span><span class="st">Handbook pages the service desk links to</span><span class="ot">"</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>graph TB</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>  ServiceDesk<span class="dt">@</span>{ shape: rectangle, label: <span class="ot">"</span><span class="st">Service desk knowledge base</span><span class="ot">"</span> }</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>  Search<span class="dt">@</span>{ shape: rectangle, label: <span class="ot">"</span><span class="st">Intranet search</span><span class="ot">"</span> }</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>  Staff<span class="dt">@</span>{ icon: <span class="ot">"</span><span class="st">fa:user</span><span class="ot">"</span>, shape: rounded, label: <span class="ot">"</span><span class="st">Member of staff</span><span class="ot">"</span> }</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>  subgraph Handbook[<span class="ot">"</span><span class="st">`Digital Services Handbook`</span><span class="ot">"</span>]</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>    Handbook.Publisher<span class="dt">@</span>{ shape: rectangle, label: <span class="ot">"</span><span class="st">Copy script</span><span class="ot">"</span> }</span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>    Handbook.Site<span class="dt">@</span>{ shape: rounded, label: <span class="ot">"</span><span class="st">Handbook website</span><span class="ot">"</span> }</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>  end</span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>  ServiceDesk -. <span class="ot">"</span><span class="st">`links to pages in`</span><span class="ot">"</span> .-&gt; Handbook.Site</span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>  Search -. <span class="ot">"</span><span class="st">`indexes pages of`</span><span class="ot">"</span> .-&gt; Handbook.Site</span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>  Staff -. <span class="ot">"</span><span class="st">`reads guidance in`</span><span class="ot">"</span> .-&gt; Handbook.Site</span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>  Handbook.Publisher -. <span class="ot">"</span><span class="st">`copies files to`</span><span class="ot">"</span> .-&gt; Handbook.Site</span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>  classDef muted fill:<span class="co">#64748b,stroke:#475569,color:#f8fafc</span></span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>  class ServiceDesk,Search muted</span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>  classDef primary fill:<span class="co">#3b82f6,stroke:#2563eb,color:#eff6ff</span></span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>  class Handbook.Publisher,Handbook.Site primary</span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>  linkStyle <span class="dv">0</span>,<span class="dv">1</span> stroke:<span class="co">#8D8D8D</span></span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>  linkStyle <span class="dv">2</span>,<span class="dv">3</span> stroke:<span class="co">#8D8D8D,stroke-dasharray:8 4</span></span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>**After**</span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a><span class="in">```mermaid</span></span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a>title: <span class="ot">"</span><span class="st">Handbook pages the service desk links to</span><span class="ot">"</span></span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a>graph TB</span>
+<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a>  ServiceDesk<span class="dt">@</span>{ shape: rectangle, label: <span class="ot">"</span><span class="st">Service desk knowledge base</span><span class="ot">"</span> }</span>
+<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a>  Search<span class="dt">@</span>{ shape: rectangle, label: <span class="ot">"</span><span class="st">Intranet search</span><span class="ot">"</span> }</span>
+<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a>  Staff<span class="dt">@</span>{ icon: <span class="ot">"</span><span class="st">fa:user</span><span class="ot">"</span>, shape: rounded, label: <span class="ot">"</span><span class="st">Member of staff</span><span class="ot">"</span> }</span>
+<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a>  subgraph Handbook[<span class="ot">"</span><span class="st">`Digital Services Handbook`</span><span class="ot">"</span>]</span>
+<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a>    Handbook.Publisher<span class="dt">@</span>{ shape: rectangle, label: <span class="ot">"</span><span class="st">Copy script</span><span class="ot">"</span> }</span>
+<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a>    Handbook.Site<span class="dt">@</span>{ shape: rounded, label: <span class="ot">"</span><span class="st">Handbook website</span><span class="ot">"</span> }</span>
+<span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a>  end</span>
+<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a>  ServiceDesk -. <span class="ot">"</span><span class="st">`links to pages in`</span><span class="ot">"</span> .-&gt; Handbook.Site</span>
+<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a>  Search -. <span class="ot">"</span><span class="st">`indexes pages of`</span><span class="ot">"</span> .-&gt; Handbook.Site</span>
+<span id="cb7-53"><a href="#cb7-53" aria-hidden="true" tabindex="-1"></a>  Staff -. <span class="ot">"</span><span class="st">`reads guidance in`</span><span class="ot">"</span> .-&gt; Handbook.Site</span>
+<span id="cb7-54"><a href="#cb7-54" aria-hidden="true" tabindex="-1"></a>  Handbook.Site -. <span class="ot">"</span><span class="st">`links to articles in`</span><span class="ot">"</span> .-&gt; ServiceDesk</span>
+<span id="cb7-55"><a href="#cb7-55" aria-hidden="true" tabindex="-1"></a>  Handbook.Publisher -. <span class="ot">"</span><span class="st">`copies files to`</span><span class="ot">"</span> .-&gt; Handbook.Site</span>
+<span id="cb7-56"><a href="#cb7-56" aria-hidden="true" tabindex="-1"></a>  classDef muted fill:<span class="co">#64748b,stroke:#475569,color:#f8fafc</span></span>
+<span id="cb7-57"><a href="#cb7-57" aria-hidden="true" tabindex="-1"></a>  class ServiceDesk,Search muted</span>
+<span id="cb7-58"><a href="#cb7-58" aria-hidden="true" tabindex="-1"></a>  classDef primary fill:<span class="co">#3b82f6,stroke:#2563eb,color:#eff6ff</span></span>
+<span id="cb7-59"><a href="#cb7-59" aria-hidden="true" tabindex="-1"></a>  class Handbook.Publisher,Handbook.Site primary</span>
+<span id="cb7-60"><a href="#cb7-60" aria-hidden="true" tabindex="-1"></a>  linkStyle <span class="dv">0</span>,<span class="dv">1</span>,<span class="dv">3</span> stroke:<span class="co">#8D8D8D</span></span>
+<span id="cb7-61"><a href="#cb7-61" aria-hidden="true" tabindex="-1"></a>  linkStyle <span class="dv">2</span>,<span class="dv">4</span> stroke:<span class="co">#8D8D8D,stroke-dasharray:8 4</span></span>
+<span id="cb7-62"><a href="#cb7-62" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Paste the packet into the pull request description. GitHub <a href="https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams">renders Mermaid diagrams</a> in pull requests and Markdown files. LikeC4’s Mermaid output uses the node shape syntax that Mermaid introduced in <a href="https://mermaid.js.org/syntax/flowchart.html">version 11.3.0</a>, so check that the diagrams render where your reviewers will read them. GitHub’s documentation describes how to display the Mermaid version it uses. The text of the packet remains reviewable if a diagram does not render.</p>
+<p>The expected result is one model change and four of six views drawn differently. The authoring view and the generated stores view are unchanged, since neither includes the knowledge base.</p>
+<p>The interpretation starts with what the packet shows each reviewer. The service desk’s knowledge manager sees their own view gain an arrow from the handbook website to the knowledge base, labelled in plain words, and can confirm that it describes the request. The maintainer sees one line of change by key, which matches the one change the request describes, so the pull request is focused. A policy reviewer can see that <code>references</code> from a website to an external system is allowed by the relationship rules, and the automated checks in the next section confirm it.</p>
+<p>The change line also exposes a gap in identity. The website is reported as <code>id:handbook.site</code>, because it is a container inside a keyed system and has no key of its own. The comparison matched it by identifier. Had the same pull request also renamed it, the packet would have reported a relationship removed and another added, and the reviewer would have had to work out that they were the same. That is acceptable for a container whose identity Fenmoor’s registers do not track, and it is the reason the registers’ elements carry keys.</p>
+<p>The packet cannot show what the diagrams do not contain. It says nothing about whether the links will work, how many articles exist or who maintains them. Those are questions for the service desk, and the pull request discussion is the place to record their answers.</p>
 </section>
-<section id="what-to-check" class="level2" data-number="10.3">
-<h2 data-number="10.3" class="anchored" data-anchor-id="what-to-check"><span class="header-section-number">10.3</span> What to check</h2>
-<p>An invalid revision cannot reach publication, reviewers can retrieve its failure report and the published revision matches its build record.</p>
+<section id="sec-ch10-pipeline" class="level2" data-number="10.3">
+<h2 data-number="10.3" class="anchored" data-anchor-id="sec-ch10-pipeline"><span class="header-section-number">10.3</span> One set of checks, locally and in automation</h2>
+<p>Every check in this book so far is a command you run by hand. Publication needs them run every time, in a fixed order, with their output kept. The script <code>examples/scripts/ci.ts</code> does this. The name follows the common abbreviation for continuous integration, the practice of checking every change automatically as it is proposed.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/ci.ts</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Chapter 10. Runs the checks that guard publication, in the same order on</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co">// your computer and in GitHub Actions, and keeps the full output of each</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co">// step in the reports folder so that a reviewer can read why a run failed.</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="co">// Usage:  node scripts/ci.ts</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="co">// Writes: reports/NN-&lt;step&gt;.log for every step, reports/summary.md,</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="co">//         and, if every check passes, the site folder from scripts/build-site.ts</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="co">// Exit:   0 when every step passes, 1 otherwise.</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="co">// All checks run even after one fails, so that a reviewer sees every problem</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="co">// in one report. The build runs only when every check has passed, so that a</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="co">// revision that fails a check never produces a site that could be published.</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { spawnSync } <span class="im">from</span> <span class="st">'node:child_process'</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { mkdirSync<span class="op">,</span> rmSync<span class="op">,</span> writeFileSync } <span class="im">from</span> <span class="st">'node:fs'</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { join } <span class="im">from</span> <span class="st">'node:path'</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a><span class="kw">type</span> Step <span class="op">=</span> { name<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> command<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> env<span class="op">?:</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">string</span><span class="op">&gt;</span> }</span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a><span class="co">// Each command is a single string run by the shell, so that npx resolves the</span></span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a><span class="co">// same way on Windows, macOS and Linux.</span></span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> checks<span class="op">:</span> Step[] <span class="op">=</span> [</span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">'typecheck'</span><span class="op">,</span> command<span class="op">:</span> <span class="st">'npx tsc -p .'</span> }<span class="op">,</span></span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">'validate-fenmoor'</span><span class="op">,</span> command<span class="op">:</span> <span class="st">'npx likec4 validate fenmoor'</span> }<span class="op">,</span></span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">'validate-ch04'</span><span class="op">,</span> command<span class="op">:</span> <span class="st">'npx likec4 validate ch04'</span> }<span class="op">,</span></span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">'validate-ch05'</span><span class="op">,</span> command<span class="op">:</span> <span class="st">'npx likec4 validate ch05'</span> }<span class="op">,</span></span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">'validate-ch07'</span><span class="op">,</span> command<span class="op">:</span> <span class="st">'npx likec4 validate ch07'</span> }<span class="op">,</span></span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">'format-ch05'</span><span class="op">,</span> command<span class="op">:</span> <span class="st">'npx likec4 format --check ch05'</span> }<span class="op">,</span></span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">'format-ch07'</span><span class="op">,</span> command<span class="op">:</span> <span class="st">'npx likec4 format --check ch07'</span> }<span class="op">,</span></span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">'policy-ch05'</span><span class="op">,</span> command<span class="op">:</span> <span class="st">'npx vitest run'</span><span class="op">,</span> env<span class="op">:</span> { WORKSPACE<span class="op">:</span> <span class="st">'ch05'</span> } }<span class="op">,</span></span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">'policy-ch07'</span><span class="op">,</span> command<span class="op">:</span> <span class="st">'npx vitest run'</span><span class="op">,</span> env<span class="op">:</span> { WORKSPACE<span class="op">:</span> <span class="st">'ch07'</span> } }<span class="op">,</span></span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">'keys-ch05'</span><span class="op">,</span> command<span class="op">:</span> <span class="st">'node scripts/check-keys.ts ch05'</span> }<span class="op">,</span></span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">'generated-ch07'</span><span class="op">,</span> command<span class="op">:</span> <span class="st">'node scripts/generate-catalogue.ts ch07/records/catalogue.json ch07 --check'</span> }<span class="op">,</span></span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> builds<span class="op">:</span> Step[] <span class="op">=</span> [</span>
+<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">'build-site'</span><span class="op">,</span> command<span class="op">:</span> <span class="st">'node scripts/build-site.ts ch05 site'</span> }<span class="op">,</span></span>
+<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">'check-site'</span><span class="op">,</span> command<span class="op">:</span> <span class="st">'node scripts/check-site.ts site ch05'</span> }<span class="op">,</span></span>
+<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb8-40"><a href="#cb8-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-41"><a href="#cb8-41" aria-hidden="true" tabindex="-1"></a><span class="co">// Start each run with an empty reports folder, so that an old log can never</span></span>
+<span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a><span class="co">// be mistaken for the result of this run.</span></span>
+<span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> reports <span class="op">=</span> <span class="st">'reports'</span></span>
+<span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a><span class="fu">rmSync</span>(reports<span class="op">,</span> { recursive<span class="op">:</span> <span class="kw">true</span><span class="op">,</span> force<span class="op">:</span> <span class="kw">true</span> })</span>
+<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdirSync</span>(reports)</span>
+<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a><span class="kw">type</span> Result <span class="op">=</span> { step<span class="op">:</span> Step<span class="op">;</span> status<span class="op">:</span> <span class="st">'passed'</span> <span class="op">|</span> <span class="st">'failed'</span> <span class="op">|</span> <span class="st">'not run'</span><span class="op">;</span> seconds<span class="op">:</span> <span class="dt">number</span><span class="op">;</span> log<span class="op">:</span> <span class="dt">string</span> }</span>
+<span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> results<span class="op">:</span> Result[] <span class="op">=</span> []</span>
+<span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a><span class="kw">let</span> number <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb8-50"><a href="#cb8-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-51"><a href="#cb8-51" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">run</span>(step<span class="op">:</span> Step)<span class="op">:</span> Result {</span>
+<span id="cb8-52"><a href="#cb8-52" aria-hidden="true" tabindex="-1"></a>  number <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb8-53"><a href="#cb8-53" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> log <span class="op">=</span> <span class="vs">`</span><span class="sc">${</span><span class="bu">String</span>(number)<span class="op">.</span><span class="fu">padStart</span>(<span class="dv">2</span><span class="op">,</span> <span class="st">'0'</span>)<span class="sc">}</span><span class="vs">-</span><span class="sc">${</span>step<span class="op">.</span><span class="at">name</span><span class="sc">}</span><span class="vs">.log`</span></span>
+<span id="cb8-54"><a href="#cb8-54" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> started <span class="op">=</span> <span class="bu">Date</span><span class="op">.</span><span class="fu">now</span>()</span>
+<span id="cb8-55"><a href="#cb8-55" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> outcome <span class="op">=</span> <span class="fu">spawnSync</span>(step<span class="op">.</span><span class="at">command</span><span class="op">,</span> {</span>
+<span id="cb8-56"><a href="#cb8-56" aria-hidden="true" tabindex="-1"></a>    shell<span class="op">:</span> <span class="kw">true</span><span class="op">,</span></span>
+<span id="cb8-57"><a href="#cb8-57" aria-hidden="true" tabindex="-1"></a>    encoding<span class="op">:</span> <span class="st">'utf8'</span><span class="op">,</span></span>
+<span id="cb8-58"><a href="#cb8-58" aria-hidden="true" tabindex="-1"></a>    env<span class="op">:</span> { <span class="op">...</span><span class="bu">process</span><span class="op">.</span><span class="at">env</span><span class="op">,</span> <span class="op">...</span>step<span class="op">.</span><span class="at">env</span><span class="op">,</span> FORCE_COLOR<span class="op">:</span> <span class="st">'0'</span><span class="op">,</span> NO_COLOR<span class="op">:</span> <span class="st">'1'</span> }<span class="op">,</span></span>
+<span id="cb8-59"><a href="#cb8-59" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb8-60"><a href="#cb8-60" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> seconds <span class="op">=</span> (<span class="bu">Date</span><span class="op">.</span><span class="fu">now</span>() <span class="op">-</span> started) <span class="op">/</span> <span class="dv">1000</span></span>
+<span id="cb8-61"><a href="#cb8-61" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> status <span class="op">=</span> outcome<span class="op">.</span><span class="at">status</span> <span class="op">===</span> <span class="dv">0</span> <span class="op">?</span> <span class="st">'passed'</span> <span class="op">:</span> <span class="st">'failed'</span></span>
+<span id="cb8-62"><a href="#cb8-62" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> env <span class="op">=</span> step<span class="op">.</span><span class="at">env</span> <span class="op">?</span> <span class="bu">Object</span><span class="op">.</span><span class="fu">entries</span>(step<span class="op">.</span><span class="at">env</span>)<span class="op">.</span><span class="fu">map</span>(([k<span class="op">,</span> v]) <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>k<span class="sc">}</span><span class="vs">=</span><span class="sc">${</span>v<span class="sc">}</span><span class="vs"> `</span>)<span class="op">.</span><span class="fu">join</span>(<span class="st">''</span>) <span class="op">:</span> <span class="st">''</span></span>
+<span id="cb8-63"><a href="#cb8-63" aria-hidden="true" tabindex="-1"></a>  <span class="fu">writeFileSync</span>(<span class="fu">join</span>(reports<span class="op">,</span> log)<span class="op">,</span> [</span>
+<span id="cb8-64"><a href="#cb8-64" aria-hidden="true" tabindex="-1"></a>    <span class="vs">`$ </span><span class="sc">${</span>env<span class="sc">}${</span>step<span class="op">.</span><span class="at">command</span><span class="sc">}</span><span class="vs">`</span><span class="op">,</span></span>
+<span id="cb8-65"><a href="#cb8-65" aria-hidden="true" tabindex="-1"></a>    <span class="vs">`exit code: </span><span class="sc">${</span>outcome<span class="op">.</span><span class="at">status</span> <span class="op">??</span> outcome<span class="op">.</span><span class="at">signal</span><span class="sc">}</span><span class="vs">`</span><span class="op">,</span></span>
+<span id="cb8-66"><a href="#cb8-66" aria-hidden="true" tabindex="-1"></a>    <span class="st">''</span><span class="op">,</span></span>
+<span id="cb8-67"><a href="#cb8-67" aria-hidden="true" tabindex="-1"></a>    outcome<span class="op">.</span><span class="at">stdout</span> <span class="op">??</span> <span class="st">''</span><span class="op">,</span></span>
+<span id="cb8-68"><a href="#cb8-68" aria-hidden="true" tabindex="-1"></a>    outcome<span class="op">.</span><span class="at">stderr</span> <span class="op">??</span> <span class="st">''</span><span class="op">,</span></span>
+<span id="cb8-69"><a href="#cb8-69" aria-hidden="true" tabindex="-1"></a>  ]<span class="op">.</span><span class="fu">join</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">'</span>))</span>
+<span id="cb8-70"><a href="#cb8-70" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`</span><span class="sc">${</span>status <span class="op">===</span> <span class="st">'passed'</span> <span class="op">?</span> <span class="st">'pass'</span> <span class="op">:</span> <span class="st">'FAIL'</span><span class="sc">}</span><span class="vs">  </span><span class="sc">${</span>step<span class="op">.</span><span class="at">name</span><span class="sc">}</span><span class="vs">  (</span><span class="sc">${</span>seconds<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> s)`</span>)</span>
+<span id="cb8-71"><a href="#cb8-71" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> { step<span class="op">,</span> status<span class="op">,</span> seconds<span class="op">,</span> log }</span>
+<span id="cb8-72"><a href="#cb8-72" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-73"><a href="#cb8-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-74"><a href="#cb8-74" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> step <span class="kw">of</span> checks) results<span class="op">.</span><span class="fu">push</span>(<span class="fu">run</span>(step))</span>
+<span id="cb8-75"><a href="#cb8-75" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> checksPassed <span class="op">=</span> results<span class="op">.</span><span class="fu">every</span>(r <span class="kw">=&gt;</span> r<span class="op">.</span><span class="at">status</span> <span class="op">===</span> <span class="st">'passed'</span>)</span>
+<span id="cb8-76"><a href="#cb8-76" aria-hidden="true" tabindex="-1"></a><span class="co">// A build step runs only if every step before it passed.</span></span>
+<span id="cb8-77"><a href="#cb8-77" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> step <span class="kw">of</span> builds) {</span>
+<span id="cb8-78"><a href="#cb8-78" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> clear <span class="op">=</span> checksPassed <span class="op">&amp;&amp;</span> results<span class="op">.</span><span class="fu">every</span>(r <span class="kw">=&gt;</span> r<span class="op">.</span><span class="at">status</span> <span class="op">===</span> <span class="st">'passed'</span>)</span>
+<span id="cb8-79"><a href="#cb8-79" aria-hidden="true" tabindex="-1"></a>  results<span class="op">.</span><span class="fu">push</span>(clear <span class="op">?</span> <span class="fu">run</span>(step) <span class="op">:</span> { step<span class="op">,</span> status<span class="op">:</span> <span class="st">'not run'</span><span class="op">,</span> seconds<span class="op">:</span> <span class="dv">0</span><span class="op">,</span> log<span class="op">:</span> <span class="st">''</span> })</span>
+<span id="cb8-80"><a href="#cb8-80" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-81"><a href="#cb8-81" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-82"><a href="#cb8-82" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> failed <span class="op">=</span> results<span class="op">.</span><span class="fu">filter</span>(r <span class="kw">=&gt;</span> r<span class="op">.</span><span class="at">status</span> <span class="op">===</span> <span class="st">'failed'</span>)</span>
+<span id="cb8-83"><a href="#cb8-83" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> notRun <span class="op">=</span> results<span class="op">.</span><span class="fu">filter</span>(r <span class="kw">=&gt;</span> r<span class="op">.</span><span class="at">status</span> <span class="op">===</span> <span class="st">'not run'</span>)</span>
+<span id="cb8-84"><a href="#cb8-84" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> verdict <span class="op">=</span> failed<span class="op">.</span><span class="at">length</span> <span class="op">===</span> <span class="dv">0</span></span>
+<span id="cb8-85"><a href="#cb8-85" aria-hidden="true" tabindex="-1"></a>  <span class="op">?</span> <span class="st">'Every step passed.'</span></span>
+<span id="cb8-86"><a href="#cb8-86" aria-hidden="true" tabindex="-1"></a>  <span class="op">:</span> <span class="vs">`</span><span class="sc">${</span>failed<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> step(s) failed and </span><span class="sc">${</span>notRun<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> were not run. Read the log of the first failed step first.`</span></span>
+<span id="cb8-87"><a href="#cb8-87" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> summary <span class="op">=</span> [</span>
+<span id="cb8-88"><a href="#cb8-88" aria-hidden="true" tabindex="-1"></a>  <span class="st">'# Architecture checks'</span><span class="op">,</span></span>
+<span id="cb8-89"><a href="#cb8-89" aria-hidden="true" tabindex="-1"></a>  <span class="st">''</span><span class="op">,</span></span>
+<span id="cb8-90"><a href="#cb8-90" aria-hidden="true" tabindex="-1"></a>  <span class="st">'| Step | Result | Seconds | Log |'</span><span class="op">,</span></span>
+<span id="cb8-91"><a href="#cb8-91" aria-hidden="true" tabindex="-1"></a>  <span class="st">'|---|---|---|---|'</span><span class="op">,</span></span>
+<span id="cb8-92"><a href="#cb8-92" aria-hidden="true" tabindex="-1"></a>  <span class="op">...</span>results<span class="op">.</span><span class="fu">map</span>(r <span class="kw">=&gt;</span> <span class="vs">`| </span><span class="sc">${</span>r<span class="op">.</span><span class="at">step</span><span class="op">.</span><span class="at">name</span><span class="sc">}</span><span class="vs"> | </span><span class="sc">${</span>r<span class="op">.</span><span class="at">status</span><span class="sc">}</span><span class="vs"> | </span><span class="sc">${</span>r<span class="op">.</span><span class="at">seconds</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> | </span><span class="sc">${</span>r<span class="op">.</span><span class="at">log</span><span class="sc">}</span><span class="vs"> |`</span>)<span class="op">,</span></span>
+<span id="cb8-93"><a href="#cb8-93" aria-hidden="true" tabindex="-1"></a>  <span class="st">''</span><span class="op">,</span></span>
+<span id="cb8-94"><a href="#cb8-94" aria-hidden="true" tabindex="-1"></a>  verdict<span class="op">,</span></span>
+<span id="cb8-95"><a href="#cb8-95" aria-hidden="true" tabindex="-1"></a>  <span class="st">''</span><span class="op">,</span></span>
+<span id="cb8-96"><a href="#cb8-96" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb8-97"><a href="#cb8-97" aria-hidden="true" tabindex="-1"></a><span class="fu">writeFileSync</span>(<span class="fu">join</span>(reports<span class="op">,</span> <span class="st">'summary.md'</span>)<span class="op">,</span> summary<span class="op">.</span><span class="fu">join</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">'</span>))</span>
+<span id="cb8-98"><a href="#cb8-98" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(verdict)</span>
+<span id="cb8-99"><a href="#cb8-99" aria-hidden="true" tabindex="-1"></a><span class="bu">process</span><span class="op">.</span><span class="fu">exit</span>(failed<span class="op">.</span><span class="at">length</span> <span class="op">===</span> <span class="dv">0</span> <span class="op">?</span> <span class="dv">0</span> <span class="op">:</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The checks are the ones you have already met. Type checking comes from <a href="./ch06.html">Chapter 6</a>, validation and formatting from <a href="./ch03.html">Chapter 3</a>, the policy tests from <a href="./ch09.html">Chapter 9</a>, the key check from <a href="./ch05.html">Chapter 5</a> and the generated source check from <a href="./ch07.html">Chapter 7</a>. For this chapter the catalogue generator gained a <code>--check</code> option, which fails if a run would write anything. It catches a change to the catalogue records that was committed without regenerating the source, or a hand edit to the generated file.</p>
+<p>Three decisions shape the script. Every check runs even after one has failed, so a single report shows every problem and nobody has to fix one failure only to discover the next. The build steps run only if every check passed, so a revision that fails a check never produces a site that someone could publish. The script also writes one log file per step and a summary table to <code>reports/</code>, deleting any earlier reports first so that an old log cannot be mistaken for the current run.</p>
+<p>Run it from the <code>examples</code> folder.</p>
+<pre class="text"><code>node scripts/ci.ts</code></pre>
+<pre class="text"><code>pass  typecheck  (0.8 s)
+pass  validate-fenmoor  (1.4 s)
+pass  validate-ch04  (1.7 s)
+pass  validate-ch05  (1.6 s)
+pass  validate-ch07  (1.5 s)
+pass  format-ch05  (1.4 s)
+pass  format-ch07  (1.3 s)
+pass  policy-ch05  (1.5 s)
+pass  policy-ch07  (1.5 s)
+pass  keys-ch05  (0.8 s)
+pass  generated-ch07  (0.8 s)
+pass  build-site  (5.5 s)
+pass  check-site  (0.8 s)
+Every step passed.</code></pre>
+<p>The run takes about twenty seconds. The same script runs in GitHub Actions through the workflow in <code>examples/ci/architecture.yml</code>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ci/architecture.yml</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Chapter 10. A GitHub Actions workflow that runs scripts/ci.ts on every pull</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="co"># request and on every push to main, and keeps the reports whether or not</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="co"># the run passes.</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="co"># This file does nothing where it is. GitHub only runs workflows stored in</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="co"># .github/workflows at the top of a repository. To use it, copy it to</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="co"># .github/workflows/architecture.yml in your own repository.</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Action major versions follow the actions' own documentation as of</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="co"># December 2026. This workflow has not yet been run on GitHub for the book.</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Fenmoor is fictional.</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="fu">name</span><span class="kw">:</span><span class="at"> Architecture checks</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a><span class="fu">on</span><span class="kw">:</span></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">pull_request</span><span class="kw">:</span></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">push</span><span class="kw">:</span></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">branches</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">main</span><span class="kw">]</span></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a><span class="co"># The checks only read the repository.</span></span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a><span class="fu">permissions</span><span class="kw">:</span></span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">contents</span><span class="kw">:</span><span class="at"> read</span></span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a><span class="fu">jobs</span><span class="kw">:</span></span>
+<span id="cb11-26"><a href="#cb11-26" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">check</span><span class="kw">:</span></span>
+<span id="cb11-27"><a href="#cb11-27" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">runs-on</span><span class="kw">:</span><span class="at"> ubuntu-latest</span></span>
+<span id="cb11-28"><a href="#cb11-28" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">defaults</span><span class="kw">:</span></span>
+<span id="cb11-29"><a href="#cb11-29" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">run</span><span class="kw">:</span></span>
+<span id="cb11-30"><a href="#cb11-30" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">working-directory</span><span class="kw">:</span><span class="at"> examples</span></span>
+<span id="cb11-31"><a href="#cb11-31" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">shell</span><span class="kw">:</span><span class="at"> bash</span></span>
+<span id="cb11-32"><a href="#cb11-32" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">steps</span><span class="kw">:</span></span>
+<span id="cb11-33"><a href="#cb11-33" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> actions/checkout@v7</span></span>
+<span id="cb11-34"><a href="#cb11-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-35"><a href="#cb11-35" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> actions/setup-node@v7</span></span>
+<span id="cb11-36"><a href="#cb11-36" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">with</span><span class="kw">:</span></span>
+<span id="cb11-37"><a href="#cb11-37" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">node-version</span><span class="kw">:</span><span class="at"> </span><span class="fl">24.24.0</span></span>
+<span id="cb11-38"><a href="#cb11-38" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">cache</span><span class="kw">:</span><span class="at"> npm</span></span>
+<span id="cb11-39"><a href="#cb11-39" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">cache-dependency-path</span><span class="kw">:</span><span class="at"> examples/package-lock.json</span></span>
+<span id="cb11-40"><a href="#cb11-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-41"><a href="#cb11-41" aria-hidden="true" tabindex="-1"></a><span class="co">      # npm ci installs exactly the versions in package-lock.json.</span></span>
+<span id="cb11-42"><a href="#cb11-42" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">run</span><span class="kw">:</span><span class="at"> npm ci</span></span>
+<span id="cb11-43"><a href="#cb11-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-44"><a href="#cb11-44" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">run</span><span class="kw">:</span><span class="at"> node scripts/ci.ts</span></span>
+<span id="cb11-45"><a href="#cb11-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-46"><a href="#cb11-46" aria-hidden="true" tabindex="-1"></a><span class="co">      # Keep the reports even when a step fails. That is when they matter.</span></span>
+<span id="cb11-47"><a href="#cb11-47" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> actions/upload-artifact@v7</span></span>
+<span id="cb11-48"><a href="#cb11-48" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">if</span><span class="kw">:</span><span class="at"> always()</span></span>
+<span id="cb11-49"><a href="#cb11-49" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">with</span><span class="kw">:</span></span>
+<span id="cb11-50"><a href="#cb11-50" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">name</span><span class="kw">:</span><span class="at"> architecture-reports</span></span>
+<span id="cb11-51"><a href="#cb11-51" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">path</span><span class="kw">:</span><span class="at"> examples/reports/</span></span>
+<span id="cb11-52"><a href="#cb11-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-53"><a href="#cb11-53" aria-hidden="true" tabindex="-1"></a><span class="co">      # The site is kept only when every check and the build passed.</span></span>
+<span id="cb11-54"><a href="#cb11-54" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> actions/upload-artifact@v7</span></span>
+<span id="cb11-55"><a href="#cb11-55" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">if</span><span class="kw">:</span><span class="at"> success()</span></span>
+<span id="cb11-56"><a href="#cb11-56" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">with</span><span class="kw">:</span></span>
+<span id="cb11-57"><a href="#cb11-57" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">name</span><span class="kw">:</span><span class="at"> architecture-site</span></span>
+<span id="cb11-58"><a href="#cb11-58" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">path</span><span class="kw">:</span><span class="at"> examples/site/</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The workflow file does nothing where it is. GitHub runs only workflows stored in <code>.github/workflows</code> at the top of a repository, which is why the companion copy is kept in <code>examples/ci</code>. To use it, copy it into <code>.github/workflows/architecture.yml</code> in your own repository. <code>working-directory: examples</code> makes every command run in the examples folder, as you run them by hand. <code>npm ci</code> installs exactly the versions in <code>package-lock.json</code>. The reports are uploaded as an artifact with <code>if: always()</code>, so they are kept when a step fails, which is when they matter. The site is uploaded only on success. <code>permissions: contents: read</code> gives the workflow read access to the repository and nothing more.</p>
+<p>The action versions follow the documentation of <a href="https://github.com/actions/setup-node">actions/setup-node</a> and its companion actions in December 2026. This workflow has not yet been run on GitHub for this book. Until it has, treat it as a tested script wrapped in an untested workflow.</p>
+</section>
+<section id="ex-10-2" class="level2" data-number="10.4">
+<h2 data-number="10.4" class="anchored" data-anchor-id="ex-10-2"><span class="header-section-number">10.4</span> Example 10.2 Follow a failing check from its report to a corrected commit</h2>
+<p>The problem is to see what a reviewer sees when a pull request carries a mistake, and to follow the failure to its cause and its correction.</p>
+<p>The input is the prohibited relationship from <a href="./ch09.html#ex-9-3">Example 9.3</a>, added this time to <code>ch05/model.c4</code> itself on a branch, as an author might add it.</p>
+<pre class="text"><code>  author -[writes]-&gt; handbook.site 'uploads corrected pages to'</code></pre>
+<p>Make the change on a branch or in a copy of the <code>examples</code> folder, never on the main line.</p>
+<p>The action is to run the checks, read the summary, read the log of the first failed step, correct the model and run the checks again.</p>
+<pre class="text"><code>node scripts/ci.ts</code></pre>
+<pre class="text"><code>pass  typecheck  (0.8 s)
+pass  validate-fenmoor  (1.5 s)
+pass  validate-ch04  (1.7 s)
+pass  validate-ch05  (1.6 s)
+pass  validate-ch07  (1.5 s)
+pass  format-ch05  (1.4 s)
+pass  format-ch07  (1.3 s)
+FAIL  policy-ch05  (1.5 s)
+pass  policy-ch07  (1.4 s)
+pass  keys-ch05  (0.8 s)
+pass  generated-ch07  (0.7 s)
+1 step(s) failed and 2 were not run. Read the log of the first failed step first.</code></pre>
+<p>The script exits with code 1. The summary in <code>reports/summary.md</code> is a Markdown table, which GitHub displays as a table if you paste it into a pull request comment.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu"># Architecture checks</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Step <span class="pp">|</span> Result <span class="pp">|</span> Seconds <span class="pp">|</span> Log <span class="pp">|</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|---|</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> typecheck <span class="pp">|</span> passed <span class="pp">|</span> 0.8 <span class="pp">|</span> 01-typecheck.log <span class="pp">|</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> validate-fenmoor <span class="pp">|</span> passed <span class="pp">|</span> 1.5 <span class="pp">|</span> 02-validate-fenmoor.log <span class="pp">|</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> validate-ch04 <span class="pp">|</span> passed <span class="pp">|</span> 1.7 <span class="pp">|</span> 03-validate-ch04.log <span class="pp">|</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> validate-ch05 <span class="pp">|</span> passed <span class="pp">|</span> 1.6 <span class="pp">|</span> 04-validate-ch05.log <span class="pp">|</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> validate-ch07 <span class="pp">|</span> passed <span class="pp">|</span> 1.5 <span class="pp">|</span> 05-validate-ch07.log <span class="pp">|</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> format-ch05 <span class="pp">|</span> passed <span class="pp">|</span> 1.4 <span class="pp">|</span> 06-format-ch05.log <span class="pp">|</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> format-ch07 <span class="pp">|</span> passed <span class="pp">|</span> 1.3 <span class="pp">|</span> 07-format-ch07.log <span class="pp">|</span></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> policy-ch05 <span class="pp">|</span> failed <span class="pp">|</span> 1.5 <span class="pp">|</span> 08-policy-ch05.log <span class="pp">|</span></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> policy-ch07 <span class="pp">|</span> passed <span class="pp">|</span> 1.4 <span class="pp">|</span> 09-policy-ch07.log <span class="pp">|</span></span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> keys-ch05 <span class="pp">|</span> passed <span class="pp">|</span> 0.8 <span class="pp">|</span> 10-keys-ch05.log <span class="pp">|</span></span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> generated-ch07 <span class="pp">|</span> passed <span class="pp">|</span> 0.7 <span class="pp">|</span> 11-generated-ch07.log <span class="pp">|</span></span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> build-site <span class="pp">|</span> not run <span class="pp">|</span> 0.0 <span class="pp">|</span>  <span class="pp">|</span></span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> check-site <span class="pp">|</span> not run <span class="pp">|</span> 0.0 <span class="pp">|</span>  <span class="pp">|</span></span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>1 step(s) failed and 2 were not run. Read the log of the first failed step first.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The first failed step is <code>policy-ch05</code>, and its log, <code>reports/08-policy-ch05.log</code>, holds the command, its exit code and the complete output.</p>
+<pre class="text"><code>$ WORKSPACE=ch05 npx vitest run
+exit code: 1
+
+
+ RUN  v5.1.2 /path/to/examples
+
+ ❯ tests/policy.test.ts (3 tests | 1 failed) 321ms
+   ❯ Fenmoor rules for ch05 (3)
+     × FEN-R-01 relationship endpoints follow the relationship rules 7ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  17:13:24
+   Duration  817ms (import 51%, tests 47%, transform 1%, worker 1%)
+
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy.test.ts &gt; Fenmoor rules for ch05 &gt; FEN-R-01 relationship endpoints follow the relationship rules
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "FEN-R-01 author -[writes]-&gt; handbook.site 'uploads corrected pages to': source kind 'person' not permitted for 'writes' (allowed: container)",
++ ]
+
+ ❯ tests/policy.test.ts:59:24
+     57|       }
+     58|     }
+     59|     expect(violations).toEqual([])
+       |                        ^
+     60|   })
+     61|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯</code></pre>
+<p>From here the path is the one traced in Example 9.3. The message names FEN-R-01, the relationship and the reason, and the rule record says who owns the rule. Remove the line from <code>ch05/model.c4</code> and run the checks again.</p>
+<pre class="text"><code>pass  typecheck  (0.7 s)
+pass  validate-fenmoor  (1.5 s)
+pass  validate-ch04  (1.7 s)
+pass  validate-ch05  (1.6 s)
+pass  validate-ch07  (1.4 s)
+pass  format-ch05  (1.2 s)
+pass  format-ch07  (1.2 s)
+pass  policy-ch05  (1.4 s)
+pass  policy-ch07  (1.4 s)
+pass  keys-ch05  (0.7 s)
+pass  generated-ch07  (0.7 s)
+pass  build-site  (5.2 s)
+pass  check-site  (0.9 s)
+Every step passed.</code></pre>
+<p>On GitHub the same sequence appears on the pull request. The failed run is marked against the commit that caused it. Its reports are attached to the run as the <code>architecture-reports</code> artifact, which any reviewer with read access can download. The corrected commit, pushed to the same branch, starts a new run whose result replaces the old one on the pull request.</p>
+<p>The expected result is one failed step and two steps not run, then thirteen passing steps after the correction.</p>
+<p>The interpretation centres on the two steps that did not run. Because <code>build-site</code> was skipped, the failing revision produced no site, and there was nothing that could be published by mistake. Combined with a protected branch that requires this check to pass, an invalid revision cannot reach the main branch, and a site built from the main branch cannot contain it. Validation, formatting and the other tests passed, which tells the reviewer that the problem is confined to one rule. The log gave the full Vitest output, so nobody needed to rerun the check to see the failure.</p>
+</section>
+<section id="sec-ch10-publish" class="level2" data-number="10.5">
+<h2 data-number="10.5" class="anchored" data-anchor-id="sec-ch10-publish"><span class="header-section-number">10.5</span> Publishing the model beside the handbook</h2>
+<p>Fenmoor’s handbook is a Quarto website. The model should be published beside it, so that a handbook page can link to the view that explains it. <code>likec4 build</code> produces a static website from a workspace, as <a href="./ch03.html">Chapter 3</a> showed. For publication, two questions need answers that the build alone does not give. Which revision of the model is a reader looking at? What does the built site contain beyond the diagrams?</p>
+<p>The script <code>examples/scripts/build-site.ts</code> builds the site into <code>model/</code> under an output folder, writes <code>build-record.json</code> beside it, and writes a simple stand-in page for the handbook that shows the model revision and links to each view.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/build-site.ts</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Example 10.3. Builds the LikeC4 site for one workspace beside a stand-in</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="co">// for Fenmoor's handbook, and writes a build record that says which model</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="co">// revision the site was built from.</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a><span class="co">// Usage:  node scripts/build-site.ts &lt;workspace&gt; &lt;output folder&gt; [base path]</span></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="co">//         The base path is where the site will be served from, '/' by default.</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a><span class="co">//         For a GitHub Pages project site use '/&lt;repository name&gt;/'.</span></span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a><span class="co">// Writes: &lt;output&gt;/index.html          stand-in handbook page (fictional)</span></span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a><span class="co">//         &lt;output&gt;/model/              the LikeC4 site</span></span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a><span class="co">//         &lt;output&gt;/build-record.json   what was built, from what, and when</span></span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a><span class="co">// Exit:   0 on success, 1 if the workspace has errors or the build fails.</span></span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { spawnSync } <span class="im">from</span> <span class="st">'node:child_process'</span></span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { mkdirSync<span class="op">,</span> readFileSync<span class="op">,</span> rmSync<span class="op">,</span> writeFileSync } <span class="im">from</span> <span class="st">'node:fs'</span></span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { join } <span class="im">from</span> <span class="st">'node:path'</span></span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { fail<span class="op">,</span> openWorkspace<span class="op">,</span> sourceFingerprint } <span class="im">from</span> <span class="st">'./load.ts'</span></span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> [workspace<span class="op">,</span> output<span class="op">,</span> basePath <span class="op">=</span> <span class="st">'/'</span>] <span class="op">=</span> <span class="bu">process</span><span class="op">.</span><span class="at">argv</span><span class="op">.</span><span class="fu">slice</span>(<span class="dv">2</span>)</span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="op">!</span>workspace <span class="op">||</span> <span class="op">!</span>output) <span class="fu">fail</span>(<span class="st">'Usage: node scripts/build-site.ts &lt;workspace&gt; &lt;output folder&gt; [base path]'</span>)</span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="op">!</span>basePath<span class="op">.</span><span class="fu">startsWith</span>(<span class="st">'/'</span>) <span class="op">||</span> <span class="op">!</span>basePath<span class="op">.</span><span class="fu">endsWith</span>(<span class="st">'/'</span>)) <span class="fu">fail</span>(<span class="st">'The base path must start and end with /'</span>)</span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a><span class="co">// Refuse to build from a workspace with errors, and list its views for the</span></span>
+<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a><span class="co">// links on the handbook page.</span></span>
+<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> likec4 <span class="op">=</span> <span class="cf">await</span> <span class="fu">openWorkspace</span>(workspace)</span>
+<span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> model <span class="op">=</span> <span class="cf">await</span> likec4<span class="op">.</span><span class="fu">computedModel</span>()</span>
+<span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> views <span class="op">=</span> [<span class="op">...</span>model<span class="op">.</span><span class="fu">views</span>()]<span class="op">.</span><span class="fu">map</span>(view <span class="kw">=&gt;</span> ({ id<span class="op">:</span> view<span class="op">.</span><span class="at">id</span><span class="op">,</span> title<span class="op">:</span> view<span class="op">.</span><span class="at">title</span> <span class="op">??</span> view<span class="op">.</span><span class="at">id</span> }))</span>
+<span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a>likec4<span class="op">.</span><span class="fu">dispose</span>()</span>
+<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> revision <span class="op">=</span> <span class="fu">sourceFingerprint</span>(workspace)</span>
+<span id="cb18-30"><a href="#cb18-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-31"><a href="#cb18-31" aria-hidden="true" tabindex="-1"></a><span class="co">// Start from an empty folder so that nothing from an earlier build survives.</span></span>
+<span id="cb18-32"><a href="#cb18-32" aria-hidden="true" tabindex="-1"></a><span class="fu">rmSync</span>(output<span class="op">,</span> { recursive<span class="op">:</span> <span class="kw">true</span><span class="op">,</span> force<span class="op">:</span> <span class="kw">true</span> })</span>
+<span id="cb18-33"><a href="#cb18-33" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdirSync</span>(output<span class="op">,</span> { recursive<span class="op">:</span> <span class="kw">true</span> })</span>
+<span id="cb18-34"><a href="#cb18-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-35"><a href="#cb18-35" aria-hidden="true" tabindex="-1"></a><span class="co">// Hash history puts the view in the part of the address after '#', so a</span></span>
+<span id="cb18-36"><a href="#cb18-36" aria-hidden="true" tabindex="-1"></a><span class="co">// static host needs no special handling of deep links to a view.</span></span>
+<span id="cb18-37"><a href="#cb18-37" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> command <span class="op">=</span> <span class="vs">`npx likec4 build "</span><span class="sc">${</span>workspace<span class="sc">}</span><span class="vs">" -o "</span><span class="sc">${</span><span class="fu">join</span>(output<span class="op">,</span> <span class="st">'model'</span>)<span class="sc">}</span><span class="vs">" --base </span><span class="sc">${</span>basePath<span class="sc">}</span><span class="vs">model/ --use-hash-history`</span></span>
+<span id="cb18-38"><a href="#cb18-38" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> result <span class="op">=</span> <span class="fu">spawnSync</span>(command<span class="op">,</span> { shell<span class="op">:</span> <span class="kw">true</span><span class="op">,</span> encoding<span class="op">:</span> <span class="st">'utf8'</span><span class="op">,</span> env<span class="op">:</span> { <span class="op">...</span><span class="bu">process</span><span class="op">.</span><span class="at">env</span><span class="op">,</span> NO_COLOR<span class="op">:</span> <span class="st">'1'</span> } })</span>
+<span id="cb18-39"><a href="#cb18-39" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (result<span class="op">.</span><span class="at">status</span> <span class="op">!==</span> <span class="dv">0</span>) <span class="fu">fail</span>(<span class="vs">`The LikeC4 build failed:</span><span class="sc">\n${</span>result<span class="op">.</span><span class="at">stdout</span><span class="sc">}\n${</span>result<span class="op">.</span><span class="at">stderr</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb18-40"><a href="#cb18-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-41"><a href="#cb18-41" aria-hidden="true" tabindex="-1"></a><span class="co">// The commit is known in GitHub Actions. Elsewhere ask git, and say so</span></span>
+<span id="cb18-42"><a href="#cb18-42" aria-hidden="true" tabindex="-1"></a><span class="co">// plainly if neither can tell.</span></span>
+<span id="cb18-43"><a href="#cb18-43" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">commit</span>()<span class="op">:</span> <span class="dt">string</span> {</span>
+<span id="cb18-44"><a href="#cb18-44" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="bu">process</span><span class="op">.</span><span class="at">env</span><span class="op">.</span><span class="at">GITHUB_SHA</span>) <span class="cf">return</span> <span class="bu">process</span><span class="op">.</span><span class="at">env</span><span class="op">.</span><span class="at">GITHUB_SHA</span></span>
+<span id="cb18-45"><a href="#cb18-45" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> git <span class="op">=</span> <span class="fu">spawnSync</span>(<span class="st">'git rev-parse HEAD'</span><span class="op">,</span> { shell<span class="op">:</span> <span class="kw">true</span><span class="op">,</span> encoding<span class="op">:</span> <span class="st">'utf8'</span> })</span>
+<span id="cb18-46"><a href="#cb18-46" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> git<span class="op">.</span><span class="at">status</span> <span class="op">===</span> <span class="dv">0</span> <span class="op">?</span> git<span class="op">.</span><span class="at">stdout</span><span class="op">.</span><span class="fu">trim</span>() <span class="op">:</span> <span class="st">'not recorded'</span></span>
+<span id="cb18-47"><a href="#cb18-47" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb18-48"><a href="#cb18-48" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> likec4Version<span class="op">:</span> <span class="dt">string</span> <span class="op">=</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">parse</span>(<span class="fu">readFileSync</span>(<span class="st">'node_modules/likec4/package.json'</span><span class="op">,</span> <span class="st">'utf8'</span>))<span class="op">.</span><span class="at">version</span></span>
+<span id="cb18-49"><a href="#cb18-49" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> record <span class="op">=</span> {</span>
+<span id="cb18-50"><a href="#cb18-50" aria-hidden="true" tabindex="-1"></a>  workspace<span class="op">,</span></span>
+<span id="cb18-51"><a href="#cb18-51" aria-hidden="true" tabindex="-1"></a>  modelRevision<span class="op">:</span> revision<span class="op">,</span></span>
+<span id="cb18-52"><a href="#cb18-52" aria-hidden="true" tabindex="-1"></a>  commit<span class="op">:</span> <span class="fu">commit</span>()<span class="op">,</span></span>
+<span id="cb18-53"><a href="#cb18-53" aria-hidden="true" tabindex="-1"></a>  likec4<span class="op">:</span> likec4Version<span class="op">,</span></span>
+<span id="cb18-54"><a href="#cb18-54" aria-hidden="true" tabindex="-1"></a>  node<span class="op">:</span> <span class="bu">process</span><span class="op">.</span><span class="at">version</span><span class="op">,</span></span>
+<span id="cb18-55"><a href="#cb18-55" aria-hidden="true" tabindex="-1"></a>  basePath<span class="op">,</span></span>
+<span id="cb18-56"><a href="#cb18-56" aria-hidden="true" tabindex="-1"></a>  builtAt<span class="op">:</span> <span class="kw">new</span> <span class="bu">Date</span>()<span class="op">.</span><span class="fu">toISOString</span>()<span class="op">,</span></span>
+<span id="cb18-57"><a href="#cb18-57" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb18-58"><a href="#cb18-58" aria-hidden="true" tabindex="-1"></a><span class="fu">writeFileSync</span>(<span class="fu">join</span>(output<span class="op">,</span> <span class="st">'build-record.json'</span>)<span class="op">,</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(record<span class="op">,</span> <span class="kw">null</span><span class="op">,</span> <span class="dv">2</span>) <span class="op">+</span> <span class="st">'</span><span class="sc">\n</span><span class="st">'</span>)</span>
+<span id="cb18-59"><a href="#cb18-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-60"><a href="#cb18-60" aria-hidden="true" tabindex="-1"></a><span class="co">// A stand-in for the handbook's own pages. The real handbook is a Quarto</span></span>
+<span id="cb18-61"><a href="#cb18-61" aria-hidden="true" tabindex="-1"></a><span class="co">// site. This page only shows where the model sits beside it and which</span></span>
+<span id="cb18-62"><a href="#cb18-62" aria-hidden="true" tabindex="-1"></a><span class="co">// revision a reader is looking at.</span></span>
+<span id="cb18-63"><a href="#cb18-63" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> escape <span class="op">=</span> (text<span class="op">:</span> <span class="dt">string</span>) <span class="kw">=&gt;</span> text<span class="op">.</span><span class="fu">replace</span>(<span class="ss">/&amp;/g</span><span class="op">,</span> <span class="st">'&amp;amp;'</span>)<span class="op">.</span><span class="fu">replace</span>(<span class="ss">/&lt;/g</span><span class="op">,</span> <span class="st">'&amp;lt;'</span>)<span class="op">.</span><span class="fu">replace</span>(<span class="op">/&gt;/</span>g<span class="op">,</span> <span class="st">'&amp;gt;'</span>)</span>
+<span id="cb18-64"><a href="#cb18-64" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> links <span class="op">=</span> views</span>
+<span id="cb18-65"><a href="#cb18-65" aria-hidden="true" tabindex="-1"></a>  <span class="op">.</span><span class="fu">map</span>(v <span class="kw">=&gt;</span> <span class="vs">`      &lt;li&gt;&lt;a href="model/#/view/</span><span class="sc">${</span><span class="pp">encodeURIComponent</span>(v<span class="op">.</span><span class="at">id</span>)<span class="sc">}</span><span class="vs">/"&gt;</span><span class="sc">${</span><span class="pp">escape</span>(v<span class="op">.</span><span class="at">title</span>)<span class="sc">}</span><span class="vs">&lt;/a&gt;&lt;/li&gt;`</span>)</span>
+<span id="cb18-66"><a href="#cb18-66" aria-hidden="true" tabindex="-1"></a>  <span class="op">.</span><span class="fu">join</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">'</span>)</span>
+<span id="cb18-67"><a href="#cb18-67" aria-hidden="true" tabindex="-1"></a><span class="fu">writeFileSync</span>(<span class="fu">join</span>(output<span class="op">,</span> <span class="st">'index.html'</span>)<span class="op">,</span> <span class="vs">`&lt;!DOCTYPE html&gt;</span></span>
+<span id="cb18-68"><a href="#cb18-68" aria-hidden="true" tabindex="-1"></a><span class="vs">&lt;html lang="en-GB"&gt;</span></span>
+<span id="cb18-69"><a href="#cb18-69" aria-hidden="true" tabindex="-1"></a><span class="vs">  &lt;head&gt;</span></span>
+<span id="cb18-70"><a href="#cb18-70" aria-hidden="true" tabindex="-1"></a><span class="vs">    &lt;meta charset="utf-8"&gt;</span></span>
+<span id="cb18-71"><a href="#cb18-71" aria-hidden="true" tabindex="-1"></a><span class="vs">    &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;</span></span>
+<span id="cb18-72"><a href="#cb18-72" aria-hidden="true" tabindex="-1"></a><span class="vs">    &lt;title&gt;Digital Services Handbook: architecture&lt;/title&gt;</span></span>
+<span id="cb18-73"><a href="#cb18-73" aria-hidden="true" tabindex="-1"></a><span class="vs">  &lt;/head&gt;</span></span>
+<span id="cb18-74"><a href="#cb18-74" aria-hidden="true" tabindex="-1"></a><span class="vs">  &lt;body&gt;</span></span>
+<span id="cb18-75"><a href="#cb18-75" aria-hidden="true" tabindex="-1"></a><span class="vs">    &lt;p&gt;&lt;strong&gt;Fictional example.&lt;/strong&gt; Fenmoor Community Health is not a real organisation.&lt;/p&gt;</span></span>
+<span id="cb18-76"><a href="#cb18-76" aria-hidden="true" tabindex="-1"></a><span class="vs">    &lt;h1&gt;Digital Services Handbook: architecture&lt;/h1&gt;</span></span>
+<span id="cb18-77"><a href="#cb18-77" aria-hidden="true" tabindex="-1"></a><span class="vs">    &lt;p&gt;Architecture model revision &lt;code id="model-revision"&gt;</span><span class="sc">${</span>revision<span class="sc">}</span><span class="vs">&lt;/code&gt;,</span></span>
+<span id="cb18-78"><a href="#cb18-78" aria-hidden="true" tabindex="-1"></a><span class="vs">       built from &lt;code&gt;</span><span class="sc">${</span><span class="pp">escape</span>(workspace)<span class="sc">}</span><span class="vs">&lt;/code&gt;.</span></span>
+<span id="cb18-79"><a href="#cb18-79" aria-hidden="true" tabindex="-1"></a><span class="vs">       &lt;a href="build-record.json"&gt;Build record&lt;/a&gt;.&lt;/p&gt;</span></span>
+<span id="cb18-80"><a href="#cb18-80" aria-hidden="true" tabindex="-1"></a><span class="vs">    &lt;ul&gt;</span></span>
+<span id="cb18-81"><a href="#cb18-81" aria-hidden="true" tabindex="-1"></a><span class="sc">${</span>links<span class="sc">}</span></span>
+<span id="cb18-82"><a href="#cb18-82" aria-hidden="true" tabindex="-1"></a><span class="vs">    &lt;/ul&gt;</span></span>
+<span id="cb18-83"><a href="#cb18-83" aria-hidden="true" tabindex="-1"></a><span class="vs">  &lt;/body&gt;</span></span>
+<span id="cb18-84"><a href="#cb18-84" aria-hidden="true" tabindex="-1"></a><span class="vs">&lt;/html&gt;</span></span>
+<span id="cb18-85"><a href="#cb18-85" aria-hidden="true" tabindex="-1"></a><span class="vs">`</span>)</span>
+<span id="cb18-86"><a href="#cb18-86" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-87"><a href="#cb18-87" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Built </span><span class="sc">${</span>workspace<span class="sc">}</span><span class="vs"> at model revision </span><span class="sc">${</span>revision<span class="sc">}</span><span class="vs"> into </span><span class="sc">${</span>output<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb18-88"><a href="#cb18-88" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`</span><span class="sc">${</span>views<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> views linked from </span><span class="sc">${</span><span class="fu">join</span>(output<span class="op">,</span> <span class="st">'index.html'</span>)<span class="sc">}</span><span class="vs">`</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The build uses hash history, so a view’s address is the site address followed by <code>#/view/&lt;id&gt;/</code>. The part after <code>#</code> never reaches the web server, so links to individual views work on any static host without special configuration. The base path tells the site where it will be served from. The default, <code>/</code>, suits the local server used here. A GitHub Pages project site is served from <code>/&lt;repository name&gt;/</code>.</p>
+<p>The build record states the workspace, its model revision as computed by <code>sourceFingerprint</code>, the Git commit, the LikeC4 and Node.js versions, the base path and the build time. The commit comes from the <code>GITHUB_SHA</code> variable in GitHub Actions or from <code>git rev-parse HEAD</code> elsewhere. Outside a repository the record says <code>not recorded</code>. The commit names the checked-out commit and says nothing about uncommitted edits, which is why the record also carries the model revision.</p>
+<p>The second question needed testing. The LikeC4 build includes every element’s description and every metadata value in the JavaScript it publishes, whether or not a view displays them. Fenmoor therefore keeps a list of metadata keys that may be published, with a reason for each, in <code>examples/rules/publication.json</code>, together with patterns for text that reveals where files are kept.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"$comment"</span><span class="fu">:</span> <span class="st">"Fenmoor publication rules (fictional). Read by scripts/check-site.ts in Example 10.3. Every metadata key that may appear on the published site must be listed with the reason it may be shown."</span><span class="fu">,</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"version"</span><span class="fu">:</span> <span class="st">"2026-12-17"</span><span class="fu">,</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"owner"</span><span class="fu">:</span> <span class="st">"Enterprise architect"</span><span class="fu">,</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"publishableMetadata"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"Register keys are listed in the published application register"</span><span class="fu">,</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"steward"</span><span class="fu">:</span> <span class="st">"Staff need to know which team to ask"</span><span class="fu">,</span></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"Names the register the fact came from"</span><span class="fu">,</span></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"sourceRevision"</span><span class="fu">:</span> <span class="st">"Says how current the fact is"</span><span class="fu">,</span></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"reviewed"</span><span class="fu">:</span> <span class="st">"Says when the fact was last confirmed"</span><span class="fu">,</span></span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"generatedBy"</span><span class="fu">:</span> <span class="st">"Tells authors which program rebuilds a store"</span><span class="fu">,</span></span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"rebuild"</span><span class="fu">:</span> <span class="st">"Tells authors how to rebuild a store"</span></span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"forbiddenText"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span></span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"pattern"</span><span class="fu">:</span> <span class="st">"[A-Za-z]:</span><span class="ch">\\\\</span><span class="st">Users</span><span class="ch">\\\\</span><span class="st">"</span><span class="fu">,</span></span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"reason"</span><span class="fu">:</span> <span class="st">"a Windows home folder"</span></span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span></span>
+<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"pattern"</span><span class="fu">:</span> <span class="st">"/Users/[^/</span><span class="ch">\"</span><span class="st">'</span><span class="ch">\\</span><span class="st">s]+/"</span><span class="fu">,</span></span>
+<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"reason"</span><span class="fu">:</span> <span class="st">"a macOS home folder"</span></span>
+<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span></span>
+<span id="cb19-24"><a href="#cb19-24" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"pattern"</span><span class="fu">:</span> <span class="st">"/home/[^/</span><span class="ch">\"</span><span class="st">'</span><span class="ch">\\</span><span class="st">s]+/"</span><span class="fu">,</span></span>
+<span id="cb19-25"><a href="#cb19-25" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"reason"</span><span class="fu">:</span> <span class="st">"a Linux home folder"</span></span>
+<span id="cb19-26"><a href="#cb19-26" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb19-27"><a href="#cb19-27" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span></span>
+<span id="cb19-28"><a href="#cb19-28" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"pattern"</span><span class="fu">:</span> <span class="st">"</span><span class="ch">\\\\</span><span class="st">{2,4}(?![ux][0-9A-Fa-f])[A-Za-z][A-Za-z0-9-]{2,}</span><span class="ch">\\\\</span><span class="st">{1,2}[A-Za-z]{2}"</span><span class="fu">,</span></span>
+<span id="cb19-29"><a href="#cb19-29" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"reason"</span><span class="fu">:</span> <span class="st">"a Windows network share"</span></span>
+<span id="cb19-30"><a href="#cb19-30" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb19-31"><a href="#cb19-31" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
+<span id="cb19-32"><a href="#cb19-32" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The script <code>examples/scripts/check-site.ts</code> makes three checks before release. The revision on the page must match the build record, and the build record must match the source as it now stands. Every metadata key in the model must be on the list. No text file in the site may match a forbidden pattern.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/check-site.ts</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Example 10.3. Checks a built site before release. Confirms that the</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co">// revision a reader sees matches the build record and the source, that no</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="co">// metadata outside the agreed list was published, and that no text in the</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="co">// site reveals a local folder or network share.</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a><span class="co">// Usage:  node scripts/check-site.ts &lt;site folder&gt; &lt;workspace&gt;</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a><span class="co">// Reads:  &lt;site&gt;/build-record.json, &lt;site&gt;/index.html, every text file in</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a><span class="co">//         the site, and rules/publication.json</span></span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a><span class="co">// Exit:   0 when every check passes, 1 otherwise.</span></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { readdirSync<span class="op">,</span> readFileSync<span class="op">,</span> statSync } <span class="im">from</span> <span class="st">'node:fs'</span></span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { extname<span class="op">,</span> join<span class="op">,</span> relative } <span class="im">from</span> <span class="st">'node:path'</span></span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { fail<span class="op">,</span> loadModel<span class="op">,</span> sourceFingerprint } <span class="im">from</span> <span class="st">'./load.ts'</span></span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> [site<span class="op">,</span> workspace] <span class="op">=</span> <span class="bu">process</span><span class="op">.</span><span class="at">argv</span><span class="op">.</span><span class="fu">slice</span>(<span class="dv">2</span>)</span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="op">!</span>site <span class="op">||</span> <span class="op">!</span>workspace) <span class="fu">fail</span>(<span class="st">'Usage: node scripts/check-site.ts &lt;site folder&gt; &lt;workspace&gt;'</span>)</span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a><span class="kw">type</span> Rules <span class="op">=</span> {</span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a>  publishableMetadata<span class="op">:</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">string</span><span class="op">&gt;</span></span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>  forbiddenText<span class="op">:</span> { pattern<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> reason<span class="op">:</span> <span class="dt">string</span> }[]</span>
+<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb20-23"><a href="#cb20-23" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> rules<span class="op">:</span> Rules <span class="op">=</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">parse</span>(<span class="fu">readFileSync</span>(<span class="st">'rules/publication.json'</span><span class="op">,</span> <span class="st">'utf8'</span>))</span>
+<span id="cb20-24"><a href="#cb20-24" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> problems<span class="op">:</span> <span class="dt">string</span>[] <span class="op">=</span> []</span>
+<span id="cb20-25"><a href="#cb20-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-26"><a href="#cb20-26" aria-hidden="true" tabindex="-1"></a><span class="co">// 1. The revision shown to readers, the build record and the source agree.</span></span>
+<span id="cb20-27"><a href="#cb20-27" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> record <span class="op">=</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">parse</span>(<span class="fu">readFileSync</span>(<span class="fu">join</span>(site<span class="op">,</span> <span class="st">'build-record.json'</span>)<span class="op">,</span> <span class="st">'utf8'</span>))</span>
+<span id="cb20-28"><a href="#cb20-28" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> shown <span class="op">=</span> <span class="fu">readFileSync</span>(<span class="fu">join</span>(site<span class="op">,</span> <span class="st">'index.html'</span>)<span class="op">,</span> <span class="st">'utf8'</span>)<span class="op">.</span><span class="fu">match</span>(<span class="ss">/id="model-revision"&gt;</span><span class="sc">([^&lt;]+)</span><span class="ss">&lt;/</span>)<span class="op">?.</span>[<span class="dv">1</span>]</span>
+<span id="cb20-29"><a href="#cb20-29" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> source <span class="op">=</span> <span class="fu">sourceFingerprint</span>(workspace)</span>
+<span id="cb20-30"><a href="#cb20-30" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Revision shown on the page: </span><span class="sc">${</span>shown <span class="op">??</span> <span class="st">'none'</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb20-31"><a href="#cb20-31" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Revision in the build record: </span><span class="sc">${</span>record<span class="op">.</span><span class="at">modelRevision</span><span class="sc">}</span><span class="vs"> (commit </span><span class="sc">${</span>record<span class="op">.</span><span class="at">commit</span><span class="sc">}</span><span class="vs">)`</span>)</span>
+<span id="cb20-32"><a href="#cb20-32" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Revision of </span><span class="sc">${</span>workspace<span class="sc">}</span><span class="vs"> now: </span><span class="sc">${</span>source<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb20-33"><a href="#cb20-33" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (shown <span class="op">!==</span> record<span class="op">.</span><span class="at">modelRevision</span>) problems<span class="op">.</span><span class="fu">push</span>(<span class="st">'The page shows a different revision from the build record'</span>)</span>
+<span id="cb20-34"><a href="#cb20-34" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (record<span class="op">.</span><span class="at">workspace</span> <span class="op">!==</span> workspace) problems<span class="op">.</span><span class="fu">push</span>(<span class="vs">`The site was built from </span><span class="sc">${</span>record<span class="op">.</span><span class="at">workspace</span><span class="sc">}</span><span class="vs">, not </span><span class="sc">${</span>workspace<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb20-35"><a href="#cb20-35" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span> <span class="cf">if</span> (record<span class="op">.</span><span class="at">modelRevision</span> <span class="op">!==</span> source) problems<span class="op">.</span><span class="fu">push</span>(<span class="vs">`The source has changed since the site was built`</span>)</span>
+<span id="cb20-36"><a href="#cb20-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-37"><a href="#cb20-37" aria-hidden="true" tabindex="-1"></a><span class="co">// Every text file in the site, read once.</span></span>
+<span id="cb20-38"><a href="#cb20-38" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">textFiles</span>(folder<span class="op">:</span> <span class="dt">string</span>)<span class="op">:</span> <span class="dt">string</span>[] {</span>
+<span id="cb20-39"><a href="#cb20-39" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> <span class="fu">readdirSync</span>(folder)<span class="op">.</span><span class="fu">flatMap</span>(name <span class="kw">=&gt;</span> {</span>
+<span id="cb20-40"><a href="#cb20-40" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> path <span class="op">=</span> <span class="fu">join</span>(folder<span class="op">,</span> name)</span>
+<span id="cb20-41"><a href="#cb20-41" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">statSync</span>(path)<span class="op">.</span><span class="fu">isDirectory</span>()) <span class="cf">return</span> <span class="fu">textFiles</span>(path)</span>
+<span id="cb20-42"><a href="#cb20-42" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [<span class="st">'.html'</span><span class="op">,</span> <span class="st">'.js'</span><span class="op">,</span> <span class="st">'.css'</span><span class="op">,</span> <span class="st">'.json'</span><span class="op">,</span> <span class="st">'.txt'</span><span class="op">,</span> <span class="st">'.svg'</span>]<span class="op">.</span><span class="fu">includes</span>(<span class="fu">extname</span>(name)) <span class="op">?</span> [path] <span class="op">:</span> []</span>
+<span id="cb20-43"><a href="#cb20-43" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb20-44"><a href="#cb20-44" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb20-45"><a href="#cb20-45" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> files <span class="op">=</span> <span class="fu">textFiles</span>(site)<span class="op">.</span><span class="fu">map</span>(path <span class="kw">=&gt;</span> ({ path<span class="op">,</span> text<span class="op">:</span> <span class="fu">readFileSync</span>(path<span class="op">,</span> <span class="st">'utf8'</span>) }))</span>
+<span id="cb20-46"><a href="#cb20-46" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Text files scanned: </span><span class="sc">${</span>files<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb20-47"><a href="#cb20-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-48"><a href="#cb20-48" aria-hidden="true" tabindex="-1"></a><span class="co">// 2. Metadata. The LikeC4 build includes every metadata value in the site,</span></span>
+<span id="cb20-49"><a href="#cb20-49" aria-hidden="true" tabindex="-1"></a><span class="co">// so a key that is not on the agreed list must not be in the model that is</span></span>
+<span id="cb20-50"><a href="#cb20-50" aria-hidden="true" tabindex="-1"></a><span class="co">// published. Report each one, and whether its value can be found in the site.</span></span>
+<span id="cb20-51"><a href="#cb20-51" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> model <span class="op">=</span> <span class="cf">await</span> <span class="fu">loadModel</span>(workspace)</span>
+<span id="cb20-52"><a href="#cb20-52" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> element <span class="kw">of</span> model<span class="op">.</span><span class="fu">elements</span>()) {</span>
+<span id="cb20-53"><a href="#cb20-53" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> [name<span class="op">,</span> value] <span class="kw">of</span> <span class="bu">Object</span><span class="op">.</span><span class="fu">entries</span>(element<span class="op">.</span><span class="fu">getMetadata</span>())) {</span>
+<span id="cb20-54"><a href="#cb20-54" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (name <span class="kw">in</span> rules<span class="op">.</span><span class="at">publishableMetadata</span>) <span class="cf">continue</span></span>
+<span id="cb20-55"><a href="#cb20-55" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> found <span class="op">=</span> files<span class="op">.</span><span class="fu">some</span>(f <span class="kw">=&gt;</span> f<span class="op">.</span><span class="at">text</span><span class="op">.</span><span class="fu">includes</span>(<span class="bu">String</span>(value)))</span>
+<span id="cb20-56"><a href="#cb20-56" aria-hidden="true" tabindex="-1"></a>    problems<span class="op">.</span><span class="fu">push</span>(<span class="vs">`</span><span class="sc">${</span>element<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs"> metadata '</span><span class="sc">${</span>name<span class="sc">}</span><span class="vs">' is not on the publication list`</span> <span class="op">+</span></span>
+<span id="cb20-57"><a href="#cb20-57" aria-hidden="true" tabindex="-1"></a>      (found <span class="op">?</span> <span class="st">' and its value is in the site'</span> <span class="op">:</span> <span class="st">''</span>))</span>
+<span id="cb20-58"><a href="#cb20-58" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb20-59"><a href="#cb20-59" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb20-60"><a href="#cb20-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-61"><a href="#cb20-61" aria-hidden="true" tabindex="-1"></a><span class="co">// 3. Text that reveals where the site was built or where files are kept.</span></span>
+<span id="cb20-62"><a href="#cb20-62" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> { pattern<span class="op">,</span> reason } <span class="kw">of</span> rules<span class="op">.</span><span class="at">forbiddenText</span>) {</span>
+<span id="cb20-63"><a href="#cb20-63" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> expression <span class="op">=</span> <span class="kw">new</span> <span class="bu">RegExp</span>(pattern)</span>
+<span id="cb20-64"><a href="#cb20-64" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> file <span class="kw">of</span> files) {</span>
+<span id="cb20-65"><a href="#cb20-65" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> match <span class="op">=</span> file<span class="op">.</span><span class="at">text</span><span class="op">.</span><span class="fu">match</span>(expression)</span>
+<span id="cb20-66"><a href="#cb20-66" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (match) problems<span class="op">.</span><span class="fu">push</span>(<span class="vs">`</span><span class="sc">${</span><span class="fu">relative</span>(site<span class="op">,</span> file<span class="op">.</span><span class="at">path</span>)<span class="sc">}</span><span class="vs"> contains </span><span class="sc">${</span>reason<span class="sc">}</span><span class="vs">: </span><span class="sc">${</span>match[<span class="dv">0</span>]<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb20-67"><a href="#cb20-67" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb20-68"><a href="#cb20-68" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb20-69"><a href="#cb20-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-70"><a href="#cb20-70" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> problem <span class="kw">of</span> problems) <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`  problem: </span><span class="sc">${</span>problem<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb20-71"><a href="#cb20-71" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(problems<span class="op">.</span><span class="at">length</span> <span class="op">===</span> <span class="dv">0</span> <span class="op">?</span> <span class="st">'The site may be released.'</span> <span class="op">:</span> <span class="vs">`</span><span class="sc">${</span>problems<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> problem(s). Do not release this site.`</span>)</span>
+<span id="cb20-72"><a href="#cb20-72" aria-hidden="true" tabindex="-1"></a><span class="bu">process</span><span class="op">.</span><span class="fu">exit</span>(problems<span class="op">.</span><span class="at">length</span> <span class="op">===</span> <span class="dv">0</span> <span class="op">?</span> <span class="dv">0</span> <span class="op">:</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="ex-10-3" class="level2" data-number="10.6">
+<h2 data-number="10.6" class="anchored" data-anchor-id="ex-10-3"><span class="header-section-number">10.6</span> Example 10.3 Serve the handbook and its model and confirm the revision</h2>
+<p>The problem is to look at the site as a reader will, and to confirm, before anyone publishes it, that the revision the reader sees is the revision that was checked.</p>
+<p>The inputs are the <code>ch05</code> workspace, the publication rules and, for the failure cases, the <code>ch07</code> workspace and the test fixture <code>examples/fixtures/ch10-leak</code>.</p>
+<p>The action is to build the site, serve it and check it.</p>
+<pre class="text"><code>node scripts/build-site.ts ch05 site
+node scripts/serve.ts site</code></pre>
+<pre class="text"><code>Built ch05 at model revision 3:447d314f25027f8c into site
+6 views linked from site/index.html</code></pre>
+<p><code>scripts/serve.ts</code> is a small static file server built on Node.js’s <code>http</code> module. It serves only files inside the site folder and listens only on your own computer. It is for inspection before release, not for hosting. Open <code>http://localhost:8080/</code> in a browser. <a href="#fig-ch10-page" class="quarto-xref">Figure&nbsp;<span>10.1</span></a> shows the stand-in handbook page and <a href="#fig-ch10-view" class="quarto-xref">Figure&nbsp;<span>10.2</span></a> shows the view reached from its fifth link.</p>
+<div id="fig-ch10-page" class="quarto-float quarto-figure quarto-figure-center anchored" alt="A plain web page headed Digital Services Handbook: architecture. A line reads Architecture model revision 3:447d314f25027f8c, built from ch05, followed by a link labelled Build record. Below are six links, one for each view, from Landscape view to Generated and superseded stores.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-ch10-page-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/ch10/handbook-page.png" class="img-fluid figure-img" alt="A plain web page headed Digital Services Handbook: architecture. A line reads Architecture model revision 3:447d314f25027f8c, built from ch05, followed by a link labelled Build record. Below are six links, one for each view, from Landscape view to Generated and superseded stores.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ch10-page-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;10.1: The stand-in handbook page served locally. It states that the example is fictional, shows the architecture model revision 3:447d314f25027f8c built from ch05, links to the build record and lists the six views.
+</figcaption>
+</figure>
+</div>
+<div id="fig-ch10-view" class="quarto-float quarto-figure quarto-figure-center anchored" alt="The LikeC4 viewer showing Handbook pages the service desk links to. Three boxes across the top, Service desk knowledge base, Intranet search and Member of staff, have arrows down to Handbook website inside a dashed Digital Services Handbook boundary. Copy script, also inside the boundary, has an arrow labelled copies files to pointing at Handbook website.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-ch10-view-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/ch10/served-view.png" class="img-fluid figure-img" alt="The LikeC4 viewer showing Handbook pages the service desk links to. Three boxes across the top, Service desk knowledge base, Intranet search and Member of staff, have arrows down to Handbook website inside a dashed Digital Services Handbook boundary. Copy script, also inside the boundary, has an arrow labelled copies files to pointing at Handbook website.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ch10-view-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;10.2: The service desk view in the published model, reached from the handbook page. The service desk knowledge base, intranet search and member of staff point to the handbook website, and the copy script inside the handbook copies files to it.
+</figcaption>
+</figure>
+</div>
+<p>Open <code>http://localhost:8080/build-record.json</code> as well. The file built for this book held the following record.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"workspace"</span><span class="fu">:</span> <span class="st">"ch05"</span><span class="fu">,</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"modelRevision"</span><span class="fu">:</span> <span class="st">"3:447d314f25027f8c"</span><span class="fu">,</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"commit"</span><span class="fu">:</span> <span class="st">"not recorded"</span><span class="fu">,</span></span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"likec4"</span><span class="fu">:</span> <span class="st">"1.62.0"</span><span class="fu">,</span></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"node"</span><span class="fu">:</span> <span class="st">"v24.24.0"</span><span class="fu">,</span></span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"basePath"</span><span class="fu">:</span> <span class="st">"/"</span><span class="fu">,</span></span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"builtAt"</span><span class="fu">:</span> <span class="st">"2026-12-17T17:12:38.693Z"</span></span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Stop the server with Ctrl+C and run the release check.</p>
+<pre class="text"><code>node scripts/check-site.ts site ch05</code></pre>
+<pre class="text"><code>Revision shown on the page: 3:447d314f25027f8c
+Revision in the build record: 3:447d314f25027f8c (commit not recorded)
+Revision of ch05 now: 3:447d314f25027f8c
+Text files scanned: 22
+The site may be released.</code></pre>
+<p>Then try the three failures the check exists for. First, build the Chapter 7 catalogue, whose authored notes add a <code>note</code> metadata value to the electronic patient record.</p>
+<pre class="text"><code>node scripts/build-site.ts ch07 scratch/site7
+node scripts/check-site.ts scratch/site7 ch07</code></pre>
+<pre class="text"><code>Revision shown on the page: 3:8be7f11fd7a342f9
+Revision in the build record: 3:8be7f11fd7a342f9 (commit not recorded)
+Revision of ch07 now: 3:8be7f11fd7a342f9
+Text files scanned: 22
+  problem: epr metadata 'note' is not on the publication list and its value is in the site
+1 problem(s). Do not release this site.</code></pre>
+<p>Second, build a copy of <code>ch05</code>, change the copy after the build, and check.</p>
+<pre class="text"><code>cp -r ch05 scratch/ch05s
+node scripts/build-site.ts scratch/ch05s scratch/site-stale
+# add a comment line to scratch/ch05s/views.c4, then:
+node scripts/check-site.ts scratch/site-stale scratch/ch05s</code></pre>
+<pre class="text"><code>Revision shown on the page: 3:447d314f25027f8c
+Revision in the build record: 3:447d314f25027f8c (commit not recorded)
+Revision of scratch/ch05s now: 3:0a042e0c798cce9b
+Text files scanned: 22
+  problem: The source has changed since the site was built
+1 problem(s). Do not release this site.</code></pre>
+<p>Third, build the leak fixture. It is <code>ch05</code> with the copy script’s description changed to name the network share the script copies to.</p>
+<pre class="text"><code>node scripts/build-site.ts fixtures/ch10-leak scratch/site-leak
+node scripts/check-site.ts scratch/site-leak fixtures/ch10-leak</code></pre>
+<pre class="text"><code>Revision shown on the page: 3:a71e637484eb5f3e
+Revision in the build record: 3:a71e637484eb5f3e (commit not recorded)
+Revision of fixtures/ch10-leak now: 3:a71e637484eb5f3e
+Text files scanned: 22
+  problem: model/assets/default-CINIIpcz.js contains a Windows network share: \\\\intranet-web\\si
+  problem: model/assets/default-Ct_gBI0C.js contains a Windows network share: \\\\intranet-web\\si
+  problem: model/likec4-views.js contains a Windows network share: \\\\intranet-web\\si
+3 problem(s). Do not release this site.</code></pre>
+<p>The expected result is a clean check for <code>ch05</code> and one refusal in each failure case.</p>
+<p>The interpretation starts with the clean check. The page, the build record and the source all carry <code>3:447d314f25027f8c</code>, which is also the baseline fingerprint from <a href="./ch08.html#ex-8-1">Example 8.1</a>. A reader who sees that revision on a published page can find the exact source that produced it, and a reviewer can confirm that it is the revision whose checks passed. In GitHub Actions the record would also carry the commit.</p>
+<p>The <code>ch07</code> failure shows that a value nobody intended to publish would have been published. The note about discharge summaries is an internal working remark, and the check found its text in the built files. The remedy is a decision, not a code change. Either the key is added to the list with a reason, or the note moves out of the published model. The stale failure shows why the check compares the record with the source as well as with the page. A site built from yesterday’s source can be internally consistent and still not be what was reviewed.</p>
+<p>The leak fixture taught something about LikeC4 strings while it was being written. A backslash inside a LikeC4 string starts an escape sequence, so a description written as <code>\\intranet-web\sites\handbook</code> was published as <code>\intranet-websiteshandbook</code>, which no longer matches the pattern. The fixture writes the share with doubled backslashes, as an author who wanted the path to appear correctly would. The patterns are a safety net for mistakes they were written to catch. They are not a guarantee that a site holds nothing sensitive, and the descriptions themselves still need a human reader before publication.</p>
+<p>Deploying the checked site to the intranet server or to GitHub Pages is a separate step, with its own permissions and its own owner. This book does not automate it. Whatever does should deploy only a site whose check passed, and should keep the build record with the deployed files, so that the published page and its record stay together.</p>
+</section>
+<section id="sec-ch10-troubleshooting" class="level2" data-number="10.7">
+<h2 data-number="10.7" class="anchored" data-anchor-id="sec-ch10-troubleshooting"><span class="header-section-number">10.7</span> Troubleshooting</h2>
+<div id="tbl-ch10-troubleshooting" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ch10-troubleshooting-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;10.2: Troubleshooting review and publication
+</figcaption>
+<div aria-describedby="tbl-ch10-troubleshooting-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Remedy</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>The workflow never runs on GitHub</td>
+<td>The file is still in <code>examples/ci</code></td>
+<td>Copy it to <code>.github/workflows/</code> at the top of the repository</td>
+</tr>
+<tr class="even">
+<td><code>npm ci</code> fails in the workflow</td>
+<td><code>package-lock.json</code> is missing from the repository or out of step with <code>package.json</code></td>
+<td>Run <code>npm install</code> locally, commit both files and push</td>
+</tr>
+<tr class="odd">
+<td><code>generated-ch07</code> fails</td>
+<td>The catalogue records changed without regenerating, or the generated file was edited by hand</td>
+<td>Run the generator with <code>--write</code>, review the difference and commit it</td>
+</tr>
+<tr class="even">
+<td>A step fails in GitHub Actions but passes locally</td>
+<td>Different Node.js version, or files that differ only in line endings</td>
+<td>Use Node.js 24.24.0 locally and keep <code>examples/.gitattributes</code></td>
+</tr>
+<tr class="odd">
+<td>Mermaid diagrams in the packet show as code</td>
+<td>The viewer’s Mermaid version is older than 11.3</td>
+<td>Read the change by key and open the views in the LikeC4 preview</td>
+</tr>
+<tr class="even">
+<td>A view link opens the landscape view instead</td>
+<td>The site was built without hash history or with the wrong base path</td>
+<td>Rebuild with <code>scripts/build-site.ts</code> and the base path the site is served from</td>
+</tr>
+<tr class="odd">
+<td><code>check-site</code> reports a metadata key you meant to publish</td>
+<td>The key is not in <code>rules/publication.json</code></td>
+<td>Add it with a reason, in a change reviewed by the rule’s owner</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</section>
+<section id="sec-ch10-check" class="level2" data-number="10.8">
+<h2 data-number="10.8" class="anchored" data-anchor-id="sec-ch10-check"><span class="header-section-number">10.8</span> What to check</h2>
+<p>You have completed this chapter when the review packet for <code>CHG-2026-002</code> shows one change by key and four changed views, and you can say which reviewer would read which part of it. <code>scripts/ci.ts</code> should fail on the prohibited relationship with one failed step and two steps not run, and pass all thirteen steps after the correction, with every step’s log in <code>reports/</code>. The site built from <code>ch05</code> should show the same revision on its page, in its build record and in the source, and the release check should refuse the Chapter 7 note, the stale copy and the leaked share.</p>
 
 
 </section>

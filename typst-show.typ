@@ -4,10 +4,11 @@
 #set text(size:12pt,fill:navy,lang:"en")
 #set par(leading:0.78em)
 #set heading(numbering:"1.1")
+// Chapter numbers are shown with two digits: 01 to 09, then 10, 11, 12.
 #show heading.where(level:1): it => {
   pagebreak(weak:true)
   set text(size:23pt)
-  block(above:1em,below:1em)[#if it.numbering != none {counter(heading).display("01") + h(10pt)}#it.body]
+  block(above:1em,below:1em)[#if it.numbering != none {counter(heading).display((..nums) => { let n = nums.pos().first(); if n < 10 { "0" + str(n) } else { str(n) } }) + h(10pt)}#it.body]
 }
 #show heading.where(level:2): it => block(above:1.5em,below:0.6em)[#text(15pt,fill:sea,weight:"bold",it.body)]
 // Let long tables continue onto the next page instead of overflowing it.

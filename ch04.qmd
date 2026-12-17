@@ -303,7 +303,7 @@ Validate the workspace and open "Where the publication of 12 June 2026 ran" in t
 
 ![The deployment view. Five instances sit inside the handbook author laptop node and the handbook website sits inside the intranet-web node. The only arrow that crosses between the two nodes is the copy script copying files to the website.](figures/ch04/placement.png){#fig-ch04-placement fig-alt="Deployment diagram with two dashed boxes. The larger, labelled Handbook author laptop, contains Site build, Copy script, Section files, Rendered site folder and Publication log, with arrows reads, writes HTML pages to, reads files from and appends a line to. The smaller box, labelled intranet-web, contains Handbook website. An arrow labelled copies files to runs from Copy script to Handbook website."}
 
-The expected result also includes what the views leave out. The outline for this chapter asked for uncertain deployment steps to be listed separately, and @tbl-ex-4-3 does so. Each row is something a reader might assume from the figures that the evidence does not support.
+The expected result also includes what the views leave out. @tbl-ex-4-3 lists the uncertain deployment steps separately. Each row is something a reader might assume from the figures that the evidence does not support.
 
 | Step or placement | What the evidence shows | What is not established | Who could settle it |
 |---|---|---|---|

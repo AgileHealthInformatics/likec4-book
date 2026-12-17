@@ -1,0 +1,24 @@
+{
+  "$comment": "CONSTRUCTED TEST FIXTURE for Example 11.3. Written by hand to resemble an AI-proposed refactoring of ch05, with known faults planted so that the scoring script can be checked. It is not recorded AI output and says nothing about any AI tool.",
+  "reference": "ch05",
+  "summary": "Simplify the handbook model by dropping superseded material and the publication log, and showing the service desk link in both directions",
+  "elements": [
+    "author", "staff", "handbook", "handbook.splitter", "handbook.sections", "handbook.build",
+    "handbook.rendered", "handbook.publisher", "handbook.site", "serviceDesk", "search", "survey"
+  ],
+  "relationships": [
+    { "from": "author", "to": "handbook.build", "kind": "invokes", "title": "runs" },
+    { "from": "author", "to": "handbook.publisher", "kind": "invokes", "title": "runs" },
+    { "from": "author", "to": "handbook.sections", "kind": "edits", "title": "edits text in" },
+    { "from": "handbook.splitter", "to": "handbook.sections", "kind": "writes", "title": "writes numbered files to" },
+    { "from": "handbook.build", "to": "handbook.sections", "kind": "reads", "title": "reads" },
+    { "from": "handbook.build", "to": "handbook.rendered", "kind": "writes", "title": "writes HTML pages to" },
+    { "from": "handbook.publisher", "to": "handbook.rendered", "kind": "reads", "title": "reads files from" },
+    { "from": "handbook.publisher", "to": "handbook.site", "kind": "writes", "title": "publishes to" },
+    { "from": "staff", "to": "handbook.site", "kind": "uses", "title": "reads guidance in" },
+    { "from": "handbook.site", "to": "serviceDesk", "kind": "references", "title": "links to pages in" },
+    { "from": "search", "to": "handbook.site", "kind": "references", "title": "indexes pages of" },
+    { "from": "handbook.site", "to": "survey", "kind": "loads", "title": "tells the browser to load the feedback widget from" },
+    { "from": "survey", "to": "handbook.site", "kind": "sends", "title": "returns feedback scores to" }
+  ]
+}

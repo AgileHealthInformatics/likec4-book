@@ -1,19 +1,890 @@
 # Review, assurance and publication
 
-**Chapter outline** · Which errors should stop publication, and how does a reader reach the evidence?
+The service desk asks for a change to the handbook. Section 07, "Getting help", should link every handbook page to the service desk article for the same system, so that a member of staff who cannot find an answer reaches the right article in one step. The request is recorded as `CHG-2026-002`. In the model it is one new relationship, from the handbook website to the service desk knowledge base. It also closes the loop that [Chapter 6](ch06.qmd) anticipated, since the knowledge base already links back to handbook pages.
 
-## Scope
+One relationship raises several questions about process. Who should review it, and what should they look at? Four views change, and the person best placed to judge the change, the service desk's knowledge manager, does not read `.c4` files. If someone makes a mistake in the same change, such as the prohibited relationship from [Chapter 9](ch09.qmd), what stops it reaching the published model? Once the model is published, how does a reader of a diagram know which revision of the source it came from?
 
-Introduce branches, pull requests and review responsibilities through the Chapter 8 change. Assemble a GitHub Actions workflow with installation, validation, policy tests and build, and preserve diagnostic output on failure. Publish the LikeC4 site beside Fenmoor's handbook and inspect generated files for hidden material before release.
+This chapter answers with three pieces of practice. A focused pull request carries a review packet that shows the change by key and the affected views before and after. One script runs every check in the same order on your computer and in GitHub Actions, keeps a report of each step and builds the site only when every check has passed. The build writes a record of the revision it published, and a release check compares that record with the page a reader sees and inspects the built files for material that should not be there.
 
-## Planned exercises
+## Branches, pull requests and review responsibilities {#sec-ch10-review}
 
-**Example 10.1**  Prepare a focused pull request with before and after views.
+A branch is a line of work in a Git repository that does not affect the main line until it is merged. A pull request is GitHub's proposal to merge a branch, with a place for discussion, review and automated checks. For a model, the pull request is where the approval from [Chapter 8](ch08.qmd) becomes a recorded act. The platform records who approved, when, and which commits they saw. A new commit after approval is visible to everyone, and GitHub can be configured to dismiss earlier approvals when new commits change what the pull request would merge.
 
-**Example 10.2**  Follow a failing check from its report to a corrected commit and successful build.
+GitHub's [protected branch settings](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) can require approving reviews and passing status checks before anything is merged into the main branch. These settings belong to the repository's administrators. They are what turns "should be reviewed" into "cannot be merged unreviewed".
 
-**Example 10.3**  Serve the handbook and its model together and confirm the visible revision matches the build record.
+Review responsibilities follow from the model itself. The impact report in [Example 8.3](ch08.qmd#ex-8-3) names the stewards of the elements a change touches, and the rule records in [Example 9.1](ch09.qmd#ex-9-1) name the owners of the rules.
 
-## What to check
+| Reviewer | Reviews | Looks at |
+|---|---|---|
+| Steward of each element the change touches | Whether the change is true | The change by key and the views their audience reads |
+| Owner of any rule the change adds, alters or relies on | Whether the rule still says what it should | The rule record and the test |
+| Maintainer of the model | Whether the change is well formed and focused | The source diff and the check report |
 
-An invalid revision cannot reach publication, reviewers can retrieve its failure report and the published revision matches its build record.
+: Review responsibilities for a model change {#tbl-ch10-reviewers}
+
+A focused pull request contains one change request. If the review packet lists more changes than the request describes, the pull request is not focused, and the extra changes deserve their own request and their own reviewers.
+
+## Example 10.1 Prepare a focused pull request with before and after views {#ex-10-1}
+
+The problem is to give each reviewer what they need to judge `CHG-2026-002` without asking them to read LikeC4 source.
+
+The inputs are the change request in `examples/changes/CHG-2026-002.json` and the proposed model.
+
+```json
+{
+  "$comment": "Fenmoor change request (fictional). Example 10.1. The proposed model is in fixtures/ch10-head.",
+  "id": "CHG-2026-002",
+  "description": "Add a 'Getting help' link from every handbook page to the service desk knowledge base",
+  "requestedBy": "Service desk",
+  "reason": "Staff who cannot find an answer in the handbook should reach the service desk article for the same system in one step"
+}
+```
+
+In your own repository, the proposed model is your branch. Create the branch, make the change and keep a second checkout of the main branch beside it for comparison. `git worktree` creates that second checkout without copying the repository.
+
+```text
+git switch -c chg-2026-002
+# edit ch05/model.c4, then:
+git worktree add ../base main
+node scripts/review-packet.ts ../base/examples/ch05 ch05 scratch/packet.md
+git worktree remove ../base
+```
+
+The paths assume that `examples` is a folder inside your repository, as it is in the book's repository. So that you can run the example without a repository, the companion files include the proposed revision as `examples/fixtures/ch10-head`. It is a copy of `ch05` with one relationship added and a header that labels it as a proposed revision, not the agreed model.
+
+```text
+  // CHG-2026-002: the new 'Getting help' link on every handbook page.
+  handbook.site -[references]-> serviceDesk 'links to articles in'
+```
+
+The script is `examples/scripts/review-packet.ts`. It uses the comparison module from [Example 8.2](ch08.qmd#ex-8-2) for the change by key, and the LikeC4 command `likec4 gen mermaid` to draw every view of both revisions as Mermaid text. It keeps the views whose text differs.
+
+```typescript
+// scripts/review-packet.ts
+// Example 10.1. Writes a review packet for a proposed model change: the
+// changes by durable key, and before and after diagrams of every view whose
+// drawing changes. Paste it into the pull request description.
+//
+// Usage:  node scripts/review-packet.ts <base workspace> <head workspace> <packet.md>
+// Writes: the packet file only. Diagrams are generated in a temporary folder
+//         that is removed afterwards.
+// Needs:  the likec4 command line (installed by npm ci) for 'likec4 gen mermaid'.
+
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { compareRevisions } from './compare.ts'
+import { fail } from './load.ts'
+
+const [base, head, packetPath] = process.argv.slice(2)
+if (!base || !head || !packetPath) {
+  fail('Usage: node scripts/review-packet.ts <base workspace> <head workspace> <packet.md>')
+}
+
+// 1. What changed in the model, by durable key. This also refuses to go on
+// if either revision fails to load.
+const changes = await compareRevisions(base, head)
+
+// 2. Draw every view of both revisions as Mermaid text with the LikeC4
+// generator, then keep only the views whose text differs.
+function mermaid(workspace: string): Map<string, string> {
+  const out = mkdtempSync(join(tmpdir(), 'review-'))
+  const result = spawnSync(`npx likec4 gen mermaid -o "${out}" "${workspace}"`, { shell: true, encoding: 'utf8' })
+  if (result.status !== 0) fail(`Could not draw the views of ${workspace}:\n${result.stderr}`)
+  const views = new Map<string, string>()
+  for (const file of readdirSync(out).filter(f => f.endsWith('.mmd'))) {
+    views.set(file.replace(/\.mmd$/, ''), readFileSync(join(out, file), 'utf8').replace(/\r\n/g, '\n').trim())
+  }
+  rmSync(out, { recursive: true, force: true })
+  return views
+}
+const before = mermaid(base)
+const after = mermaid(head)
+const viewIds = [...new Set([...before.keys(), ...after.keys()])].sort()
+const changedViews = viewIds.filter(id => before.get(id) !== after.get(id))
+
+const block = (text: string | undefined) =>
+  text === undefined ? ['Not present in this revision.'] : ['```mermaid', text, '```']
+
+const packet = [
+  `# Review packet: ${head} against ${base}`,
+  '',
+  '## Model changes by durable key',
+  '',
+  ...(changes.length === 0 ? ['No differences.'] : ['```text', ...changes, '```']),
+  '',
+  `## Views whose drawing changes (${changedViews.length} of ${viewIds.length})`,
+  '',
+  ...changedViews.flatMap(id => [
+    `### ${id}`, '', '**Before**', '', ...block(before.get(id)), '', '**After**', '', ...block(after.get(id)), '',
+  ]),
+  'Generated by scripts/review-packet.ts. Diagrams use LikeC4\'s Mermaid output and need Mermaid 11.3 or later to render.',
+  '',
+]
+if (existsSync(packetPath)) console.log(`Replacing ${packetPath}.`)
+writeFileSync(packetPath, packet.join('\n'))
+console.log(`${changes.length} model change(s), ${changedViews.length} of ${viewIds.length} view(s) drawn differently.`)
+console.log(`Packet written to ${packetPath}. No model file was changed.`)
+```
+
+The action is to run it against the fixture.
+
+```text
+node scripts/review-packet.ts ch05 fixtures/ch10-head scratch/packet.md
+```
+
+```text
+1 model change(s), 4 of 6 view(s) drawn differently.
+Packet written to scratch/packet.md. No model file was changed.
+```
+
+The packet starts with the change by key and lists the four views whose drawing changes. The section for the service desk's own view, `serviceDeskLinks`, is reproduced here. The full packet is in `scratch/packet.md`.
+
+````markdown
+## Model changes by durable key
+
+```text
+relationship added: id:handbook.site -[references]-> FEN-APP-0117 'links to articles in'
+```
+
+## Views whose drawing changes (4 of 6)
+
+### serviceDeskLinks
+
+**Before**
+
+```mermaid
+---
+title: "Handbook pages the service desk links to"
+---
+graph TB
+  ServiceDesk@{ shape: rectangle, label: "Service desk knowledge base" }
+  Search@{ shape: rectangle, label: "Intranet search" }
+  Staff@{ icon: "fa:user", shape: rounded, label: "Member of staff" }
+  subgraph Handbook["`Digital Services Handbook`"]
+    Handbook.Publisher@{ shape: rectangle, label: "Copy script" }
+    Handbook.Site@{ shape: rounded, label: "Handbook website" }
+  end
+  ServiceDesk -. "`links to pages in`" .-> Handbook.Site
+  Search -. "`indexes pages of`" .-> Handbook.Site
+  Staff -. "`reads guidance in`" .-> Handbook.Site
+  Handbook.Publisher -. "`copies files to`" .-> Handbook.Site
+  classDef muted fill:#64748b,stroke:#475569,color:#f8fafc
+  class ServiceDesk,Search muted
+  classDef primary fill:#3b82f6,stroke:#2563eb,color:#eff6ff
+  class Handbook.Publisher,Handbook.Site primary
+  linkStyle 0,1 stroke:#8D8D8D
+  linkStyle 2,3 stroke:#8D8D8D,stroke-dasharray:8 4
+```
+
+**After**
+
+```mermaid
+---
+title: "Handbook pages the service desk links to"
+---
+graph TB
+  ServiceDesk@{ shape: rectangle, label: "Service desk knowledge base" }
+  Search@{ shape: rectangle, label: "Intranet search" }
+  Staff@{ icon: "fa:user", shape: rounded, label: "Member of staff" }
+  subgraph Handbook["`Digital Services Handbook`"]
+    Handbook.Publisher@{ shape: rectangle, label: "Copy script" }
+    Handbook.Site@{ shape: rounded, label: "Handbook website" }
+  end
+  ServiceDesk -. "`links to pages in`" .-> Handbook.Site
+  Search -. "`indexes pages of`" .-> Handbook.Site
+  Staff -. "`reads guidance in`" .-> Handbook.Site
+  Handbook.Site -. "`links to articles in`" .-> ServiceDesk
+  Handbook.Publisher -. "`copies files to`" .-> Handbook.Site
+  classDef muted fill:#64748b,stroke:#475569,color:#f8fafc
+  class ServiceDesk,Search muted
+  classDef primary fill:#3b82f6,stroke:#2563eb,color:#eff6ff
+  class Handbook.Publisher,Handbook.Site primary
+  linkStyle 0,1,3 stroke:#8D8D8D
+  linkStyle 2,4 stroke:#8D8D8D,stroke-dasharray:8 4
+```
+````
+
+Paste the packet into the pull request description. GitHub [renders Mermaid diagrams](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams) in pull requests and Markdown files. LikeC4's Mermaid output uses the node shape syntax that Mermaid introduced in [version 11.3.0](https://mermaid.js.org/syntax/flowchart.html), so check that the diagrams render where your reviewers will read them. GitHub's documentation describes how to display the Mermaid version it uses. The text of the packet remains reviewable if a diagram does not render.
+
+The expected result is one model change and four of six views drawn differently. The authoring view and the generated stores view are unchanged, since neither includes the knowledge base.
+
+The interpretation starts with what the packet shows each reviewer. The service desk's knowledge manager sees their own view gain an arrow from the handbook website to the knowledge base, labelled in plain words, and can confirm that it describes the request. The maintainer sees one line of change by key, which matches the one change the request describes, so the pull request is focused. A policy reviewer can see that `references` from a website to an external system is allowed by the relationship rules, and the automated checks in the next section confirm it.
+
+The change line also exposes a gap in identity. The website is reported as `id:handbook.site`, because it is a container inside a keyed system and has no key of its own. The comparison matched it by identifier. Had the same pull request also renamed it, the packet would have reported a relationship removed and another added, and the reviewer would have had to work out that they were the same. That is acceptable for a container whose identity Fenmoor's registers do not track, and it is the reason the registers' elements carry keys.
+
+The packet cannot show what the diagrams do not contain. It says nothing about whether the links will work, how many articles exist or who maintains them. Those are questions for the service desk, and the pull request discussion is the place to record their answers.
+
+## One set of checks, locally and in automation {#sec-ch10-pipeline}
+
+Every check in this book so far is a command you run by hand. Publication needs them run every time, in a fixed order, with their output kept. The script `examples/scripts/ci.ts` does this. The name follows the common abbreviation for continuous integration, the practice of checking every change automatically as it is proposed.
+
+```typescript
+// scripts/ci.ts
+// Chapter 10. Runs the checks that guard publication, in the same order on
+// your computer and in GitHub Actions, and keeps the full output of each
+// step in the reports folder so that a reviewer can read why a run failed.
+//
+// Usage:  node scripts/ci.ts
+// Writes: reports/NN-<step>.log for every step, reports/summary.md,
+//         and, if every check passes, the site folder from scripts/build-site.ts
+// Exit:   0 when every step passes, 1 otherwise.
+//
+// All checks run even after one fails, so that a reviewer sees every problem
+// in one report. The build runs only when every check has passed, so that a
+// revision that fails a check never produces a site that could be published.
+
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+type Step = { name: string; command: string; env?: Record<string, string> }
+
+// Each command is a single string run by the shell, so that npx resolves the
+// same way on Windows, macOS and Linux.
+const checks: Step[] = [
+  { name: 'typecheck', command: 'npx tsc -p .' },
+  { name: 'validate-fenmoor', command: 'npx likec4 validate fenmoor' },
+  { name: 'validate-ch04', command: 'npx likec4 validate ch04' },
+  { name: 'validate-ch05', command: 'npx likec4 validate ch05' },
+  { name: 'validate-ch07', command: 'npx likec4 validate ch07' },
+  { name: 'format-ch05', command: 'npx likec4 format --check ch05' },
+  { name: 'format-ch07', command: 'npx likec4 format --check ch07' },
+  { name: 'policy-ch05', command: 'npx vitest run', env: { WORKSPACE: 'ch05' } },
+  { name: 'policy-ch07', command: 'npx vitest run', env: { WORKSPACE: 'ch07' } },
+  { name: 'keys-ch05', command: 'node scripts/check-keys.ts ch05' },
+  { name: 'generated-ch07', command: 'node scripts/generate-catalogue.ts ch07/records/catalogue.json ch07 --check' },
+]
+const builds: Step[] = [
+  { name: 'build-site', command: 'node scripts/build-site.ts ch05 site' },
+  { name: 'check-site', command: 'node scripts/check-site.ts site ch05' },
+]
+
+// Start each run with an empty reports folder, so that an old log can never
+// be mistaken for the result of this run.
+const reports = 'reports'
+rmSync(reports, { recursive: true, force: true })
+mkdirSync(reports)
+
+type Result = { step: Step; status: 'passed' | 'failed' | 'not run'; seconds: number; log: string }
+const results: Result[] = []
+let number = 0
+
+function run(step: Step): Result {
+  number += 1
+  const log = `${String(number).padStart(2, '0')}-${step.name}.log`
+  const started = Date.now()
+  const outcome = spawnSync(step.command, {
+    shell: true,
+    encoding: 'utf8',
+    env: { ...process.env, ...step.env, FORCE_COLOR: '0', NO_COLOR: '1' },
+  })
+  const seconds = (Date.now() - started) / 1000
+  const status = outcome.status === 0 ? 'passed' : 'failed'
+  const env = step.env ? Object.entries(step.env).map(([k, v]) => `${k}=${v} `).join('') : ''
+  writeFileSync(join(reports, log), [
+    `$ ${env}${step.command}`,
+    `exit code: ${outcome.status ?? outcome.signal}`,
+    '',
+    outcome.stdout ?? '',
+    outcome.stderr ?? '',
+  ].join('\n'))
+  console.log(`${status === 'passed' ? 'pass' : 'FAIL'}  ${step.name}  (${seconds.toFixed(1)} s)`)
+  return { step, status, seconds, log }
+}
+
+for (const step of checks) results.push(run(step))
+const checksPassed = results.every(r => r.status === 'passed')
+// A build step runs only if every step before it passed.
+for (const step of builds) {
+  const clear = checksPassed && results.every(r => r.status === 'passed')
+  results.push(clear ? run(step) : { step, status: 'not run', seconds: 0, log: '' })
+}
+
+const failed = results.filter(r => r.status === 'failed')
+const notRun = results.filter(r => r.status === 'not run')
+const verdict = failed.length === 0
+  ? 'Every step passed.'
+  : `${failed.length} step(s) failed and ${notRun.length} were not run. Read the log of the first failed step first.`
+const summary = [
+  '# Architecture checks',
+  '',
+  '| Step | Result | Seconds | Log |',
+  '|---|---|---|---|',
+  ...results.map(r => `| ${r.step.name} | ${r.status} | ${r.seconds.toFixed(1)} | ${r.log} |`),
+  '',
+  verdict,
+  '',
+]
+writeFileSync(join(reports, 'summary.md'), summary.join('\n'))
+console.log(verdict)
+process.exit(failed.length === 0 ? 0 : 1)
+```
+
+The checks are the ones you have already met. Type checking comes from [Chapter 6](ch06.qmd), validation and formatting from [Chapter 3](ch03.qmd), the policy tests from [Chapter 9](ch09.qmd), the key check from [Chapter 5](ch05.qmd) and the generated source check from [Chapter 7](ch07.qmd). For this chapter the catalogue generator gained a `--check` option, which fails if a run would write anything. It catches a change to the catalogue records that was committed without regenerating the source, or a hand edit to the generated file.
+
+Three decisions shape the script. Every check runs even after one has failed, so a single report shows every problem and nobody has to fix one failure only to discover the next. The build steps run only if every check passed, so a revision that fails a check never produces a site that someone could publish. The script also writes one log file per step and a summary table to `reports/`, deleting any earlier reports first so that an old log cannot be mistaken for the current run.
+
+Run it from the `examples` folder.
+
+```text
+node scripts/ci.ts
+```
+
+```text
+pass  typecheck  (0.8 s)
+pass  validate-fenmoor  (1.4 s)
+pass  validate-ch04  (1.7 s)
+pass  validate-ch05  (1.6 s)
+pass  validate-ch07  (1.5 s)
+pass  format-ch05  (1.4 s)
+pass  format-ch07  (1.3 s)
+pass  policy-ch05  (1.5 s)
+pass  policy-ch07  (1.5 s)
+pass  keys-ch05  (0.8 s)
+pass  generated-ch07  (0.8 s)
+pass  build-site  (5.5 s)
+pass  check-site  (0.8 s)
+Every step passed.
+```
+
+The run takes about twenty seconds. The same script runs in GitHub Actions through the workflow in `examples/ci/architecture.yml`.
+
+```yaml
+# ci/architecture.yml
+# Chapter 10. A GitHub Actions workflow that runs scripts/ci.ts on every pull
+# request and on every push to main, and keeps the reports whether or not
+# the run passes.
+#
+# This file does nothing where it is. GitHub only runs workflows stored in
+# .github/workflows at the top of a repository. To use it, copy it to
+# .github/workflows/architecture.yml in your own repository.
+#
+# Action major versions follow the actions' own documentation as of
+# December 2026. This workflow has not yet been run on GitHub for the book.
+# Fenmoor is fictional.
+
+name: Architecture checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The checks only read the repository.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: examples/package-lock.json
+
+      # npm ci installs exactly the versions in package-lock.json.
+      - run: npm ci
+
+      - run: node scripts/ci.ts
+
+      # Keep the reports even when a step fails. That is when they matter.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: architecture-reports
+          path: examples/reports/
+
+      # The site is kept only when every check and the build passed.
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: architecture-site
+          path: examples/site/
+```
+
+The workflow file does nothing where it is. GitHub runs only workflows stored in `.github/workflows` at the top of a repository, which is why the companion copy is kept in `examples/ci`. To use it, copy it into `.github/workflows/architecture.yml` in your own repository. `working-directory: examples` makes every command run in the examples folder, as you run them by hand. `npm ci` installs exactly the versions in `package-lock.json`. The reports are uploaded as an artifact with `if: always()`, so they are kept when a step fails, which is when they matter. The site is uploaded only on success. `permissions: contents: read` gives the workflow read access to the repository and nothing more.
+
+The action versions follow the documentation of [actions/setup-node](https://github.com/actions/setup-node) and its companion actions in December 2026. This workflow has not yet been run on GitHub for this book. Until it has, treat it as a tested script wrapped in an untested workflow.
+
+## Example 10.2 Follow a failing check from its report to a corrected commit {#ex-10-2}
+
+The problem is to see what a reviewer sees when a pull request carries a mistake, and to follow the failure to its cause and its correction.
+
+The input is the prohibited relationship from [Example 9.3](ch09.qmd#ex-9-3), added this time to `ch05/model.c4` itself on a branch, as an author might add it.
+
+```text
+  author -[writes]-> handbook.site 'uploads corrected pages to'
+```
+
+Make the change on a branch or in a copy of the `examples` folder, never on the main line.
+
+The action is to run the checks, read the summary, read the log of the first failed step, correct the model and run the checks again.
+
+```text
+node scripts/ci.ts
+```
+
+```text
+pass  typecheck  (0.8 s)
+pass  validate-fenmoor  (1.5 s)
+pass  validate-ch04  (1.7 s)
+pass  validate-ch05  (1.6 s)
+pass  validate-ch07  (1.5 s)
+pass  format-ch05  (1.4 s)
+pass  format-ch07  (1.3 s)
+FAIL  policy-ch05  (1.5 s)
+pass  policy-ch07  (1.4 s)
+pass  keys-ch05  (0.8 s)
+pass  generated-ch07  (0.7 s)
+1 step(s) failed and 2 were not run. Read the log of the first failed step first.
+```
+
+The script exits with code 1. The summary in `reports/summary.md` is a Markdown table, which GitHub displays as a table if you paste it into a pull request comment.
+
+```markdown
+# Architecture checks
+
+| Step | Result | Seconds | Log |
+|---|---|---|---|
+| typecheck | passed | 0.8 | 01-typecheck.log |
+| validate-fenmoor | passed | 1.5 | 02-validate-fenmoor.log |
+| validate-ch04 | passed | 1.7 | 03-validate-ch04.log |
+| validate-ch05 | passed | 1.6 | 04-validate-ch05.log |
+| validate-ch07 | passed | 1.5 | 05-validate-ch07.log |
+| format-ch05 | passed | 1.4 | 06-format-ch05.log |
+| format-ch07 | passed | 1.3 | 07-format-ch07.log |
+| policy-ch05 | failed | 1.5 | 08-policy-ch05.log |
+| policy-ch07 | passed | 1.4 | 09-policy-ch07.log |
+| keys-ch05 | passed | 0.8 | 10-keys-ch05.log |
+| generated-ch07 | passed | 0.7 | 11-generated-ch07.log |
+| build-site | not run | 0.0 |  |
+| check-site | not run | 0.0 |  |
+
+1 step(s) failed and 2 were not run. Read the log of the first failed step first.
+```
+
+The first failed step is `policy-ch05`, and its log, `reports/08-policy-ch05.log`, holds the command, its exit code and the complete output.
+
+```text
+$ WORKSPACE=ch05 npx vitest run
+exit code: 1
+
+
+ RUN  v5.1.2 /path/to/examples
+
+ ❯ tests/policy.test.ts (3 tests | 1 failed) 321ms
+   ❯ Fenmoor rules for ch05 (3)
+     × FEN-R-01 relationship endpoints follow the relationship rules 7ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  17:13:24
+   Duration  817ms (import 51%, tests 47%, transform 1%, worker 1%)
+
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy.test.ts > Fenmoor rules for ch05 > FEN-R-01 relationship endpoints follow the relationship rules
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "FEN-R-01 author -[writes]-> handbook.site 'uploads corrected pages to': source kind 'person' not permitted for 'writes' (allowed: container)",
++ ]
+
+ ❯ tests/policy.test.ts:59:24
+     57|       }
+     58|     }
+     59|     expect(violations).toEqual([])
+       |                        ^
+     60|   })
+     61|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+```
+
+From here the path is the one traced in Example 9.3. The message names FEN-R-01, the relationship and the reason, and the rule record says who owns the rule. Remove the line from `ch05/model.c4` and run the checks again.
+
+```text
+pass  typecheck  (0.7 s)
+pass  validate-fenmoor  (1.5 s)
+pass  validate-ch04  (1.7 s)
+pass  validate-ch05  (1.6 s)
+pass  validate-ch07  (1.4 s)
+pass  format-ch05  (1.2 s)
+pass  format-ch07  (1.2 s)
+pass  policy-ch05  (1.4 s)
+pass  policy-ch07  (1.4 s)
+pass  keys-ch05  (0.7 s)
+pass  generated-ch07  (0.7 s)
+pass  build-site  (5.2 s)
+pass  check-site  (0.9 s)
+Every step passed.
+```
+
+On GitHub the same sequence appears on the pull request. The failed run is marked against the commit that caused it. Its reports are attached to the run as the `architecture-reports` artifact, which any reviewer with read access can download. The corrected commit, pushed to the same branch, starts a new run whose result replaces the old one on the pull request.
+
+The expected result is one failed step and two steps not run, then thirteen passing steps after the correction.
+
+The interpretation centres on the two steps that did not run. Because `build-site` was skipped, the failing revision produced no site, and there was nothing that could be published by mistake. Combined with a protected branch that requires this check to pass, an invalid revision cannot reach the main branch, and a site built from the main branch cannot contain it. Validation, formatting and the other tests passed, which tells the reviewer that the problem is confined to one rule. The log gave the full Vitest output, so nobody needed to rerun the check to see the failure.
+
+## Publishing the model beside the handbook {#sec-ch10-publish}
+
+Fenmoor's handbook is a Quarto website. The model should be published beside it, so that a handbook page can link to the view that explains it. `likec4 build` produces a static website from a workspace, as [Chapter 3](ch03.qmd) showed. For publication, two questions need answers that the build alone does not give. Which revision of the model is a reader looking at? What does the built site contain beyond the diagrams?
+
+The script `examples/scripts/build-site.ts` builds the site into `model/` under an output folder, writes `build-record.json` beside it, and writes a simple stand-in page for the handbook that shows the model revision and links to each view.
+
+```typescript
+// scripts/build-site.ts
+// Example 10.3. Builds the LikeC4 site for one workspace beside a stand-in
+// for Fenmoor's handbook, and writes a build record that says which model
+// revision the site was built from.
+//
+// Usage:  node scripts/build-site.ts <workspace> <output folder> [base path]
+//         The base path is where the site will be served from, '/' by default.
+//         For a GitHub Pages project site use '/<repository name>/'.
+// Writes: <output>/index.html          stand-in handbook page (fictional)
+//         <output>/model/              the LikeC4 site
+//         <output>/build-record.json   what was built, from what, and when
+// Exit:   0 on success, 1 if the workspace has errors or the build fails.
+
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fail, openWorkspace, sourceFingerprint } from './load.ts'
+
+const [workspace, output, basePath = '/'] = process.argv.slice(2)
+if (!workspace || !output) fail('Usage: node scripts/build-site.ts <workspace> <output folder> [base path]')
+if (!basePath.startsWith('/') || !basePath.endsWith('/')) fail('The base path must start and end with /')
+
+// Refuse to build from a workspace with errors, and list its views for the
+// links on the handbook page.
+const likec4 = await openWorkspace(workspace)
+const model = await likec4.computedModel()
+const views = [...model.views()].map(view => ({ id: view.id, title: view.title ?? view.id }))
+likec4.dispose()
+const revision = sourceFingerprint(workspace)
+
+// Start from an empty folder so that nothing from an earlier build survives.
+rmSync(output, { recursive: true, force: true })
+mkdirSync(output, { recursive: true })
+
+// Hash history puts the view in the part of the address after '#', so a
+// static host needs no special handling of deep links to a view.
+const command = `npx likec4 build "${workspace}" -o "${join(output, 'model')}" --base ${basePath}model/ --use-hash-history`
+const result = spawnSync(command, { shell: true, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } })
+if (result.status !== 0) fail(`The LikeC4 build failed:\n${result.stdout}\n${result.stderr}`)
+
+// The commit is known in GitHub Actions. Elsewhere ask git, and say so
+// plainly if neither can tell.
+function commit(): string {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA
+  const git = spawnSync('git rev-parse HEAD', { shell: true, encoding: 'utf8' })
+  return git.status === 0 ? git.stdout.trim() : 'not recorded'
+}
+const likec4Version: string = JSON.parse(readFileSync('node_modules/likec4/package.json', 'utf8')).version
+const record = {
+  workspace,
+  modelRevision: revision,
+  commit: commit(),
+  likec4: likec4Version,
+  node: process.version,
+  basePath,
+  builtAt: new Date().toISOString(),
+}
+writeFileSync(join(output, 'build-record.json'), JSON.stringify(record, null, 2) + '\n')
+
+// A stand-in for the handbook's own pages. The real handbook is a Quarto
+// site. This page only shows where the model sits beside it and which
+// revision a reader is looking at.
+const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const links = views
+  .map(v => `      <li><a href="model/#/view/${encodeURIComponent(v.id)}/">${escape(v.title)}</a></li>`)
+  .join('\n')
+writeFileSync(join(output, 'index.html'), `<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Digital Services Handbook: architecture</title>
+  </head>
+  <body>
+    <p><strong>Fictional example.</strong> Fenmoor Community Health is not a real organisation.</p>
+    <h1>Digital Services Handbook: architecture</h1>
+    <p>Architecture model revision <code id="model-revision">${revision}</code>,
+       built from <code>${escape(workspace)}</code>.
+       <a href="build-record.json">Build record</a>.</p>
+    <ul>
+${links}
+    </ul>
+  </body>
+</html>
+`)
+
+console.log(`Built ${workspace} at model revision ${revision} into ${output}`)
+console.log(`${views.length} views linked from ${join(output, 'index.html')}`)
+```
+
+The build uses hash history, so a view's address is the site address followed by `#/view/<id>/`. The part after `#` never reaches the web server, so links to individual views work on any static host without special configuration. The base path tells the site where it will be served from. The default, `/`, suits the local server used here. A GitHub Pages project site is served from `/<repository name>/`.
+
+The build record states the workspace, its model revision as computed by `sourceFingerprint`, the Git commit, the LikeC4 and Node.js versions, the base path and the build time. The commit comes from the `GITHUB_SHA` variable in GitHub Actions or from `git rev-parse HEAD` elsewhere. Outside a repository the record says `not recorded`. The commit names the checked-out commit and says nothing about uncommitted edits, which is why the record also carries the model revision.
+
+The second question needed testing. The LikeC4 build includes every element's description and every metadata value in the JavaScript it publishes, whether or not a view displays them. Fenmoor therefore keeps a list of metadata keys that may be published, with a reason for each, in `examples/rules/publication.json`, together with patterns for text that reveals where files are kept.
+
+```json
+{
+  "$comment": "Fenmoor publication rules (fictional). Read by scripts/check-site.ts in Example 10.3. Every metadata key that may appear on the published site must be listed with the reason it may be shown.",
+  "version": "2026-12-17",
+  "owner": "Enterprise architect",
+  "publishableMetadata": {
+    "key": "Register keys are listed in the published application register",
+    "steward": "Staff need to know which team to ask",
+    "source": "Names the register the fact came from",
+    "sourceRevision": "Says how current the fact is",
+    "reviewed": "Says when the fact was last confirmed",
+    "generatedBy": "Tells authors which program rebuilds a store",
+    "rebuild": "Tells authors how to rebuild a store"
+  },
+  "forbiddenText": [
+    {
+      "pattern": "[A-Za-z]:\\\\Users\\\\",
+      "reason": "a Windows home folder"
+    },
+    {
+      "pattern": "/Users/[^/\"'\\s]+/",
+      "reason": "a macOS home folder"
+    },
+    {
+      "pattern": "/home/[^/\"'\\s]+/",
+      "reason": "a Linux home folder"
+    },
+    {
+      "pattern": "\\\\{2,4}(?![ux][0-9A-Fa-f])[A-Za-z][A-Za-z0-9-]{2,}\\\\{1,2}[A-Za-z]{2}",
+      "reason": "a Windows network share"
+    }
+  ]
+}
+```
+
+The script `examples/scripts/check-site.ts` makes three checks before release. The revision on the page must match the build record, and the build record must match the source as it now stands. Every metadata key in the model must be on the list. No text file in the site may match a forbidden pattern.
+
+```typescript
+// scripts/check-site.ts
+// Example 10.3. Checks a built site before release. Confirms that the
+// revision a reader sees matches the build record and the source, that no
+// metadata outside the agreed list was published, and that no text in the
+// site reveals a local folder or network share.
+//
+// Usage:  node scripts/check-site.ts <site folder> <workspace>
+// Reads:  <site>/build-record.json, <site>/index.html, every text file in
+//         the site, and rules/publication.json
+// Exit:   0 when every check passes, 1 otherwise.
+
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { extname, join, relative } from 'node:path'
+import { fail, loadModel, sourceFingerprint } from './load.ts'
+
+const [site, workspace] = process.argv.slice(2)
+if (!site || !workspace) fail('Usage: node scripts/check-site.ts <site folder> <workspace>')
+
+type Rules = {
+  publishableMetadata: Record<string, string>
+  forbiddenText: { pattern: string; reason: string }[]
+}
+const rules: Rules = JSON.parse(readFileSync('rules/publication.json', 'utf8'))
+const problems: string[] = []
+
+// 1. The revision shown to readers, the build record and the source agree.
+const record = JSON.parse(readFileSync(join(site, 'build-record.json'), 'utf8'))
+const shown = readFileSync(join(site, 'index.html'), 'utf8').match(/id="model-revision">([^<]+)</)?.[1]
+const source = sourceFingerprint(workspace)
+console.log(`Revision shown on the page: ${shown ?? 'none'}`)
+console.log(`Revision in the build record: ${record.modelRevision} (commit ${record.commit})`)
+console.log(`Revision of ${workspace} now: ${source}`)
+if (shown !== record.modelRevision) problems.push('The page shows a different revision from the build record')
+if (record.workspace !== workspace) problems.push(`The site was built from ${record.workspace}, not ${workspace}`)
+else if (record.modelRevision !== source) problems.push(`The source has changed since the site was built`)
+
+// Every text file in the site, read once.
+function textFiles(folder: string): string[] {
+  return readdirSync(folder).flatMap(name => {
+    const path = join(folder, name)
+    if (statSync(path).isDirectory()) return textFiles(path)
+    return ['.html', '.js', '.css', '.json', '.txt', '.svg'].includes(extname(name)) ? [path] : []
+  })
+}
+const files = textFiles(site).map(path => ({ path, text: readFileSync(path, 'utf8') }))
+console.log(`Text files scanned: ${files.length}`)
+
+// 2. Metadata. The LikeC4 build includes every metadata value in the site,
+// so a key that is not on the agreed list must not be in the model that is
+// published. Report each one, and whether its value can be found in the site.
+const model = await loadModel(workspace)
+for (const element of model.elements()) {
+  for (const [name, value] of Object.entries(element.getMetadata())) {
+    if (name in rules.publishableMetadata) continue
+    const found = files.some(f => f.text.includes(String(value)))
+    problems.push(`${element.id} metadata '${name}' is not on the publication list` +
+      (found ? ' and its value is in the site' : ''))
+  }
+}
+
+// 3. Text that reveals where the site was built or where files are kept.
+for (const { pattern, reason } of rules.forbiddenText) {
+  const expression = new RegExp(pattern)
+  for (const file of files) {
+    const match = file.text.match(expression)
+    if (match) problems.push(`${relative(site, file.path)} contains ${reason}: ${match[0]}`)
+  }
+}
+
+for (const problem of problems) console.log(`  problem: ${problem}`)
+console.log(problems.length === 0 ? 'The site may be released.' : `${problems.length} problem(s). Do not release this site.`)
+process.exit(problems.length === 0 ? 0 : 1)
+```
+
+## Example 10.3 Serve the handbook and its model and confirm the revision {#ex-10-3}
+
+The problem is to look at the site as a reader will, and to confirm, before anyone publishes it, that the revision the reader sees is the revision that was checked.
+
+The inputs are the `ch05` workspace, the publication rules and, for the failure cases, the `ch07` workspace and the test fixture `examples/fixtures/ch10-leak`.
+
+The action is to build the site, serve it and check it.
+
+```text
+node scripts/build-site.ts ch05 site
+node scripts/serve.ts site
+```
+
+```text
+Built ch05 at model revision 3:447d314f25027f8c into site
+6 views linked from site/index.html
+```
+
+`scripts/serve.ts` is a small static file server built on Node.js's `http` module. It serves only files inside the site folder and listens only on your own computer. It is for inspection before release, not for hosting. Open `http://localhost:8080/` in a browser. @fig-ch10-page shows the stand-in handbook page and @fig-ch10-view shows the view reached from its fifth link.
+
+![The stand-in handbook page served locally. It states that the example is fictional, shows the architecture model revision 3:447d314f25027f8c built from ch05, links to the build record and lists the six views.](figures/ch10/handbook-page.png){#fig-ch10-page fig-alt="A plain web page headed Digital Services Handbook: architecture. A line reads Architecture model revision 3:447d314f25027f8c, built from ch05, followed by a link labelled Build record. Below are six links, one for each view, from Landscape view to Generated and superseded stores."}
+
+![The service desk view in the published model, reached from the handbook page. The service desk knowledge base, intranet search and member of staff point to the handbook website, and the copy script inside the handbook copies files to it.](figures/ch10/served-view.png){#fig-ch10-view fig-alt="The LikeC4 viewer showing Handbook pages the service desk links to. Three boxes across the top, Service desk knowledge base, Intranet search and Member of staff, have arrows down to Handbook website inside a dashed Digital Services Handbook boundary. Copy script, also inside the boundary, has an arrow labelled copies files to pointing at Handbook website."}
+
+Open `http://localhost:8080/build-record.json` as well. The file built for this book held the following record.
+
+```json
+{
+  "workspace": "ch05",
+  "modelRevision": "3:447d314f25027f8c",
+  "commit": "not recorded",
+  "likec4": "1.62.0",
+  "node": "v24.24.0",
+  "basePath": "/",
+  "builtAt": "2026-12-17T17:12:38.693Z"
+}
+```
+
+Stop the server with Ctrl+C and run the release check.
+
+```text
+node scripts/check-site.ts site ch05
+```
+
+```text
+Revision shown on the page: 3:447d314f25027f8c
+Revision in the build record: 3:447d314f25027f8c (commit not recorded)
+Revision of ch05 now: 3:447d314f25027f8c
+Text files scanned: 22
+The site may be released.
+```
+
+Then try the three failures the check exists for. First, build the Chapter 7 catalogue, whose authored notes add a `note` metadata value to the electronic patient record.
+
+```text
+node scripts/build-site.ts ch07 scratch/site7
+node scripts/check-site.ts scratch/site7 ch07
+```
+
+```text
+Revision shown on the page: 3:8be7f11fd7a342f9
+Revision in the build record: 3:8be7f11fd7a342f9 (commit not recorded)
+Revision of ch07 now: 3:8be7f11fd7a342f9
+Text files scanned: 22
+  problem: epr metadata 'note' is not on the publication list and its value is in the site
+1 problem(s). Do not release this site.
+```
+
+Second, build a copy of `ch05`, change the copy after the build, and check.
+
+```text
+cp -r ch05 scratch/ch05s
+node scripts/build-site.ts scratch/ch05s scratch/site-stale
+# add a comment line to scratch/ch05s/views.c4, then:
+node scripts/check-site.ts scratch/site-stale scratch/ch05s
+```
+
+```text
+Revision shown on the page: 3:447d314f25027f8c
+Revision in the build record: 3:447d314f25027f8c (commit not recorded)
+Revision of scratch/ch05s now: 3:0a042e0c798cce9b
+Text files scanned: 22
+  problem: The source has changed since the site was built
+1 problem(s). Do not release this site.
+```
+
+Third, build the leak fixture. It is `ch05` with the copy script's description changed to name the network share the script copies to.
+
+```text
+node scripts/build-site.ts fixtures/ch10-leak scratch/site-leak
+node scripts/check-site.ts scratch/site-leak fixtures/ch10-leak
+```
+
+```text
+Revision shown on the page: 3:a71e637484eb5f3e
+Revision in the build record: 3:a71e637484eb5f3e (commit not recorded)
+Revision of fixtures/ch10-leak now: 3:a71e637484eb5f3e
+Text files scanned: 22
+  problem: model/assets/default-CINIIpcz.js contains a Windows network share: \\\\intranet-web\\si
+  problem: model/assets/default-Ct_gBI0C.js contains a Windows network share: \\\\intranet-web\\si
+  problem: model/likec4-views.js contains a Windows network share: \\\\intranet-web\\si
+3 problem(s). Do not release this site.
+```
+
+The expected result is a clean check for `ch05` and one refusal in each failure case.
+
+The interpretation starts with the clean check. The page, the build record and the source all carry `3:447d314f25027f8c`, which is also the baseline fingerprint from [Example 8.1](ch08.qmd#ex-8-1). A reader who sees that revision on a published page can find the exact source that produced it, and a reviewer can confirm that it is the revision whose checks passed. In GitHub Actions the record would also carry the commit.
+
+The `ch07` failure shows that a value nobody intended to publish would have been published. The note about discharge summaries is an internal working remark, and the check found its text in the built files. The remedy is a decision, not a code change. Either the key is added to the list with a reason, or the note moves out of the published model. The stale failure shows why the check compares the record with the source as well as with the page. A site built from yesterday's source can be internally consistent and still not be what was reviewed.
+
+The leak fixture taught something about LikeC4 strings while it was being written. A backslash inside a LikeC4 string starts an escape sequence, so a description written as `\\intranet-web\sites\handbook` was published as `\intranet-websiteshandbook`, which no longer matches the pattern. The fixture writes the share with doubled backslashes, as an author who wanted the path to appear correctly would. The patterns are a safety net for mistakes they were written to catch. They are not a guarantee that a site holds nothing sensitive, and the descriptions themselves still need a human reader before publication.
+
+Deploying the checked site to the intranet server or to GitHub Pages is a separate step, with its own permissions and its own owner. This book does not automate it. Whatever does should deploy only a site whose check passed, and should keep the build record with the deployed files, so that the published page and its record stay together.
+
+## Troubleshooting {#sec-ch10-troubleshooting}
+
+| Symptom | Likely cause | Remedy |
+|---|---|---|
+| The workflow never runs on GitHub | The file is still in `examples/ci` | Copy it to `.github/workflows/` at the top of the repository |
+| `npm ci` fails in the workflow | `package-lock.json` is missing from the repository or out of step with `package.json` | Run `npm install` locally, commit both files and push |
+| `generated-ch07` fails | The catalogue records changed without regenerating, or the generated file was edited by hand | Run the generator with `--write`, review the difference and commit it |
+| A step fails in GitHub Actions but passes locally | Different Node.js version, or files that differ only in line endings | Use Node.js 24.24.0 locally and keep `examples/.gitattributes` |
+| Mermaid diagrams in the packet show as code | The viewer's Mermaid version is older than 11.3 | Read the change by key and open the views in the LikeC4 preview |
+| A view link opens the landscape view instead | The site was built without hash history or with the wrong base path | Rebuild with `scripts/build-site.ts` and the base path the site is served from |
+| `check-site` reports a metadata key you meant to publish | The key is not in `rules/publication.json` | Add it with a reason, in a change reviewed by the rule's owner |
+
+: Troubleshooting review and publication {#tbl-ch10-troubleshooting}
+
+## What to check {#sec-ch10-check}
+
+You have completed this chapter when the review packet for `CHG-2026-002` shows one change by key and four changed views, and you can say which reviewer would read which part of it. `scripts/ci.ts` should fail on the prohibited relationship with one failed step and two steps not run, and pass all thirteen steps after the correction, with every step's log in `reports/`. The site built from `ch05` should show the same revision on its page, in its build record and in the source, and the release check should refuse the Chapter 7 note, the stale copy and the leaked share.
