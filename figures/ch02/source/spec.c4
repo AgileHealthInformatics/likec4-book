@@ -1,0 +1,25 @@
+// Fenmoor Community Health is fictional. This model illustrates Chapter 2.
+specification {
+  element person {
+    style {
+      shape person
+    }
+  }
+  element system
+  element container
+  element datastore {
+    style {
+      shape storage
+    }
+  }
+  element website {
+    style {
+      shape browser
+    }
+  }
+  element external {
+    style {
+      color muted
+    }
+  }
+}

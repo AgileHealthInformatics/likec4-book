@@ -1,0 +1,19 @@
+# Querying the model with TypeScript
+
+**Chapter outline** · How do source declarations become objects that a program can inspect?
+
+## Scope
+
+Teach only the TypeScript the examples need, including types, functions, optional fields, asynchronous calls and errors. Load a workspace and check diagnostics before querying. Distinguish incoming and outgoing relationships, direct neighbours and transitive reachability, and keep the read-only query model separate from building or editing models.
+
+## Planned exercises
+
+**Example 6.1**  Print a stable inventory with identifiers, kinds and descriptions.
+
+**Example 6.2**  Compare model membership with the elements visible in one named view.
+
+**Example 6.3**  Traverse dependencies and retain the complete path behind each result on a cyclic test graph.
+
+## What to check
+
+Query output reconciles with the hand-checked inventory, reports each result once and terminates on a cycle.

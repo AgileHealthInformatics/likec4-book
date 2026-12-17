@@ -1,0 +1,19 @@
+# Review, assurance and publication
+
+**Chapter outline** · Which errors should stop publication, and how does a reader reach the evidence?
+
+## Scope
+
+Introduce branches, pull requests and review responsibilities through the Chapter 8 change. Assemble a GitHub Actions workflow with installation, validation, policy tests and build, and preserve diagnostic output on failure. Publish the LikeC4 site beside Fenmoor's handbook and inspect generated files for hidden material before release.
+
+## Planned exercises
+
+**Example 10.1**  Prepare a focused pull request with before and after views.
+
+**Example 10.2**  Follow a failing check from its report to a corrected commit and successful build.
+
+**Example 10.3**  Serve the handbook and its model together and confirm the visible revision matches the build record.
+
+## What to check
+
+An invalid revision cannot reach publication, reviewers can retrieve its failure report and the published revision matches its build record.

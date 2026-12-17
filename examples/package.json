@@ -1,0 +1,16 @@
+{
+  "name": "likec4-book-examples",
+  "private": true,
+  "description": "Companion examples for Architecture as Code with LikeC4. Fenmoor Community Health is fictional.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.24.0"
+  },
+  "scripts": {
+    "preview": "likec4 start fenmoor",
+    "validate": "likec4 validate fenmoor"
+  },
+  "devDependencies": {
+    "likec4": "1.62.0"
+  }
+}

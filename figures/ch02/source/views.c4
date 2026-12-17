@@ -1,0 +1,10 @@
+views {
+  view context {
+    title 'Digital Services Handbook in context'
+    include *
+  }
+  view handbookBuild of handbook {
+    title 'Inside the Digital Services Handbook'
+    include *
+  }
+}

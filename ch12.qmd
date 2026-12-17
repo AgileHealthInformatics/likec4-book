@@ -1,0 +1,19 @@
+# From Sparx EA to LikeC4
+
+**Chapter outline** · How can an EA repository remain authoritative for selected facts?
+
+## Scope
+
+Start from the EA package in which Fenmoor's architecture team records its clinical systems and export GUIDs, types, stereotypes, notes and connectors. Pass the export through the Chapter 7 contract. Contrast UML and ArchiMate semantics with the LikeC4 vocabulary and record semantic loss. Address ownership across teams, archived releases and maintenance after tool upgrades. The process writes nothing back to EA.
+
+## Planned exercises
+
+**Example 12.1**  Run the supplied fictional EA export through the generator without requiring EA.
+
+**Example 12.2**  Build a mapping register naming the source construct, target, transformation and semantic loss for each decision.
+
+**Example 12.3**  Reproduce an archived release and assign ownership of each model area.
+
+## What to check
+
+Every in-scope element and connector is mapped, excluded with reason or reported for review.

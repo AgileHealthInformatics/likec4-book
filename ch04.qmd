@@ -1,0 +1,19 @@
+# Elements, relationships and views
+
+**Chapter outline** · What exactly does an arrow assert, and who needs to see it?
+
+## Scope
+
+Distinguish containment from dependency and identify the initiator, action, object and evidence behind a relationship. Introduce named views, selection predicates and the risk that a broad selection silently includes new elements. Use a dynamic view for ordered interactions and a deployment view for runtime placement, and explain why a build log alone cannot establish the hosting topology.
+
+## Planned exercises
+
+**Example 4.1**  Describe the handover from the handbook build to the intranet server using precise verbs.
+
+**Example 4.2**  Produce views for handbook authors and for the service desk from the same source, then add a dependency and inspect which views include it.
+
+**Example 4.3**  Trace one recorded publication in a dynamic view and map its verified execution locations.
+
+## What to check
+
+A relationship register distinguishes data movement, invocation and ownership. Each view has a purpose and an expected membership list. Uncertain deployment steps are listed separately.

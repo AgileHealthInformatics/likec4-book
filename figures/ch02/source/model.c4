@@ -1,0 +1,56 @@
+model {
+  author = person 'Handbook author' {
+    description 'Member of the digital services team who writes and publishes the handbook'
+  }
+  staff = person 'Member of staff' {
+    description 'Clinical or administrative staff looking for guidance on a system'
+  }
+
+  handbook = system 'Digital Services Handbook' {
+    description 'Staff guidance on clinical and business systems, published as a website'
+
+    word = datastore 'Word manuscript' {
+      technology 'Microsoft Word'
+      description 'Original text, superseded by the section files'
+    }
+    splitter = container 'Section splitter' {
+      technology 'Python script'
+      description 'Cuts the converted text into numbered section files'
+    }
+    sections = datastore 'Section files' {
+      technology 'Quarto Markdown'
+      description 'The text authors now edit'
+    }
+    build = container 'Site build' {
+      technology 'Quarto'
+      description 'Renders the section files into HTML pages'
+    }
+    publisher = container 'Copy script' {
+      technology 'Script'
+      description 'Copies the rendered site to the intranet server and writes publish.log'
+    }
+    site = website 'Handbook website' {
+      technology 'Static HTML'
+      description 'Rendered pages, served from the intranet server'
+    }
+  }
+
+  serviceDesk = external 'Service desk knowledge base' {
+    description 'Articles that link staff to handbook pages'
+  }
+  survey = external 'Feedback survey service' {
+    description 'Third-party supplier of the feedback widget'
+  }
+
+  author -> handbook.sections 'edits'
+  author -> handbook.build 'runs'
+  author -> handbook.publisher 'runs'
+  handbook.splitter -> handbook.word 'reads converted text of'
+  handbook.splitter -> handbook.sections 'writes numbered files to'
+  handbook.build -> handbook.sections 'reads'
+  handbook.build -> handbook.site 'renders'
+  handbook.publisher -> handbook.site 'copies to the intranet server'
+  staff -> handbook.site 'reads guidance in'
+  serviceDesk -> handbook.site 'links to pages in'
+  handbook.site -> survey 'loads feedback widget from'
+}

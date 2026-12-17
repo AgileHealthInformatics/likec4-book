@@ -1,0 +1,39 @@
+# About this edition {.unnumbered}
+
+**Book prospectus · December 2026**
+
+How do you know whether a diagram still describes the software it represents? This handbook follows one fictional organisation’s publishing workflow from its first context diagram to a versioned model that readers can query, test and compare with build evidence.
+
+The five parts below outline the planned handbook. Each chapter sets out a question, three exercises and a way to check the result. The full text and executable examples are in development.
+
+
+::: {.content-visible when-format="html"}
+
+## 1. Foundations of architecture as code
+
+1. [Why architecture as code?](ch01.qmd)
+2. [Reading the C4 model](ch02.qmd)
+3. [A first working model](ch03.qmd)
+
+## 2. Modelling with LikeC4
+
+4. [Elements, relationships and views](ch04.qmd)
+5. [Vocabulary, identity and evidence](ch05.qmd)
+
+## 3. Architecture automation
+
+6. [Querying the model with TypeScript](ch06.qmd)
+7. [Generating models from records](ch07.qmd)
+8. [Safe changes and their impact](ch08.qmd)
+
+## 4. Governance and assurance
+
+9. [Testing architectural rules](ch09.qmd)
+10. [Review, assurance and publication](ch10.qmd)
+
+## 5. AI and enterprise practice
+
+11. [AI-assisted architecture](ch11.qmd)
+12. [From Sparx EA to LikeC4](ch12.qmd)
+
+:::

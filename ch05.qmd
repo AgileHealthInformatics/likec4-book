@@ -1,0 +1,19 @@
+# Vocabulary, identity and evidence
+
+**Chapter outline** · How does a model keep its meaning when names and structure change?
+
+## Scope
+
+Compare kinds, tags, metadata and descriptive text. Record the intended meaning of each relationship and the permitted source and target combinations. Separate display labels, qualified identifiers and durable external keys. Define provenance, steward, source revision and review date, and represent unknown information without guesses.
+
+## Planned exercises
+
+**Example 5.1**  Compare two ways to describe a generated artefact and choose one.
+
+**Example 5.2**  Record permitted relationship combinations as data that a later test can read.
+
+**Example 5.3**  Follow a durable source key through a move and reject a duplicate key.
+
+## What to check
+
+A versioned glossary defines each term and an identity register preserves continuity across a move.

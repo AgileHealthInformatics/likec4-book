@@ -1,0 +1,19 @@
+# Testing architectural rules
+
+**Chapter outline** · Can a valid model still break an agreed design rule?
+
+## Scope
+
+Translate prose guidance into rules with scope, rationale, evidence, severity and owner. Distinguish a language error from a local policy breach. Define a small set of quality measures with explicit denominators. Implement the relationship rules from Chapter 5 as tests and separate checks on declarations from checks on running systems.
+
+## Planned exercises
+
+**Example 9.1**  Turn a prose modelling standard into a rule record.
+
+**Example 9.2**  Run language validation and a separate policy test on the same input.
+
+**Example 9.3**  Introduce a prohibited relationship in a test copy and explain the exact failure path.
+
+## What to check
+
+The test rejects the breach, accepts the corrected model and names the violated rule. No claim about production follows from passing.

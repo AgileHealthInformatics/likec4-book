@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.20">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>1&nbsp; Why architecture as code? – Architecture as Code with LikeC4</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./ch02.html" rel="next">
+<link href="./index.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-17888a1159294d3eb470f19f6f52f5a5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-e476155606c2333afb34c4d591489e2a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="book.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./ch01.html">Foundations of architecture as code</a></li><li class="breadcrumb-item"><a href="./ch01.html"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Why architecture as code?</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">Architecture as Code with LikeC4</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">About this edition</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Foundations of architecture as code</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch01.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Why architecture as code?</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch02.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Reading the C4 model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch03.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">A first working model</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false">
+ <span class="menu-text">Modelling with LikeC4</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch04.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Elements, relationships and views</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch05.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Vocabulary, identity and evidence</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false">
+ <span class="menu-text">Architecture automation</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch06.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Querying the model with TypeScript</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch07.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Generating models from records</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch08.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Safe changes and their impact</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false">
+ <span class="menu-text">Governance and assurance</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch09.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Testing architectural rules</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch10.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Review, assurance and publication</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false">
+ <span class="menu-text">AI and enterprise practice</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch11.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">AI-assisted architecture</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch12.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">From Sparx EA to LikeC4</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#sec-page-sources" id="toc-sec-page-sources" class="nav-link active" data-scroll-target="#sec-page-sources"><span class="header-section-number">1.1</span> A published page and its sources</a></li>
+  <li><a href="#sec-evidence-kinds" id="toc-sec-evidence-kinds" class="nav-link" data-scroll-target="#sec-evidence-kinds"><span class="header-section-number">1.2</span> Three kinds of evidence</a></li>
+  <li><a href="#ex-1-1" id="toc-ex-1-1" class="nav-link" data-scroll-target="#ex-1-1"><span class="header-section-number">1.3</span> Example 1.1 Inventory the evidence behind one published page</a></li>
+  <li><a href="#sec-correction-path" id="toc-sec-correction-path" class="nav-link" data-scroll-target="#sec-correction-path"><span class="header-section-number">1.4</span> How a correction reaches a reader</a></li>
+  <li><a href="#ex-1-2" id="toc-ex-1-2" class="nav-link" data-scroll-target="#ex-1-2"><span class="header-section-number">1.5</span> Example 1.2 Predict the effect of a new section on page addresses</a></li>
+  <li><a href="#sec-diagram-limits" id="toc-sec-diagram-limits" class="nav-link" data-scroll-target="#sec-diagram-limits"><span class="header-section-number">1.6</span> What a diagram leaves unanswered</a></li>
+  <li><a href="#ex-1-3" id="toc-ex-1-3" class="nav-link" data-scroll-target="#ex-1-3"><span class="header-section-number">1.7</span> Example 1.3 Decide which facts deserve identifiers</a></li>
+  <li><a href="#sec-ch01-check" id="toc-sec-ch01-check" class="nav-link" data-scroll-target="#sec-ch01-check"><span class="header-section-number">1.8</span> What to check</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+<div class="edition"><span>BOOK PROSPECTUS</span><a href="LikeC4-Handbook.pdf" download="">Download PDF ↓</a></div>
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./ch01.html">Foundations of architecture as code</a></li><li class="breadcrumb-item"><a href="./ch01.html"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Why architecture as code?</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Why architecture as code?</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Suppose a nurse at Fenmoor Community Health reports that the staff handbook gives the wrong telephone option for out-of-hours help with referrals. Fenmoor is a fictional organisation, and its files are constructed for this book. The handbook is a website. Before anyone can correct the page they need to know which file produced it, whether that file is still the one that gets published, and what else changes when it is edited. The question sounds administrative. It is architectural, because answering it requires a description of a system, its parts, the flows between them and the evidence that each statement about them is true.</p>
+<p>This chapter works through that question for Fenmoor’s <em>Digital Services Handbook</em>, a small website that explains the organisation’s clinical and business systems to its staff. You will build an evidence inventory for one published page, predict the effect of a planned change on every page address, and write a scope note that decides which facts about the publishing process deserve to be maintained as a model. The chapter uses no modelling tool. <a href="./ch02.html">Chapter 2</a> introduces the C4 model and <a href="./ch03.html">Chapter 3</a> sets up the LikeC4 workspace.</p>
+<section id="sec-page-sources" class="level2" data-number="1.1">
+<h2 data-number="1.1" class="anchored" data-anchor-id="sec-page-sources"><span class="header-section-number">1.1</span> A published page and its sources</h2>
+<p>The handbook is a Quarto website. Quarto reads Markdown source files, applies the settings in a configuration file called <code>_quarto.yml</code> and writes a set of HTML pages. The digital services team keeps everything in one shared project folder, which holds more than that simple chain suggests.</p>
+<pre class="text"><code>fenmoor-handbook/
+├── source/
+│   └── Digital Services Handbook.docx
+├── handbook.md
+├── split_sections.py
+├── sections/
+│   ├── section-01.qmd           (Introduction)
+│   ├── section-02.qmd           (Accounts and passwords)
+│   ├── section-03.qmd           (Electronic patient record)
+│   ├── section-04.qmd           (Booking and referrals)
+│   ├── section-05.qmd           (Electronic prescribing)
+│   ├── section-06.qmd           (Pathology results)
+│   └── section-07.qmd           (Getting help)
+├── index.qmd
+├── _quarto.yml
+├── _includes/
+│   └── feedback.html
+├── publish.log
+└── _site/                       (rendered website)</code></pre>
+<p>Each of these files suggests something about how the handbook is produced, and the suggestions do not all agree. The Word document implies that the handbook is written in Word. The Python script implies that the Markdown is derived from Word by a repeatable step. The seven section files imply that the text is now edited as Markdown. The log implies that someone copies the site to a server. A newcomer to the folder cannot tell from the listing alone which of these describes the process as it works today.</p>
+</section>
+<section id="sec-evidence-kinds" class="level2" data-number="1.2">
+<h2 data-number="1.2" class="anchored" data-anchor-id="sec-evidence-kinds"><span class="header-section-number">1.2</span> Three kinds of evidence</h2>
+<p>It helps to separate three kinds of evidence before opening any file, because each answers a different question and none can stand in for another.</p>
+<p>Configuration and scripts describe an intention. <code>_quarto.yml</code> states which files should be rendered, in what order and into which folder. It says nothing about whether anyone has rendered them since it was last edited.</p>
+<p>Records describe events. A commit, a build log or a deployment entry states that something happened to a particular revision at a particular time. Records are what you need to say which version of a page a reader received on a given day.</p>
+<p>Outputs show results. A rendered page in <code>_site</code> shows what one run of Quarto produced. The page a reader’s browser receives is a further output, and it can differ from the local copy if the server holds a different copy or a cache serves an older one.</p>
+<p>File timestamps form a fourth and weaker kind of evidence. They record when a file last changed on some machine. Copying, synchronising or unpacking a folder can alter them, and they carry no author and no reason. Timestamps are useful for forming a hypothesis and poor at confirming one.</p>
+<p>Fenmoor’s folder is rich in intentions and outputs. Its only record is <code>publish.log</code>, a text file to which a copy script appends one line each time the site is sent to the intranet server. <a href="./ch04.html">Chapter 4</a> traces a recorded publication in detail and <a href="./ch10.html">Chapter 10</a> connects published pages to their build records.</p>
+</section>
+<section id="ex-1-1" class="level2" data-number="1.3">
+<h2 data-number="1.3" class="anchored" data-anchor-id="ex-1-1"><span class="header-section-number">1.3</span> Example 1.1 Inventory the evidence behind one published page</h2>
+<p>The aim of this example is to establish which source produced the published page “Booking and referrals”, and to state how confident you can be in that answer.</p>
+<p>The inputs are the project folder, the rendered page <code>_site/sections/section-04.html</code> and the last line of <code>publish.log</code>.</p>
+<p>Start from the output and work backwards. The rendered page has the title “Booking and referrals”. Quarto writes its own version into a <code>generator</code> element in the header of each page it renders, so the page identifies the release that produced it. The file timestamps in <code>_site</code> place the render on 12 June 2026, and the last line of <code>publish.log</code> records a copy to the intranet server on the same afternoon.</p>
+<p>Next, find the configuration that lists the page. <code>_quarto.yml</code> lists <code>sections/section-04.qmd</code> as the fourth page in the sidebar. Nothing in the configuration mentions the Word document or <code>handbook.md</code>.</p>
+<p>Three files contain the text of the page. These are the Word document, the single Markdown file <code>handbook.md</code> and the section file <code>sections/section-04.qmd</code>. Comparing them shows where they part company. The Word document and <code>handbook.md</code> give the same instruction for out-of-hours referrals.</p>
+<pre class="text"><code>Outside office hours, call the service desk and choose option 2.</code></pre>
+<p>The section file gives a different one.</p>
+<pre class="text"><code>Outside office hours, call the service desk and choose option 3
+for urgent referral problems.</code></pre>
+<p>The rendered page contains the second wording. The corrected instruction therefore reached the output, and the instruction in Word did not. That single observation links the output to one source file more firmly than any amount of reading the configuration could. It also answers the nurse’s report in an unexpected way. The published page already says option 3, so either the nurse was reading an older copy, or the server holds something other than the folder’s <code>_site</code>, or option 3 is itself wrong. Each possibility points to different evidence.</p>
+<p>The inventory records each item, the kind of evidence it provides, what it establishes and where its authority ends.</p>
+<div id="tbl-ex-1-1" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ex-1-1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1.1: Evidence inventory for the published “Booking and referrals” page
+</figcaption>
+<div aria-describedby="tbl-ex-1-1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Kind</th>
+<th>Establishes</th>
+<th>Does not establish</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>_site/sections/section-04.html</code></td>
+<td>Output</td>
+<td>A render on 12 June 2026 produced this page with the option 3 wording</td>
+<td>That staff receive this version</td>
+</tr>
+<tr class="even">
+<td><code>publish.log</code></td>
+<td>Record</td>
+<td>A copy to the intranet server ran on 12 June 2026</td>
+<td>Which files were copied or whether the copy succeeded</td>
+</tr>
+<tr class="odd">
+<td><code>_quarto.yml</code></td>
+<td>Intention</td>
+<td>The page is rendered from <code>sections/section-04.qmd</code></td>
+<td>When the configuration took this form</td>
+</tr>
+<tr class="even">
+<td><code>sections/section-04.qmd</code></td>
+<td>Source</td>
+<td>It holds the wording found in the output</td>
+<td>Who changed it or why, other than a timestamp of 9 June 2026</td>
+</tr>
+<tr class="odd">
+<td><code>handbook.md</code></td>
+<td>Superseded source</td>
+<td>The text as first converted from Word</td>
+<td>Which tool performed the conversion</td>
+</tr>
+<tr class="even">
+<td><code>Digital Services Handbook.docx</code></td>
+<td>Superseded source</td>
+<td>The original text, still saying option 2</td>
+<td>Whether anyone still treats it as authoritative</td>
+</tr>
+<tr class="odd">
+<td><code>split_sections.py</code></td>
+<td>Intention</td>
+<td>How the single file was divided into section files</td>
+<td>That this version of the script was the one run</td>
+</tr>
+<tr class="even">
+<td>Live intranet page, service desk call options</td>
+<td>Output and external fact</td>
+<td>Not examined in this example</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The expected result is a conclusion with its limits stated. The published page was rendered from <code>sections/section-04.qmd</code>, and the Word document is no longer its source. Repeating the comparison for every page shows that this is the general pattern. Five of the seven section files now differ from their part of <code>handbook.md</code>. A correction made in Word would not reach staff, and a correction made in a section file leaves the Word document silently out of date.</p>
+<p>The limits matter as much as the conclusion. <code>publish.log</code> shows that a copy ran, and it does not show what the intranet server is serving now. Whether option 3 is the right telephone option is a fact about the service desk, which no file in the folder can settle. The inventory says so explicitly so that nobody fills the gaps with an assumption.</p>
+</section>
+<section id="sec-correction-path" class="level2" data-number="1.4">
+<h2 data-number="1.4" class="anchored" data-anchor-id="sec-correction-path"><span class="header-section-number">1.4</span> How a correction reaches a reader</h2>
+<p>With the source identified, you can follow a correction from the author’s keyboard to the reader’s screen and mark where the evidence runs out.</p>
+<ol type="1">
+<li>An author edits <code>sections/section-04.qmd</code>. The Word document and <code>handbook.md</code> are not touched, and nothing in the folder reminds anyone that they have fallen further behind.</li>
+<li>Someone renders the site. Quarto reads <code>_quarto.yml</code>, renders every listed page and rewrites <code>_site</code>. A full render rewrites all seven section pages, so the feedback include and the stylesheet are applied afresh to every page, whether or not its text changed.</li>
+<li>Someone runs the copy script, which sends <code>_site</code> to the intranet server and appends a line to <code>publish.log</code>.</li>
+<li>A member of staff opens the page, possibly through a link in another system, and may receive a cached copy for a while after the update.</li>
+</ol>
+<p>The folder supports the first two steps directly and the third step partly. The script, the configuration and the rendered output show what happens and in what order, and the log shows that the third step ran on particular days. The fourth step depends on the server, on caches and on the links that other systems hold, none of which appear in the folder. A description of the process that presented all four steps with equal confidence would be overstating its evidence. Marking the boundary between what you have seen and what you have inferred is the habit this book asks you to keep in every model.</p>
+<p>The path also shows who can change what. Steps 1 and 2 are under the digital services team’s control on one machine. Step 3 involves an intranet server with its own settings and access rights. Step 4 involves browsers, caches and other teams’ systems that the handbook’s authors do not control. A model meant to answer “has this correction reached staff yet?” has to include all three areas of control, even where it can only record that a fact is unknown.</p>
+</section>
+<section id="ex-1-2" class="level2" data-number="1.5">
+<h2 data-number="1.5" class="anchored" data-anchor-id="ex-1-2"><span class="header-section-number">1.5</span> Example 1.2 Predict the effect of a new section on page addresses</h2>
+<p>The digital services team wants to add a section on remote access, placed third so that it sits beside accounts and passwords. This example predicts what the change does to the address of every page, before anyone renders it.</p>
+<p>The inputs are <code>split_sections.py</code>, <code>_quarto.yml</code>, the current <code>_site</code> folder and a list of handbook links exported from the service desk’s knowledge base.</p>
+<p>The script reads <code>handbook.md</code>, cuts it at each level-one heading and writes each part to a numbered file. One line decides the filename.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Titles produced clashing slugs, so number the files instead</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>name <span class="op">=</span> <span class="ss">f"section-</span><span class="sc">{</span>i<span class="sc">:02d}</span><span class="ss">.qmd"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The comment records a reasonable decision. Two early section titles produced the same short name, so the author switched to numbering by position. The consequence is that a page’s address depends on how many sections come before it. Quarto renders <code>section-04.qmd</code> to <code>section-04.html</code>, so the published address carries the same number.</p>
+<p>Work through the planned insertion. The new section becomes <code>section-03</code>, and every later section moves down one place.</p>
+<div id="tbl-ex-1-2" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ex-1-2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1.2: Page addresses before and after inserting a third section
+</figcaption>
+<div aria-describedby="tbl-ex-1-2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Page</th>
+<th>Address today</th>
+<th>Address after the change</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Electronic patient record</td>
+<td><code>section-03.html</code></td>
+<td><code>section-04.html</code></td>
+</tr>
+<tr class="even">
+<td>Booking and referrals</td>
+<td><code>section-04.html</code></td>
+<td><code>section-05.html</code></td>
+</tr>
+<tr class="odd">
+<td>Electronic prescribing</td>
+<td><code>section-05.html</code></td>
+<td><code>section-06.html</code></td>
+</tr>
+<tr class="even">
+<td>Pathology results</td>
+<td><code>section-06.html</code></td>
+<td><code>section-07.html</code></td>
+</tr>
+<tr class="odd">
+<td>Getting help</td>
+<td><code>section-07.html</code></td>
+<td><code>section-08.html</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Now compare the table with the service desk export. Twelve knowledge articles link to handbook pages, and four of them link to <code>section-05.html</code> for help with electronic prescribing. After the change, those four links will still work. They will open “Booking and referrals”. A member of staff following the link will see a page that loads normally and describes a different system, and nothing will report an error.</p>
+<p>Nothing in this sequence fails. The script runs without error, Quarto renders every page and every link resolves. No step checks that an address still identifies the same content, because no step has been told that addresses matter. The decision to number files by position was made inside the handbook project, and its cost falls on the service desk, whose articles nobody in the project maintains. Whether to keep numbering by position, switch to stable names or redirect the old addresses is therefore a decision about the identity of published pages, with consequences for people outside the project. <a href="./ch05.html">Chapter 5</a> returns to the difference between a display name, an internal identifier and a durable key.</p>
+<p>The expected result is the table above, the list of affected knowledge articles and a recommendation that the insertion waits until page addresses are stable. The prediction rests on the script and the configuration, which describe intentions. It becomes evidence only when a render of the change confirms the new addresses.</p>
+</section>
+<section id="sec-diagram-limits" class="level2" data-number="1.6">
+<h2 data-number="1.6" class="anchored" data-anchor-id="sec-diagram-limits"><span class="header-section-number">1.6</span> What a diagram leaves unanswered</h2>
+<p>Draw the publishing process as a diagram and you would show a Word document feeding a conversion step, a script splitting the result into section files, Quarto rendering those files into <code>_site</code>, a copy script sending the site to a server, and staff reading the pages. Every box and arrow would be correct. None of the findings from the two examples would be visible.</p>
+<p>The examples raised questions of a different kind.</p>
+<ul>
+<li>Which file is authoritative for the text of a page?</li>
+<li>Which revision produced the page a member of staff saw on a given day?</li>
+<li>What breaks, and for whom, if a section is inserted or renamed?</li>
+<li>What third-party code reaches a reader’s browser?</li>
+<li>Who decides whether the Word document is retired or kept in step?</li>
+</ul>
+<p>The fourth question deserves a moment. <code>_quarto.yml</code> includes <code>_includes/feedback.html</code> in the header of every page, and that file loads a feedback widget from an external survey supplier. Every rendered page carries it. That fact concerns staff privacy, information governance and any notice the site should give, and it is invisible in a diagram that shows only how content flows from author to reader.</p>
+<p>Each answer to these questions is a fact that someone must keep current. Keeping a fact current has a cost. It needs an owner, a source of evidence and an event that tells the owner to look again. Maintaining such facts as a model pays when the same question recurs, when more than one person asks it, when the answer changes as the system changes, and when a wrong answer is expensive. A fact that one person needs once is better written down in prose and left there.</p>
+<p>The cost also depends on how a fact is kept current. Some answers can be derived again from the files whenever they are needed. The mapping from section files to page addresses can be read from <code>_quarto.yml</code>, and the presence of the feedback widget can be detected by searching the rendered output. A program can check facts of this kind on every build, so they stay current at little cost once the check exists. Other answers are assertions that only a person can make. Whether the Word document has been retired, or whether page addresses may change, is a decision recorded by someone with the authority to make it. No amount of reading the files will establish it.</p>
+<p>A model usually holds both kinds side by side, and the distinction decides how each is maintained. Derived facts are maintained by automation that regenerates or tests them, which is the subject of <a href="./ch06.html">Part III</a>. Asserted facts are maintained by ownership, review dates and an audit trail, which <a href="./ch05.html">Chapter 5</a> introduces. Treating an asserted fact as if it were derived leaves nobody responsible for it. Treating a derived fact as if it were asserted spends a reviewer’s time on something a program could check.</p>
+</section>
+<section id="ex-1-3" class="level2" data-number="1.7">
+<h2 data-number="1.7" class="anchored" data-anchor-id="ex-1-3"><span class="header-section-number">1.7</span> Example 1.3 Decide which facts deserve identifiers</h2>
+<p>This example turns the findings into a scope note, a short statement of which facts the model will maintain and why. The inputs are the inventory from <a href="#ex-1-1">Example 1.1</a> and the prediction from <a href="#ex-1-2">Example 1.2</a>.</p>
+<p>For each candidate fact, ask four questions. Who reads it? What decision does it support? What evidence establishes it? What event would make it wrong? A fact earns a persistent identifier when all four have answers and the decision recurs. If you cannot name a decision, the fact belongs in prose.</p>
+<div id="tbl-ex-1-3" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ex-1-3-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1.3: Scope note for the handbook publishing process
+</figcaption>
+<div aria-describedby="tbl-ex-1-3-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Fact</th>
+<th>Reader and decision</th>
+<th>Evidence and review trigger</th>
+<th>Treatment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Each page is rendered from one named section file</td>
+<td>Authors, deciding where to make a correction</td>
+<td><code>_quarto.yml</code> and the output comparison. Review when a section is added, renamed or split</td>
+<td>Model, derived from the configuration, with identifiers for each source file and page</td>
+</tr>
+<tr class="even">
+<td>The Word document is no longer the source of published text</td>
+<td>Digital services lead, deciding whether to retire it or keep it in step</td>
+<td>The comparison in Example 1.1. Review whenever the Word document is edited</td>
+<td>Model, asserted by the lead and recorded as a superseded source</td>
+</tr>
+<tr class="odd">
+<td>Other systems link to page addresses</td>
+<td>Authors and the service desk, deciding whether a change to the sections is safe</td>
+<td>The service desk export. Review whenever sections move or the export changes</td>
+<td>Model, recorded as dependencies from external systems on each page</td>
+</tr>
+<tr class="even">
+<td>Every page loads a third-party feedback widget</td>
+<td>Information governance lead, deciding what notice and agreement the site needs</td>
+<td>The configuration and the rendered pages. Review when the includes change</td>
+<td>Model, derived from the rendered output and recorded as an external dependency</td>
+</tr>
+<tr class="odd">
+<td>Why the script numbers files by position</td>
+<td>Script maintainer, with no recurring decision</td>
+<td>The comment in <code>split_sections.py</code></td>
+<td>Prose, in the change record that replaces it</td>
+</tr>
+<tr class="even">
+<td>The exact wording of each page</td>
+<td>Authors</td>
+<td>The section files themselves</td>
+<td>Omit, because the files already hold it</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Four facts are retained and two are left out of the model. The retained facts share three features. Each concerns a relationship between two things, such as a source producing a page or another system linking to it. Each is depended on by more than one person. Each becomes wrong when the system changes, so the model needs a way to notice. Those are the facts that the following chapters describe in a model, test and publish.</p>
+<p>The note also carries its gaps forward. The intranet server, its caches and the service desk’s telephone options were not examined, so no retained fact yet rests on what staff actually receive. The scope note says which facts are established from configuration and output only. That statement prevents a later reader from treating the model as more certain than its evidence.</p>
+</section>
+<section id="sec-ch01-check" class="level2" data-number="1.8">
+<h2 data-number="1.8" class="anchored" data-anchor-id="sec-ch01-check"><span class="header-section-number">1.8</span> What to check</h2>
+<p>You have completed this chapter when your scope note names, for each retained fact, the reader, the decision it supports, the evidence that establishes it and the event that would require it to be reviewed.</p>
+<p>Two further checks guard against a note that looks complete but is not. Every retained fact should cite evidence you could show to a colleague, and at least one should rest on an output or a record as well as on configuration. Every gap you found should appear in the note as a gap, with the source that would close it, so that the next person to read it can tell what is known from what is assumed.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./index.html" class="pagination-link" aria-label="About this edition">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">About this edition</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./ch02.html" class="pagination-link" aria-label="Reading the C4 model">
+        <span class="nav-page-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Reading the C4 model</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

@@ -1,0 +1,50 @@
+project:
+  type: book
+  output-dir: docs
+lang: en-GB
+book:
+  title: "Architecture as Code with LikeC4"
+  subtitle: "A practical handbook for modelling, automation and governance"
+  author: "Dr Tito Castillo FBCS CITP CDMP CHCIO"
+  output-file: LikeC4-Handbook
+  search: true
+  sidebar:
+    collapse-level: 1
+  chapters:
+    - index.qmd
+    - part: "Foundations of architecture as code"
+      chapters:
+        - ch01.qmd
+        - ch02.qmd
+        - ch03.qmd
+    - part: "Modelling with LikeC4"
+      chapters:
+        - ch04.qmd
+        - ch05.qmd
+    - part: "Architecture automation"
+      chapters:
+        - ch06.qmd
+        - ch07.qmd
+        - ch08.qmd
+    - part: "Governance and assurance"
+      chapters:
+        - ch09.qmd
+        - ch10.qmd
+    - part: "AI and enterprise practice"
+      chapters:
+        - ch11.qmd
+        - ch12.qmd
+format:
+  html:
+    theme: cosmo
+    css: book.css
+    code-copy: true
+    code-overflow: scroll
+    toc: true
+    include-before-body: download.html
+  typst:
+    template-partials: [typst-show.typ]
+    papersize: a4
+    toc: true
+    toc-depth: 1
+    fontsize: 12pt

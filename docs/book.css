@@ -1,0 +1,15 @@
+:root{--ink:#163449;--sea:#006c63;--bs-link-color:#006c63}
+body{color:var(--ink);font-size:1.1rem;line-height:1.72}
+main p,main li{max-width:68ch}
+main h1,main h2,.sidebar-title{font-family:Georgia,serif;color:var(--ink);letter-spacing:-.025em;line-height:1.13}
+main h1{font-size:clamp(2rem,4vw,3rem)}
+main h2{font-size:1.5rem;margin-top:1.75em;padding-bottom:.38em}
+main strong,.chapter-number,main a{color:var(--sea)}
+main a{text-underline-offset:4px}
+#quarto-sidebar{background:#f3f7f6;padding-inline:1rem}
+.sidebar-item-text{line-height:1.45}
+.sidebar-item{padding-block:.15rem}
+.edition{font:700 .75rem system-ui;letter-spacing:.09em;color:var(--sea);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;justify-content:space-between;border-top:4px solid var(--sea);padding-top:1rem;margin:1rem 0 2rem}
+.edition a{background:var(--sea);color:white;padding:.65rem .95rem;border-radius:.3rem;letter-spacing:normal;font-size:.9rem;text-decoration:none}
+.edition a:hover{background:var(--ink)}
+@media(max-width:700px){body{font-size:1.04rem}.edition{margin:0 0 1.2rem}.edition span{font-size:.65rem}.edition a{padding:.65rem}.sidebar-title{font-size:1.2rem}main h2{font-size:1.35rem}}

@@ -1,0 +1,612 @@
+[
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Architecture as Code with LikeC4",
+    "section": "",
+    "text": "About this edition\nBook prospectus · December 2026\nHow do you know whether a diagram still describes the software it represents? This handbook follows one fictional organisation’s publishing workflow from its first context diagram to a versioned model that readers can query, test and compare with build evidence.\nThe five parts below outline the planned handbook. Each chapter sets out a question, three exercises and a way to check the result. The full text and executable examples are in development.",
+    "crumbs": [
+      "About this edition"
+    ]
+  },
+  {
+    "objectID": "index.html#foundations-of-architecture-as-code",
+    "href": "index.html#foundations-of-architecture-as-code",
+    "title": "Architecture as Code with LikeC4",
+    "section": "1. Foundations of architecture as code",
+    "text": "1. Foundations of architecture as code\n\nWhy architecture as code?\nReading the C4 model\nA first working model",
+    "crumbs": [
+      "About this edition"
+    ]
+  },
+  {
+    "objectID": "index.html#modelling-with-likec4",
+    "href": "index.html#modelling-with-likec4",
+    "title": "Architecture as Code with LikeC4",
+    "section": "2. Modelling with LikeC4",
+    "text": "2. Modelling with LikeC4\n\nElements, relationships and views\nVocabulary, identity and evidence",
+    "crumbs": [
+      "About this edition"
+    ]
+  },
+  {
+    "objectID": "index.html#architecture-automation",
+    "href": "index.html#architecture-automation",
+    "title": "Architecture as Code with LikeC4",
+    "section": "3. Architecture automation",
+    "text": "3. Architecture automation\n\nQuerying the model with TypeScript\nGenerating models from records\nSafe changes and their impact",
+    "crumbs": [
+      "About this edition"
+    ]
+  },
+  {
+    "objectID": "index.html#governance-and-assurance",
+    "href": "index.html#governance-and-assurance",
+    "title": "Architecture as Code with LikeC4",
+    "section": "4. Governance and assurance",
+    "text": "4. Governance and assurance\n\nTesting architectural rules\nReview, assurance and publication",
+    "crumbs": [
+      "About this edition"
+    ]
+  },
+  {
+    "objectID": "index.html#ai-and-enterprise-practice",
+    "href": "index.html#ai-and-enterprise-practice",
+    "title": "Architecture as Code with LikeC4",
+    "section": "5. AI and enterprise practice",
+    "text": "5. AI and enterprise practice\n\nAI-assisted architecture\nFrom Sparx EA to LikeC4",
+    "crumbs": [
+      "About this edition"
+    ]
+  },
+  {
+    "objectID": "ch01.html",
+    "href": "ch01.html",
+    "title": "1  Why architecture as code?",
+    "section": "",
+    "text": "1.1 A published page and its sources\nSuppose a nurse at Fenmoor Community Health reports that the staff handbook gives the wrong telephone option for out-of-hours help with referrals. Fenmoor is a fictional organisation, and its files are constructed for this book. The handbook is a website. Before anyone can correct the page they need to know which file produced it, whether that file is still the one that gets published, and what else changes when it is edited. The question sounds administrative. It is architectural, because answering it requires a description of a system, its parts, the flows between them and the evidence that each statement about them is true.\nThis chapter works through that question for Fenmoor’s Digital Services Handbook, a small website that explains the organisation’s clinical and business systems to its staff. You will build an evidence inventory for one published page, predict the effect of a planned change on every page address, and write a scope note that decides which facts about the publishing process deserve to be maintained as a model. The chapter uses no modelling tool. Chapter 2 introduces the C4 model and Chapter 3 sets up the LikeC4 workspace.\nThe handbook is a Quarto website. Quarto reads Markdown source files, applies the settings in a configuration file called _quarto.yml and writes a set of HTML pages. The digital services team keeps everything in one shared project folder, which holds more than that simple chain suggests.\nEach of these files suggests something about how the handbook is produced, and the suggestions do not all agree. The Word document implies that the handbook is written in Word. The Python script implies that the Markdown is derived from Word by a repeatable step. The seven section files imply that the text is now edited as Markdown. The log implies that someone copies the site to a server. A newcomer to the folder cannot tell from the listing alone which of these describes the process as it works today.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Why architecture as code?</span>"
+    ]
+  },
+  {
+    "objectID": "ch01.html#sec-page-sources",
+    "href": "ch01.html#sec-page-sources",
+    "title": "1  Why architecture as code?",
+    "section": "",
+    "text": "fenmoor-handbook/\n├── source/\n│   └── Digital Services Handbook.docx\n├── handbook.md\n├── split_sections.py\n├── sections/\n│   ├── section-01.qmd           (Introduction)\n│   ├── section-02.qmd           (Accounts and passwords)\n│   ├── section-03.qmd           (Electronic patient record)\n│   ├── section-04.qmd           (Booking and referrals)\n│   ├── section-05.qmd           (Electronic prescribing)\n│   ├── section-06.qmd           (Pathology results)\n│   └── section-07.qmd           (Getting help)\n├── index.qmd\n├── _quarto.yml\n├── _includes/\n│   └── feedback.html\n├── publish.log\n└── _site/                       (rendered website)",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Why architecture as code?</span>"
+    ]
+  },
+  {
+    "objectID": "ch01.html#sec-evidence-kinds",
+    "href": "ch01.html#sec-evidence-kinds",
+    "title": "1  Why architecture as code?",
+    "section": "1.2 Three kinds of evidence",
+    "text": "1.2 Three kinds of evidence\nIt helps to separate three kinds of evidence before opening any file, because each answers a different question and none can stand in for another.\nConfiguration and scripts describe an intention. _quarto.yml states which files should be rendered, in what order and into which folder. It says nothing about whether anyone has rendered them since it was last edited.\nRecords describe events. A commit, a build log or a deployment entry states that something happened to a particular revision at a particular time. Records are what you need to say which version of a page a reader received on a given day.\nOutputs show results. A rendered page in _site shows what one run of Quarto produced. The page a reader’s browser receives is a further output, and it can differ from the local copy if the server holds a different copy or a cache serves an older one.\nFile timestamps form a fourth and weaker kind of evidence. They record when a file last changed on some machine. Copying, synchronising or unpacking a folder can alter them, and they carry no author and no reason. Timestamps are useful for forming a hypothesis and poor at confirming one.\nFenmoor’s folder is rich in intentions and outputs. Its only record is publish.log, a text file to which a copy script appends one line each time the site is sent to the intranet server. Chapter 4 traces a recorded publication in detail and Chapter 10 connects published pages to their build records.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Why architecture as code?</span>"
+    ]
+  },
+  {
+    "objectID": "ch01.html#ex-1-1",
+    "href": "ch01.html#ex-1-1",
+    "title": "1  Why architecture as code?",
+    "section": "1.3 Example 1.1 Inventory the evidence behind one published page",
+    "text": "1.3 Example 1.1 Inventory the evidence behind one published page\nThe aim of this example is to establish which source produced the published page “Booking and referrals”, and to state how confident you can be in that answer.\nThe inputs are the project folder, the rendered page _site/sections/section-04.html and the last line of publish.log.\nStart from the output and work backwards. The rendered page has the title “Booking and referrals”. Quarto writes its own version into a generator element in the header of each page it renders, so the page identifies the release that produced it. The file timestamps in _site place the render on 12 June 2026, and the last line of publish.log records a copy to the intranet server on the same afternoon.\nNext, find the configuration that lists the page. _quarto.yml lists sections/section-04.qmd as the fourth page in the sidebar. Nothing in the configuration mentions the Word document or handbook.md.\nThree files contain the text of the page. These are the Word document, the single Markdown file handbook.md and the section file sections/section-04.qmd. Comparing them shows where they part company. The Word document and handbook.md give the same instruction for out-of-hours referrals.\nOutside office hours, call the service desk and choose option 2.\nThe section file gives a different one.\nOutside office hours, call the service desk and choose option 3\nfor urgent referral problems.\nThe rendered page contains the second wording. The corrected instruction therefore reached the output, and the instruction in Word did not. That single observation links the output to one source file more firmly than any amount of reading the configuration could. It also answers the nurse’s report in an unexpected way. The published page already says option 3, so either the nurse was reading an older copy, or the server holds something other than the folder’s _site, or option 3 is itself wrong. Each possibility points to different evidence.\nThe inventory records each item, the kind of evidence it provides, what it establishes and where its authority ends.\n\n\n\nTable 1.1: Evidence inventory for the published “Booking and referrals” page\n\n\n\n\n\n\n\n\n\n\n\nItem\nKind\nEstablishes\nDoes not establish\n\n\n\n\n_site/sections/section-04.html\nOutput\nA render on 12 June 2026 produced this page with the option 3 wording\nThat staff receive this version\n\n\npublish.log\nRecord\nA copy to the intranet server ran on 12 June 2026\nWhich files were copied or whether the copy succeeded\n\n\n_quarto.yml\nIntention\nThe page is rendered from sections/section-04.qmd\nWhen the configuration took this form\n\n\nsections/section-04.qmd\nSource\nIt holds the wording found in the output\nWho changed it or why, other than a timestamp of 9 June 2026\n\n\nhandbook.md\nSuperseded source\nThe text as first converted from Word\nWhich tool performed the conversion\n\n\nDigital Services Handbook.docx\nSuperseded source\nThe original text, still saying option 2\nWhether anyone still treats it as authoritative\n\n\nsplit_sections.py\nIntention\nHow the single file was divided into section files\nThat this version of the script was the one run\n\n\nLive intranet page, service desk call options\nOutput and external fact\nNot examined in this example\n\n\n\n\n\n\n\nThe expected result is a conclusion with its limits stated. The published page was rendered from sections/section-04.qmd, and the Word document is no longer its source. Repeating the comparison for every page shows that this is the general pattern. Five of the seven section files now differ from their part of handbook.md. A correction made in Word would not reach staff, and a correction made in a section file leaves the Word document silently out of date.\nThe limits matter as much as the conclusion. publish.log shows that a copy ran, and it does not show what the intranet server is serving now. Whether option 3 is the right telephone option is a fact about the service desk, which no file in the folder can settle. The inventory says so explicitly so that nobody fills the gaps with an assumption.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Why architecture as code?</span>"
+    ]
+  },
+  {
+    "objectID": "ch01.html#sec-correction-path",
+    "href": "ch01.html#sec-correction-path",
+    "title": "1  Why architecture as code?",
+    "section": "1.4 How a correction reaches a reader",
+    "text": "1.4 How a correction reaches a reader\nWith the source identified, you can follow a correction from the author’s keyboard to the reader’s screen and mark where the evidence runs out.\n\nAn author edits sections/section-04.qmd. The Word document and handbook.md are not touched, and nothing in the folder reminds anyone that they have fallen further behind.\nSomeone renders the site. Quarto reads _quarto.yml, renders every listed page and rewrites _site. A full render rewrites all seven section pages, so the feedback include and the stylesheet are applied afresh to every page, whether or not its text changed.\nSomeone runs the copy script, which sends _site to the intranet server and appends a line to publish.log.\nA member of staff opens the page, possibly through a link in another system, and may receive a cached copy for a while after the update.\n\nThe folder supports the first two steps directly and the third step partly. The script, the configuration and the rendered output show what happens and in what order, and the log shows that the third step ran on particular days. The fourth step depends on the server, on caches and on the links that other systems hold, none of which appear in the folder. A description of the process that presented all four steps with equal confidence would be overstating its evidence. Marking the boundary between what you have seen and what you have inferred is the habit this book asks you to keep in every model.\nThe path also shows who can change what. Steps 1 and 2 are under the digital services team’s control on one machine. Step 3 involves an intranet server with its own settings and access rights. Step 4 involves browsers, caches and other teams’ systems that the handbook’s authors do not control. A model meant to answer “has this correction reached staff yet?” has to include all three areas of control, even where it can only record that a fact is unknown.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Why architecture as code?</span>"
+    ]
+  },
+  {
+    "objectID": "ch01.html#ex-1-2",
+    "href": "ch01.html#ex-1-2",
+    "title": "1  Why architecture as code?",
+    "section": "1.5 Example 1.2 Predict the effect of a new section on page addresses",
+    "text": "1.5 Example 1.2 Predict the effect of a new section on page addresses\nThe digital services team wants to add a section on remote access, placed third so that it sits beside accounts and passwords. This example predicts what the change does to the address of every page, before anyone renders it.\nThe inputs are split_sections.py, _quarto.yml, the current _site folder and a list of handbook links exported from the service desk’s knowledge base.\nThe script reads handbook.md, cuts it at each level-one heading and writes each part to a numbered file. One line decides the filename.\n# Titles produced clashing slugs, so number the files instead\nname = f\"section-{i:02d}.qmd\"\nThe comment records a reasonable decision. Two early section titles produced the same short name, so the author switched to numbering by position. The consequence is that a page’s address depends on how many sections come before it. Quarto renders section-04.qmd to section-04.html, so the published address carries the same number.\nWork through the planned insertion. The new section becomes section-03, and every later section moves down one place.\n\n\n\nTable 1.2: Page addresses before and after inserting a third section\n\n\n\n\n\nPage\nAddress today\nAddress after the change\n\n\n\n\nElectronic patient record\nsection-03.html\nsection-04.html\n\n\nBooking and referrals\nsection-04.html\nsection-05.html\n\n\nElectronic prescribing\nsection-05.html\nsection-06.html\n\n\nPathology results\nsection-06.html\nsection-07.html\n\n\nGetting help\nsection-07.html\nsection-08.html\n\n\n\n\n\n\nNow compare the table with the service desk export. Twelve knowledge articles link to handbook pages, and four of them link to section-05.html for help with electronic prescribing. After the change, those four links will still work. They will open “Booking and referrals”. A member of staff following the link will see a page that loads normally and describes a different system, and nothing will report an error.\nNothing in this sequence fails. The script runs without error, Quarto renders every page and every link resolves. No step checks that an address still identifies the same content, because no step has been told that addresses matter. The decision to number files by position was made inside the handbook project, and its cost falls on the service desk, whose articles nobody in the project maintains. Whether to keep numbering by position, switch to stable names or redirect the old addresses is therefore a decision about the identity of published pages, with consequences for people outside the project. Chapter 5 returns to the difference between a display name, an internal identifier and a durable key.\nThe expected result is the table above, the list of affected knowledge articles and a recommendation that the insertion waits until page addresses are stable. The prediction rests on the script and the configuration, which describe intentions. It becomes evidence only when a render of the change confirms the new addresses.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Why architecture as code?</span>"
+    ]
+  },
+  {
+    "objectID": "ch01.html#sec-diagram-limits",
+    "href": "ch01.html#sec-diagram-limits",
+    "title": "1  Why architecture as code?",
+    "section": "1.6 What a diagram leaves unanswered",
+    "text": "1.6 What a diagram leaves unanswered\nDraw the publishing process as a diagram and you would show a Word document feeding a conversion step, a script splitting the result into section files, Quarto rendering those files into _site, a copy script sending the site to a server, and staff reading the pages. Every box and arrow would be correct. None of the findings from the two examples would be visible.\nThe examples raised questions of a different kind.\n\nWhich file is authoritative for the text of a page?\nWhich revision produced the page a member of staff saw on a given day?\nWhat breaks, and for whom, if a section is inserted or renamed?\nWhat third-party code reaches a reader’s browser?\nWho decides whether the Word document is retired or kept in step?\n\nThe fourth question deserves a moment. _quarto.yml includes _includes/feedback.html in the header of every page, and that file loads a feedback widget from an external survey supplier. Every rendered page carries it. That fact concerns staff privacy, information governance and any notice the site should give, and it is invisible in a diagram that shows only how content flows from author to reader.\nEach answer to these questions is a fact that someone must keep current. Keeping a fact current has a cost. It needs an owner, a source of evidence and an event that tells the owner to look again. Maintaining such facts as a model pays when the same question recurs, when more than one person asks it, when the answer changes as the system changes, and when a wrong answer is expensive. A fact that one person needs once is better written down in prose and left there.\nThe cost also depends on how a fact is kept current. Some answers can be derived again from the files whenever they are needed. The mapping from section files to page addresses can be read from _quarto.yml, and the presence of the feedback widget can be detected by searching the rendered output. A program can check facts of this kind on every build, so they stay current at little cost once the check exists. Other answers are assertions that only a person can make. Whether the Word document has been retired, or whether page addresses may change, is a decision recorded by someone with the authority to make it. No amount of reading the files will establish it.\nA model usually holds both kinds side by side, and the distinction decides how each is maintained. Derived facts are maintained by automation that regenerates or tests them, which is the subject of Part III. Asserted facts are maintained by ownership, review dates and an audit trail, which Chapter 5 introduces. Treating an asserted fact as if it were derived leaves nobody responsible for it. Treating a derived fact as if it were asserted spends a reviewer’s time on something a program could check.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Why architecture as code?</span>"
+    ]
+  },
+  {
+    "objectID": "ch01.html#ex-1-3",
+    "href": "ch01.html#ex-1-3",
+    "title": "1  Why architecture as code?",
+    "section": "1.7 Example 1.3 Decide which facts deserve identifiers",
+    "text": "1.7 Example 1.3 Decide which facts deserve identifiers\nThis example turns the findings into a scope note, a short statement of which facts the model will maintain and why. The inputs are the inventory from Example 1.1 and the prediction from Example 1.2.\nFor each candidate fact, ask four questions. Who reads it? What decision does it support? What evidence establishes it? What event would make it wrong? A fact earns a persistent identifier when all four have answers and the decision recurs. If you cannot name a decision, the fact belongs in prose.\n\n\n\nTable 1.3: Scope note for the handbook publishing process\n\n\n\n\n\n\n\n\n\n\n\nFact\nReader and decision\nEvidence and review trigger\nTreatment\n\n\n\n\nEach page is rendered from one named section file\nAuthors, deciding where to make a correction\n_quarto.yml and the output comparison. Review when a section is added, renamed or split\nModel, derived from the configuration, with identifiers for each source file and page\n\n\nThe Word document is no longer the source of published text\nDigital services lead, deciding whether to retire it or keep it in step\nThe comparison in Example 1.1. Review whenever the Word document is edited\nModel, asserted by the lead and recorded as a superseded source\n\n\nOther systems link to page addresses\nAuthors and the service desk, deciding whether a change to the sections is safe\nThe service desk export. Review whenever sections move or the export changes\nModel, recorded as dependencies from external systems on each page\n\n\nEvery page loads a third-party feedback widget\nInformation governance lead, deciding what notice and agreement the site needs\nThe configuration and the rendered pages. Review when the includes change\nModel, derived from the rendered output and recorded as an external dependency\n\n\nWhy the script numbers files by position\nScript maintainer, with no recurring decision\nThe comment in split_sections.py\nProse, in the change record that replaces it\n\n\nThe exact wording of each page\nAuthors\nThe section files themselves\nOmit, because the files already hold it\n\n\n\n\n\n\nFour facts are retained and two are left out of the model. The retained facts share three features. Each concerns a relationship between two things, such as a source producing a page or another system linking to it. Each is depended on by more than one person. Each becomes wrong when the system changes, so the model needs a way to notice. Those are the facts that the following chapters describe in a model, test and publish.\nThe note also carries its gaps forward. The intranet server, its caches and the service desk’s telephone options were not examined, so no retained fact yet rests on what staff actually receive. The scope note says which facts are established from configuration and output only. That statement prevents a later reader from treating the model as more certain than its evidence.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Why architecture as code?</span>"
+    ]
+  },
+  {
+    "objectID": "ch01.html#sec-ch01-check",
+    "href": "ch01.html#sec-ch01-check",
+    "title": "1  Why architecture as code?",
+    "section": "1.8 What to check",
+    "text": "1.8 What to check\nYou have completed this chapter when your scope note names, for each retained fact, the reader, the decision it supports, the evidence that establishes it and the event that would require it to be reviewed.\nTwo further checks guard against a note that looks complete but is not. Every retained fact should cite evidence you could show to a colleague, and at least one should rest on an output or a record as well as on configuration. Every gap you found should appear in the note as a gap, with the source that would close it, so that the next person to read it can tell what is known from what is assumed.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Why architecture as code?</span>"
+    ]
+  },
+  {
+    "objectID": "ch02.html",
+    "href": "ch02.html",
+    "title": "2  Reading the C4 model",
+    "section": "",
+    "text": "2.1 Four levels of abstraction\nFenmoor’s information governance lead asks a direct question. Does the Digital Services Handbook share data with a third party? The answer depends on what “the handbook” means. If it means the section files in the team’s shared folder, the answer is no. If it means the pages that staff open in their browsers, the answer is yes, because every page loads a feedback widget from an external supplier. If it means the intranet server, the answer depends on everything else that server hosts. Nobody can answer the question until someone decides where the system’s boundary sits.\nThis chapter introduces the C4 model as a disciplined way to make that decision and to show it to other people. You will draw the handbook in its external context, decompose it one level and defend where you stopped, and then reconcile the two drawings against a single list of relationships. The diagrams in this chapter were produced with LikeC4 from source files in the companion repository under figures/ch02/source. You do not need to read that source yet. Chapter 3 writes your first model line by line.\nThe C4 model describes software at four levels of abstraction, each with its own diagram. A system context diagram shows one software system, the people who use it and the other systems it depends on. A container diagram opens that system and shows the applications and data stores inside it. A component diagram opens one container. A code diagram opens one component. Most architectural conversations happen at the first two levels, and this chapter stays there.\nTwo definitions carry most of the weight. A software system “describes something that delivers value to its users”, and its boundary usually corresponds to the boundary of a single team that builds it, owns it and can see its internal details. A container “represents an application or a data store”, and it is “something that needs to be running in order for the overall software system to work”. The word has nothing to do with Docker. The C4 documentation lists single shell scripts, batch processes and file systems among its examples, which matters for Fenmoor, because much of the handbook is made of exactly those things.\nPeople appear at every level as the users of a system or container. External systems appear as single boxes whose insides you neither own nor describe.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Reading the C4 model</span>"
+    ]
+  },
+  {
+    "objectID": "ch02.html#sec-three-things",
+    "href": "ch02.html#sec-three-things",
+    "title": "2  Reading the C4 model",
+    "section": "2.2 Repositories, packages and running applications",
+    "text": "2.2 Repositories, packages and running applications\nThree things are easily confused when you start drawing, and the handbook contains all three.\nA repository or folder is a place where files are stored. Fenmoor’s shared project folder holds the Word manuscript, the script, the section files, the configuration, the rendered site and the log. The folder is not a container. It is where several containers keep their files, in the same way that a server can host several applications.\nA package is software that someone else wrote and that your system uses. Quarto is a package. The handbook’s site build uses it, and so do thousands of other projects. Drawing Quarto as a container inside the handbook would claim that Fenmoor owns it and runs it as part of the handbook, which is half true at best. The usual practice is to name the package as the technology of the container that uses it.\nA running application is something that executes, or a store that is read and written, when the system does its work. The section splitter runs when someone splits a document. The site build runs when someone renders the site. The rendered website is served whenever a member of staff opens a page. These are the candidates for containers.\nThe distinction is practical. A list of folders tells you where to look for files. A list of packages tells you what to upgrade. A list of containers tells you what has to work, and in what arrangement, for staff to read the guidance.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Reading the C4 model</span>"
+    ]
+  },
+  {
+    "objectID": "ch02.html#ex-2-1",
+    "href": "ch02.html#ex-2-1",
+    "title": "2  Reading the C4 model",
+    "section": "2.3 Example 2.1 Draw the handbook in its external context",
+    "text": "2.3 Example 2.1 Draw the handbook in its external context\nThe aim of this example is to produce a system context view that a newcomer could use to understand who the handbook serves and what it depends on.\nThe inputs are the scope note from Example 1.3 and the evidence inventory from Example 1.1.\nBegin by listing every candidate for the context view, then decide each one explicitly.\n\n\n\nTable 2.1: Candidates for the handbook’s context view\n\n\n\n\n\n\n\n\n\n\nCandidate\nDecision\nReason\n\n\n\n\nHandbook author\nInclude as a person\nWrites and publishes the handbook\n\n\nMember of staff\nInclude as a person\nThe reason the handbook exists\n\n\nService desk knowledge base\nInclude as an external system\nIt depends on handbook page addresses, which Example 1.2 showed can change\n\n\nFeedback survey service\nInclude as an external system\nEvery page loads code from it\n\n\nIntranet server\nLeave out of this view\nIt is shared infrastructure run by another team. It belongs in a deployment view\n\n\nInformation governance lead\nLeave out of this view\nA stakeholder in decisions about the handbook, not a user of it\n\n\nWord manuscript\nLeave out of this view\nPart of the handbook itself, so it appears only when the system is opened\n\n\n\n\n\n\nThe intranet server is the decision most likely to be challenged. It is essential, because without it no member of staff sees a page. It is also run by Fenmoor’s infrastructure team, hosts other sites and changes on its own schedule. Drawing it as an external software system would suggest that it delivers its own value to staff, which is true of the intranet as a whole and misleading for the server that holds a folder of HTML. Leaving it out of the context view and placing it in a deployment view in Chapter 4 keeps each diagram honest about what it shows. The omission must be stated in the view’s caption, because a reader who does not see the server may assume there is none.\nFigure 2.1 shows the result.\n\n\n\n\n\n\nFigure 2.1: The Digital Services Handbook in its external context. The intranet server that hosts the website is deliberately omitted and appears in the deployment view in Chapter 4. The author’s relationship aggregates three more detailed relationships, shown as “[…]”.\n\n\n\nRead the view as a set of claims. Staff read guidance in the handbook. The service desk knowledge base links to pages in the handbook. The handbook loads a feedback widget from the survey service. The author does something to the handbook that the view cannot state in one verb. Each claim can be checked against the evidence from Chapter 1, and each points to a question that someone owns.\nThe arrow to the survey service simplifies one detail. Strictly, the member of staff’s browser loads the widget when it renders a page, and the handbook supplies only the instruction to do so. At context level the simplification is acceptable, because the information governance question concerns the handbook’s decision to include the widget. The simplification should be recorded, because a privacy assessment needs the more precise statement.\nThe expected result is the view and the decision table. The governance lead’s question now has a defensible answer. The handbook, understood as the system that delivers guidance to staff, causes every reader’s browser to contact a third party.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Reading the C4 model</span>"
+    ]
+  },
+  {
+    "objectID": "ch02.html#ex-2-2",
+    "href": "ch02.html#ex-2-2",
+    "title": "2  Reading the C4 model",
+    "section": "2.4 Example 2.2 Decompose the handbook and defend the level of detail",
+    "text": "2.4 Example 2.2 Decompose the handbook and defend the level of detail\nThe aim of this example is to open the handbook one level, show the containers that make it work and stop at the level where further detail would not change any decision in the scope note.\nThe inputs are the context view, the project folder listing from Chapter 1 and the distinctions in Section 2.2.\nGo through the folder and ask of each item whether it runs, is read and written while the handbook does its work, or merely sits there.\n\n\n\nTable 2.2: Deciding which items in the folder are containers\n\n\n\n\n\n\n\n\n\n\nItem in the folder\nContainer?\nReason\n\n\n\n\nDigital Services Handbook.docx\nYes, a data store\nSuperseded, but the splitter’s input was converted from it and its retirement is still an open decision\n\n\nhandbook.md\nNo\nAn intermediate file between Word and the splitter. Shown as part of the splitter’s input\n\n\nsplit_sections.py\nYes, an application\nA script that runs and writes files. Its numbering rule caused the problem in Example 1.2\n\n\nsections/\nYes, a data store\nThe text that authors now edit\n\n\n_quarto.yml and the Quarto package\nNo\nConfiguration and technology of the site build\n\n\nThe Quarto render\nYes, an application\nRuns whenever the site is rebuilt\n\n\n_includes/feedback.html\nNo\nPart of every rendered page. Shown through the website’s relationship to the survey service\n\n\n_site/\nYes, the website\nWhat staff actually read, once copied to the server\n\n\nThe copy script and publish.log\nYes, an application. The log is its output\nMoves the site to the server and records that it did\n\n\n\n\n\n\nFigure 2.2 shows the resulting container view.\n\n\n\n\n\n\nFigure 2.2: Inside the Digital Services Handbook. Six containers sit within the system boundary. The intermediate file handbook.md, the configuration and the feedback include are not drawn separately.\n\n\n\nThree choices in the view need defending. The first is keeping the Word manuscript. It no longer feeds the published pages, and leaving it out would make the drawing tidier. It stays because the decision about whether to retire it is still open, and a container view that hid it would answer that question by omission. The splitter’s relationship to it is labelled “reads converted text of” because the script reads handbook.md, which was converted from the manuscript.\nThe second is stopping at containers. The site build could be opened into components, such as the configuration, the theme and the feedback include. None of the four retained facts in the scope note depends on that detail. The feedback widget’s presence matters, and the relationship from the website to the survey service records it at the level where governance decisions are made. If a later decision needs to know which include file adds the widget, a component view of the site build can be added then.\nThe third is how the external relationships attach. In the context view, staff and the service desk point at the handbook as a whole. In the container view they point at the website, because that is the container they actually use. The intranet server is still absent. The copy script’s relationship is labelled “copies to the intranet server” so that the dependency is visible in words even though the server is not drawn.\nThe expected result is the view and the decision table, with a sentence for each item left out. A reviewer who disagrees with a choice can point to the row, which is more useful than a reviewer who simply finds the diagram cluttered or incomplete.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Reading the C4 model</span>"
+    ]
+  },
+  {
+    "objectID": "ch02.html#ex-2-3",
+    "href": "ch02.html#ex-2-3",
+    "title": "2  Reading the C4 model",
+    "section": "2.5 Example 2.3 Reconcile both views against one relationship list",
+    "text": "2.5 Example 2.3 Reconcile both views against one relationship list\nThe two views disagree in places without either containing a drawing error. This example shows why, using the single list of relationships from which both views were drawn.\nThe input is the list of relationships in the model, together with the two figures.\n\n\n\nTable 2.3: One relationship list, two views\n\n\n\n\n\n\n\n\n\n\n\n\nSource\nRelationship\nTarget\nContext view\nContainer view\n\n\n\n\nHandbook author\nedits\nSection files\nMerged into the author’s arrow\nShown\n\n\nHandbook author\nruns\nSite build\nMerged into the author’s arrow\nShown\n\n\nHandbook author\nruns\nCopy script\nMerged into the author’s arrow\nShown\n\n\nSection splitter\nreads converted text of\nWord manuscript\nHidden inside the system\nShown\n\n\nSection splitter\nwrites numbered files to\nSection files\nHidden inside the system\nShown\n\n\nSite build\nreads\nSection files\nHidden inside the system\nShown\n\n\nSite build\nrenders\nHandbook website\nHidden inside the system\nShown\n\n\nCopy script\ncopies to the intranet server\nHandbook website\nHidden inside the system\nShown\n\n\nMember of staff\nreads guidance in\nHandbook website\nShown as staff to handbook\nShown\n\n\nService desk knowledge base\nlinks to pages in\nHandbook website\nShown as knowledge base to handbook\nShown\n\n\nHandbook website\nloads feedback widget from\nFeedback survey service\nShown as handbook to survey service\nShown\n\n\n\n\n\n\nEvery arrow in either figure can be traced to one or more rows of the table, and every row appears in the container view. The context view applies two transformations. It lifts relationships that cross the system boundary to the system as a whole, so that staff point at the handbook instead of the website. It merges relationships that share the same endpoints after lifting, so the author’s three relationships become one arrow. LikeC4 marks the merged arrow with an ellipsis because no single label describes all three. Relationships wholly inside the system disappear, because the context view does not open the system.\nNone of this is an error. It does change what a reader can conclude. Someone reading only the context view cannot tell that the author runs two separate scripts, or that the website and not the section files is what the service desk depends on. The second omission matters for Example 1.2, where the problem lay precisely in the website’s page addresses. A caption that says the context view merges the author’s relationships, and that external links attach to the published website, prevents that misreading.\nThe expected result is the reconciliation table and a view register that records, for each view, who it is for and what its reader must be told.\n\n\n\nTable 2.4: View register for the handbook\n\n\n\n\n\n\n\n\n\n\n\n\nView\nAudience\nQuestion it answers\nIncludes\nOmissions to state in the caption\n\n\n\n\nHandbook in context\nGovernance lead, service desk, new staff in digital services\nWho uses the handbook and what does it depend on?\nPeople, the handbook and external systems\nIntranet server. The author’s merged relationships. External links attach to the website\n\n\nInside the handbook\nHandbook authors and maintainers\nWhat has to work for a correction to reach staff?\nAll six containers and their external relationships\nIntranet server, handbook.md, configuration and include files",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Reading the C4 model</span>"
+    ]
+  },
+  {
+    "objectID": "ch02.html#sec-ch02-limits",
+    "href": "ch02.html#sec-ch02-limits",
+    "title": "2  Reading the C4 model",
+    "section": "2.6 What the views cannot establish",
+    "text": "2.6 What the views cannot establish\nBoth views are drawn from the files described in Chapter 1, and they inherit that evidence’s limits. They show that the copy script sends the site to a server, and they cannot show whether it is the only route by which pages reach the server. They show that the service desk links to the website, based on one export of knowledge articles, and they cannot show links held in other systems or in staff bookmarks. They show that pages load the feedback widget, and they cannot show what data the widget sends. Each of these gaps belongs in the annotations, because a diagram that looks complete is easily read as a claim that it is.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Reading the C4 model</span>"
+    ]
+  },
+  {
+    "objectID": "ch02.html#sec-ch02-check",
+    "href": "ch02.html#sec-ch02-check",
+    "title": "2  Reading the C4 model",
+    "section": "2.7 What to check",
+    "text": "2.7 What to check\nYou have completed this chapter when you have two annotated views of the handbook. Each boundary decision should be explained in a table like Table 2.1 or Table 2.2. Your view register should name the audience and the omissions that each caption must state. Every arrow in both views should reconcile with one list of relationships.\nAs a final test, give the context view and its caption to someone who has not read Chapter 1 and ask them where staff would end up if a service desk link stopped pointing at the right page. If their answer depends on the caption, the caption is doing work the view cannot do on its own, which is exactly what it is for.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Reading the C4 model</span>"
+    ]
+  },
+  {
+    "objectID": "ch03.html",
+    "href": "ch03.html",
+    "title": "3  A first working model",
+    "section": "",
+    "text": "3.1 What you need\nThe views in Chapter 2 are pictures with tables beside them. They are useful today and hard to keep honest next month, because nothing connects the picture to the table or either of them to the handbook as it changes. This chapter writes the first part of Fenmoor’s architecture as a text file that a program can read, check and draw. The question is how small that file can be while still being useful, and what another person needs in order to get exactly the same result from it.\nYou will install a pinned version of the LikeC4 tools, preview a starter model, read that model line by line, and then break and repair a copy of it so that you know what the validator’s messages mean. The model describes the handbook only at context level, matching Figure 2.1 in Chapter 2. Chapter 4 adds the containers.\nThe examples in this book run on Node.js, the JavaScript runtime that the LikeC4 command line is built on. They were tested with the versions below on Linux. The commands are the same in PowerShell on Windows and in a macOS terminal.\nInstall Node.js from nodejs.org, choosing the long-term support release, and check it from a terminal.\nThe editor extension is optional. Everything in this chapter can be done with a plain editor and the command line, which is also how the checks will run in automation in Chapter 10.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>A first working model</span>"
+    ]
+  },
+  {
+    "objectID": "ch03.html#sec-ch03-prerequisites",
+    "href": "ch03.html#sec-ch03-prerequisites",
+    "title": "3  A first working model",
+    "section": "",
+    "text": "Table 3.1: Tools for Chapter 3\n\n\n\n\n\n\n\n\n\n\nTool\nVersion used\nWhy it is needed\n\n\n\n\nNode.js\n24.24.0 (the current long-term support release)\nRuns the LikeC4 command line. likec4 1.62.0 requires Node.js 22.24.0 or later\n\n\nnpm\n11.21.3, installed with Node.js\nInstalls the exact versions recorded in the lockfile\n\n\nlikec4\n1.62.0\nValidates, previews and later queries the model\n\n\nA text editor\nAny\nEdits .c4 files. The VS Code extension likec4.likec4-vscode adds error highlighting and a live preview\n\n\n\n\n\n\n\nnode --version\nnpm --version",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>A first working model</span>"
+    ]
+  },
+  {
+    "objectID": "ch03.html#ex-3-1",
+    "href": "ch03.html#ex-3-1",
+    "title": "3  A first working model",
+    "section": "3.2 Example 3.1 Install the pinned dependencies and preview the starter workspace",
+    "text": "3.2 Example 3.1 Install the pinned dependencies and preview the starter workspace\nThe aim of this example is to reproduce the book’s working environment from the companion repository and see the starter model drawn.\nThe input is the examples folder of the companion repository.\nexamples/\n├── package.json\n├── package-lock.json\n├── .gitignore\n├── fenmoor/\n│   └── handbook.c4\n└── fixtures/\n    └── ch03-broken/\n        └── handbook.c4\npackage.json declares what the examples need. Two details in it decide whether your results match the book’s.\n{\n  \"name\": \"likec4-book-examples\",\n  \"private\": true,\n  \"description\": \"Companion examples for Architecture as Code with LikeC4. Fenmoor Community Health is fictional.\",\n  \"type\": \"module\",\n  \"engines\": {\n    \"node\": \"&gt;=22.24.0\"\n  },\n  \"scripts\": {\n    \"preview\": \"likec4 start fenmoor\",\n    \"validate\": \"likec4 validate fenmoor\"\n  },\n  \"devDependencies\": {\n    \"likec4\": \"1.62.0\"\n  }\n}\nThe version 1.62.0 has no range prefix such as ^. A range would let npm install any later compatible release, and LikeC4 publishes a minor release most months. A pinned version means the book and your copy run the same code. package-lock.json goes further. It records the exact version of every package that likec4 itself depends on, 76 packages in all, so a second installation reproduces the first.\nOpen a terminal in examples and install from the lockfile.\nnpm ci\nnpm ci installs exactly what the lockfile lists and fails if the lockfile and package.json disagree. npm install would instead update the lockfile to suit, which is what you want when deliberately upgrading and not what you want when reproducing someone else’s result. The command ends with a line like this.\nadded 76 packages, and audited 77 packages in 6s\nCheck the model, then start the preview.\nnpm run validate\nnpm run preview\nValidation prints a line ending ✓ Valid (1 files). The preview starts a local web server and prints its address, usually http://localhost:5173/. Open that address in a browser and choose the view named “Digital Services Handbook in context”. Figure 3.1 shows what you should see. Stop the server with Ctrl+C when you have finished.\n\n\n\n\n\n\nFigure 3.1: The starter model’s context view as drawn by the LikeC4 preview. It shows the same elements as the context view in Chapter 2, with a single relationship from the author.\n\n\n\nThe folder now holds three kinds of content, and keeping them apart is what makes the workspace reproducible. fenmoor/handbook.c4 is source, which you write and commit. node_modules/ is installed material that npm ci can always recreate, so .gitignore excludes it. scratch/, which you create in Example 3.3, is for disposable copies, and .gitignore excludes it too. The preview builds its pages in memory and leaves no output in the folder.\nThe expected result is a clean validation and the drawing in Figure 3.1. If either differs, check the troubleshooting table in Section 3.5 before going further.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>A first working model</span>"
+    ]
+  },
+  {
+    "objectID": "ch03.html#ex-3-2",
+    "href": "ch03.html#ex-3-2",
+    "title": "3  A first working model",
+    "section": "3.3 Example 3.2 Read the first model line by line",
+    "text": "3.3 Example 3.2 Read the first model line by line\nThe aim of this example is to understand every line of the starter model, so that you can say which lines define a vocabulary, which create elements, which refer to elements and which select what to draw.\nThe input is examples/fenmoor/handbook.c4.\n\n\nexamples/fenmoor/handbook.c4\n\n// handbook.c4\n// The first working model of Fenmoor's Digital Services Handbook (Chapter 3).\n// Fenmoor Community Health is a fictional organisation.\n// Tested with likec4 1.62.0 and Node.js 24.24.0.\n\n// 1. Specification: the kinds of element this model may contain\nspecification {\n  element person {\n    style {\n      shape person\n    }\n  }\n  element system\n  element external {\n    style {\n      color muted\n    }\n  }\n}\n\n// 2. Model: the elements and the relationships between them\nmodel {\n  author = person 'Handbook author' {\n    description 'Member of the digital services team who writes and publishes the handbook'\n  }\n  staff = person 'Member of staff' {\n    description 'Clinical or administrative staff looking for guidance on a system'\n  }\n\n  handbook = system 'Digital Services Handbook' {\n    description 'Staff guidance on clinical and business systems, published as a website'\n  }\n\n  serviceDesk = external 'Service desk knowledge base' {\n    description 'Articles that link staff to handbook pages'\n  }\n  survey = external 'Feedback survey service' {\n    description 'Third-party supplier of the feedback widget'\n  }\n\n  author -&gt; handbook 'writes and publishes'\n  staff -&gt; handbook 'reads guidance in'\n  serviceDesk -&gt; handbook 'links to pages in'\n  handbook -&gt; survey 'loads feedback widget from'\n}\n\n// 3. Views: what to draw, for whom\nviews {\n  view context {\n    title 'Digital Services Handbook in context'\n    description 'Who uses the handbook and which other systems it depends on'\n    include *\n  }\n}\n\nThe file has three blocks, and LikeC4 reads them as three different kinds of statement. Lines beginning // are comments. LikeC4 ignores them, and they are the place for provenance such as the tested versions.\nThe specification block defines vocabulary. It declares three element kinds, person, system and external, and nothing else in the file may use a kind that is not declared here. The style blocks inside it are presentation. They make every person drawn with a figure and every external element drawn in a muted colour. A kind is a statement about meaning, and its style is a statement about appearance. Keeping them apart lets you change the look of a diagram without changing what the model claims. C4 itself does not prescribe these kinds. They are a local convention chosen for Fenmoor, and Chapter 5 returns to how such a vocabulary should be designed.\nThe model block creates instances. The line author = person 'Handbook author' { does three things at once. It creates an element with the identifier author, gives it the kind person and gives it the title “Handbook author”. The identifier is what other lines use to refer to the element. The title is what readers see. Changing the title changes every diagram and breaks nothing. Changing the identifier breaks every line that refers to it, which is the subject of Example 3.3 and of the identity questions in Chapter 5. The description inside the braces is a property of the element, drawn under its title.\nThe four lines with arrows are relationships. Each names a source by identifier, an arrow, a target by identifier and a label in quotes. serviceDesk -&gt; handbook 'links to pages in' therefore refers to two elements declared above it. The order of declarations does not matter to LikeC4, but a reader finds a file easier to follow when elements come before the relationships that use them.\nThe views block selects what to draw. view context declares a view with the identifier context, and the title and description are for the reader. include * is a predicate, a rule for choosing elements. In a view that is not scoped to a particular element, * selects the top-level elements of the model and the relationships among them. The view holds no copy of the elements. If you add a sixth top-level element to the model, this view includes it automatically, which is convenient now and becomes a risk that Chapter 4 addresses.\nCompare Figure 3.1 with Figure 2.1 in Chapter 2. The author’s arrow in Chapter 2 showed an ellipsis because it merged three detailed relationships. Here the model holds a single relationship at context level, so the label reads “writes and publishes”. The starter model is deliberately less detailed than the Chapter 2 drawing. It records what the context view needs and nothing more.\nThe expected result is that you can point to any line and say whether it defines a kind, creates an element, states a relationship by reference, sets a property or selects elements for a view. That distinction between definitions, instances, references and view expressions is what the validator relies on.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>A first working model</span>"
+    ]
+  },
+  {
+    "objectID": "ch03.html#ex-3-3",
+    "href": "ch03.html#ex-3-3",
+    "title": "3  A first working model",
+    "section": "3.4 Example 3.3 Break a kind and a reference, then repair them",
+    "text": "3.4 Example 3.3 Break a kind and a reference, then repair them\nThe aim of this example is to see how the validator reports the two commonest mistakes, and to learn to find each one in the file from the message alone.\nThe input is examples/fixtures/ch03-broken/handbook.c4, a copy of the starter model with two deliberate faults. Treat the fixture as read-only and work on a copy in a scratch folder.\nmkdir scratch\ncp fixtures/ch03-broken/handbook.c4 scratch/\nnpx likec4 validate scratch\nmkdir and cp work in PowerShell as well as in Unix shells. The validator reports three errors and exits with code 1. The output below omits the timestamps that begin each line.\nERROR likec4 Invalid .../examples/scratch/handbook.c4\n   Line 29: Could not resolve reference to ElementKind named 'sistem'.\n   Line 42: Could not resolve reference to Referenceable named 'serviceDesc'.\n   Line 42: Source not resolved\nERROR likec4.c4:validate ✗ Invalid (1 files, 3 errors)\nThe line numbers in this output count from zero. The misspelt kind is on line 30 of the file as your editor numbers it, and the unresolved reference is on line 43. Add one to the number the command line reports. The VS Code extension highlights the same faults at the editor’s own line numbers.\nThe first message is a vocabulary error. sistem is not a kind declared in the specification, so LikeC4 cannot give the handbook element a kind. The second and third messages come from a single fault. serviceDesc is not the identifier of any element, so the relationship refers to nothing, and the validator reports both the unresolved name and the consequence that the relationship has no source. Three messages, two faults.\nRepair them one at a time and validate after each. Correct sistem to system on line 30 and run the validator again. Two errors remain, both on line 42 as reported. Correct serviceDesc to serviceDesk on line 43 and validate once more. The command now prints ✓ Valid (1 files) and exits with code 0. In PowerShell, $LASTEXITCODE shows the exit code of the last command. In a Unix shell, echo $? does the same.\nThe same result is available in a form a program can read, which Chapter 10 uses to stop a broken model being published.\nnpx likec4 validate scratch --json\nEach error in the JSON output carries a message, a file, a line and a range with start and end characters. These positions also count from zero.\nThe expected result is a repaired copy in scratch that validates, and a note of how each message maps to a line in the editor. Notice what the validator did not check. It confirmed that serviceDesk names an element. It cannot confirm that the service desk’s knowledge base really links to handbook pages, or that it still does after the change predicted in Example 1.2. Language validation establishes that the model is well formed. Whether it is true is a separate question, answered by evidence and by the tests in Chapter 9.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>A first working model</span>"
+    ]
+  },
+  {
+    "objectID": "ch03.html#sec-ch03-troubleshooting",
+    "href": "ch03.html#sec-ch03-troubleshooting",
+    "title": "3  A first working model",
+    "section": "3.5 Troubleshooting",
+    "text": "3.5 Troubleshooting\n\n\n\nTable 3.2: Troubleshooting the first workspace\n\n\n\n\n\n\n\n\n\n\nSymptom\nLikely cause\nWhat to do\n\n\n\n\nnpm ci reports that it can only install with an existing lockfile\npackage-lock.json is missing or you are in the wrong folder\nRun the command in examples, where both files sit\n\n\nnpm warns that the engine is unsupported\nNode.js is older than 22.24.0\nInstall the current long-term support release and open a new terminal\n\n\nnpx likec4 asks to install a package\nnpm ci has not been run in this folder\nRun npm ci first so that the pinned version is used\n\n\nThe preview address differs from http://localhost:5173/\nAnother program is using that port\nUse the address the command prints\n\n\nAn error line number is one less than the editor shows\nCommand-line positions count from zero\nAdd one to the reported line\n\n\nValidation reports duplicate element kinds and duplicate element names\nThe command was run without a path, so it read the fixture as well as the model\nName the folder, for example npx likec4 validate fenmoor",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>A first working model</span>"
+    ]
+  },
+  {
+    "objectID": "ch03.html#sec-ch03-check",
+    "href": "ch03.html#sec-ch03-check",
+    "title": "3  A first working model",
+    "section": "3.6 What to check",
+    "text": "3.6 What to check\nYou have completed this chapter when a clean checkout of the examples folder installs with npm ci, npm run validate reports a valid model and the preview draws the context view in Figure 3.1. Your scratch copy of the broken fixture should validate after your two repairs. You should be able to take any message from the validator and find its line in the editor without searching.\nWrite a three-line scope statement for the starter model and keep it beside the file. It should say that the model describes the Digital Services Handbook at context level only, that it records the four relationships shown in the context view, and that the intranet server is deliberately absent. Chapter 4 begins from that statement.",
+    "crumbs": [
+      "Foundations of architecture as code",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>A first working model</span>"
+    ]
+  },
+  {
+    "objectID": "ch04.html",
+    "href": "ch04.html",
+    "title": "4  Elements, relationships and views",
+    "section": "",
+    "text": "4.1 Scope\nChapter outline · What exactly does an arrow assert, and who needs to see it?\nDistinguish containment from dependency and identify the initiator, action, object and evidence behind a relationship. Introduce named views, selection predicates and the risk that a broad selection silently includes new elements. Use a dynamic view for ordered interactions and a deployment view for runtime placement, and explain why a build log alone cannot establish the hosting topology.",
+    "crumbs": [
+      "Modelling with LikeC4",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Elements, relationships and views</span>"
+    ]
+  },
+  {
+    "objectID": "ch04.html#planned-exercises",
+    "href": "ch04.html#planned-exercises",
+    "title": "4  Elements, relationships and views",
+    "section": "4.2 Planned exercises",
+    "text": "4.2 Planned exercises\nExample 4.1 Describe the handover from the handbook build to the intranet server using precise verbs.\nExample 4.2 Produce views for handbook authors and for the service desk from the same source, then add a dependency and inspect which views include it.\nExample 4.3 Trace one recorded publication in a dynamic view and map its verified execution locations.",
+    "crumbs": [
+      "Modelling with LikeC4",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Elements, relationships and views</span>"
+    ]
+  },
+  {
+    "objectID": "ch04.html#what-to-check",
+    "href": "ch04.html#what-to-check",
+    "title": "4  Elements, relationships and views",
+    "section": "4.3 What to check",
+    "text": "4.3 What to check\nA relationship register distinguishes data movement, invocation and ownership. Each view has a purpose and an expected membership list. Uncertain deployment steps are listed separately.",
+    "crumbs": [
+      "Modelling with LikeC4",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Elements, relationships and views</span>"
+    ]
+  },
+  {
+    "objectID": "ch05.html",
+    "href": "ch05.html",
+    "title": "5  Vocabulary, identity and evidence",
+    "section": "",
+    "text": "5.1 Scope\nChapter outline · How does a model keep its meaning when names and structure change?\nCompare kinds, tags, metadata and descriptive text. Record the intended meaning of each relationship and the permitted source and target combinations. Separate display labels, qualified identifiers and durable external keys. Define provenance, steward, source revision and review date, and represent unknown information without guesses.",
+    "crumbs": [
+      "Modelling with LikeC4",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Vocabulary, identity and evidence</span>"
+    ]
+  },
+  {
+    "objectID": "ch05.html#planned-exercises",
+    "href": "ch05.html#planned-exercises",
+    "title": "5  Vocabulary, identity and evidence",
+    "section": "5.2 Planned exercises",
+    "text": "5.2 Planned exercises\nExample 5.1 Compare two ways to describe a generated artefact and choose one.\nExample 5.2 Record permitted relationship combinations as data that a later test can read.\nExample 5.3 Follow a durable source key through a move and reject a duplicate key.",
+    "crumbs": [
+      "Modelling with LikeC4",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Vocabulary, identity and evidence</span>"
+    ]
+  },
+  {
+    "objectID": "ch05.html#what-to-check",
+    "href": "ch05.html#what-to-check",
+    "title": "5  Vocabulary, identity and evidence",
+    "section": "5.3 What to check",
+    "text": "5.3 What to check\nA versioned glossary defines each term and an identity register preserves continuity across a move.",
+    "crumbs": [
+      "Modelling with LikeC4",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Vocabulary, identity and evidence</span>"
+    ]
+  },
+  {
+    "objectID": "ch06.html",
+    "href": "ch06.html",
+    "title": "6  Querying the model with TypeScript",
+    "section": "",
+    "text": "6.1 Scope\nChapter outline · How do source declarations become objects that a program can inspect?\nTeach only the TypeScript the examples need, including types, functions, optional fields, asynchronous calls and errors. Load a workspace and check diagnostics before querying. Distinguish incoming and outgoing relationships, direct neighbours and transitive reachability, and keep the read-only query model separate from building or editing models.",
+    "crumbs": [
+      "Architecture automation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Querying the model with TypeScript</span>"
+    ]
+  },
+  {
+    "objectID": "ch06.html#planned-exercises",
+    "href": "ch06.html#planned-exercises",
+    "title": "6  Querying the model with TypeScript",
+    "section": "6.2 Planned exercises",
+    "text": "6.2 Planned exercises\nExample 6.1 Print a stable inventory with identifiers, kinds and descriptions.\nExample 6.2 Compare model membership with the elements visible in one named view.\nExample 6.3 Traverse dependencies and retain the complete path behind each result on a cyclic test graph.",
+    "crumbs": [
+      "Architecture automation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Querying the model with TypeScript</span>"
+    ]
+  },
+  {
+    "objectID": "ch06.html#what-to-check",
+    "href": "ch06.html#what-to-check",
+    "title": "6  Querying the model with TypeScript",
+    "section": "6.3 What to check",
+    "text": "6.3 What to check\nQuery output reconciles with the hand-checked inventory, reports each result once and terminates on a cycle.",
+    "crumbs": [
+      "Architecture automation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Querying the model with TypeScript</span>"
+    ]
+  },
+  {
+    "objectID": "ch07.html",
+    "href": "ch07.html",
+    "title": "7  Generating models from records",
+    "section": "",
+    "text": "7.1 Scope\nChapter outline · When should a program create the model?\nCompare a TypeScript builder with emitting reviewable DSL files. Define a deterministic transformation from the register and an exchange contract for identifiers, endpoints, descriptions and provenance. Keep authored explanations in separate files that generation never writes, and discuss the limits of round trips.",
+    "crumbs": [
+      "Architecture automation",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Generating models from records</span>"
+    ]
+  },
+  {
+    "objectID": "ch07.html#planned-exercises",
+    "href": "ch07.html#planned-exercises",
+    "title": "7  Generating models from records",
+    "section": "7.2 Planned exercises",
+    "text": "7.2 Planned exercises\nExample 7.1 Build a model in memory from approved records.\nExample 7.2 Generate source beside an authored notes file and show that a second run changes nothing.\nExample 7.3 Reject an unresolved endpoint and report accepted, rejected, changed and unchanged records by key.",
+    "crumbs": [
+      "Architecture automation",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Generating models from records</span>"
+    ]
+  },
+  {
+    "objectID": "ch07.html#what-to-check",
+    "href": "ch07.html#what-to-check",
+    "title": "7  Generating models from records",
+    "section": "7.3 What to check",
+    "text": "7.3 What to check\nA second run produces no unexplained differences, a human note survives regeneration and every record is accounted for.",
+    "crumbs": [
+      "Architecture automation",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Generating models from records</span>"
+    ]
+  },
+  {
+    "objectID": "ch08.html",
+    "href": "ch08.html",
+    "title": "8  Safe changes and their impact",
+    "section": "",
+    "text": "8.1 Scope\nChapter outline · How can the reader inspect a change before applying it?\nRework the familiar find, filter and apply scripting pattern for Fenmoor’s model. Separate selection, proposal, approval and execution, and explain when a changed baseline invalidates approval. Compare two revisions by durable key and distinguish potential consequences from confirmed effects.",
+    "crumbs": [
+      "Architecture automation",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Safe changes and their impact</span>"
+    ]
+  },
+  {
+    "objectID": "ch08.html#planned-exercises",
+    "href": "ch08.html#planned-exercises",
+    "title": "8  Safe changes and their impact",
+    "section": "8.2 Planned exercises",
+    "text": "8.2 Planned exercises\nExample 8.1 Preview a bulk metadata change without writing to source.\nExample 8.2 Apply an approved change to a working copy, repeat the run and restore the baseline.\nExample 8.3 Report the impact of removing an element on relationships and views.",
+    "crumbs": [
+      "Architecture automation",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Safe changes and their impact</span>"
+    ]
+  },
+  {
+    "objectID": "ch08.html#what-to-check",
+    "href": "ch08.html#what-to-check",
+    "title": "8  Safe changes and their impact",
+    "section": "8.3 What to check",
+    "text": "8.3 What to check\nThe preview leaves source untouched, the repeat proposes zero changes, restoration is verified and the impact report separates possible from confirmed effects.",
+    "crumbs": [
+      "Architecture automation",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Safe changes and their impact</span>"
+    ]
+  },
+  {
+    "objectID": "ch09.html",
+    "href": "ch09.html",
+    "title": "9  Testing architectural rules",
+    "section": "",
+    "text": "9.1 Scope\nChapter outline · Can a valid model still break an agreed design rule?\nTranslate prose guidance into rules with scope, rationale, evidence, severity and owner. Distinguish a language error from a local policy breach. Define a small set of quality measures with explicit denominators. Implement the relationship rules from Chapter 5 as tests and separate checks on declarations from checks on running systems.",
+    "crumbs": [
+      "Governance and assurance",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Testing architectural rules</span>"
+    ]
+  },
+  {
+    "objectID": "ch09.html#planned-exercises",
+    "href": "ch09.html#planned-exercises",
+    "title": "9  Testing architectural rules",
+    "section": "9.2 Planned exercises",
+    "text": "9.2 Planned exercises\nExample 9.1 Turn a prose modelling standard into a rule record.\nExample 9.2 Run language validation and a separate policy test on the same input.\nExample 9.3 Introduce a prohibited relationship in a test copy and explain the exact failure path.",
+    "crumbs": [
+      "Governance and assurance",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Testing architectural rules</span>"
+    ]
+  },
+  {
+    "objectID": "ch09.html#what-to-check",
+    "href": "ch09.html#what-to-check",
+    "title": "9  Testing architectural rules",
+    "section": "9.3 What to check",
+    "text": "9.3 What to check\nThe test rejects the breach, accepts the corrected model and names the violated rule. No claim about production follows from passing.",
+    "crumbs": [
+      "Governance and assurance",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Testing architectural rules</span>"
+    ]
+  },
+  {
+    "objectID": "ch10.html",
+    "href": "ch10.html",
+    "title": "10  Review, assurance and publication",
+    "section": "",
+    "text": "10.1 Scope\nChapter outline · Which errors should stop publication, and how does a reader reach the evidence?\nIntroduce branches, pull requests and review responsibilities through the Chapter 8 change. Assemble a GitHub Actions workflow with installation, validation, policy tests and build, and preserve diagnostic output on failure. Publish the LikeC4 site beside Fenmoor’s handbook and inspect generated files for hidden material before release.",
+    "crumbs": [
+      "Governance and assurance",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Review, assurance and publication</span>"
+    ]
+  },
+  {
+    "objectID": "ch10.html#planned-exercises",
+    "href": "ch10.html#planned-exercises",
+    "title": "10  Review, assurance and publication",
+    "section": "10.2 Planned exercises",
+    "text": "10.2 Planned exercises\nExample 10.1 Prepare a focused pull request with before and after views.\nExample 10.2 Follow a failing check from its report to a corrected commit and successful build.\nExample 10.3 Serve the handbook and its model together and confirm the visible revision matches the build record.",
+    "crumbs": [
+      "Governance and assurance",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Review, assurance and publication</span>"
+    ]
+  },
+  {
+    "objectID": "ch10.html#what-to-check",
+    "href": "ch10.html#what-to-check",
+    "title": "10  Review, assurance and publication",
+    "section": "10.3 What to check",
+    "text": "10.3 What to check\nAn invalid revision cannot reach publication, reviewers can retrieve its failure report and the published revision matches its build record.",
+    "crumbs": [
+      "Governance and assurance",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Review, assurance and publication</span>"
+    ]
+  },
+  {
+    "objectID": "ch11.html",
+    "href": "ch11.html",
+    "title": "11  AI-assisted architecture",
+    "section": "",
+    "text": "11.1 Scope\nChapter outline · Where does AI help, and how do you check what it produces?\nCompare extraction, explanation and interpretation tasks. Turn a bounded document into candidate elements and relationships, reconciled against the register before any DSL is generated. Query the model through the LikeC4 MCP server with access limited to the teaching workspace. Score AI output against a reviewed reference set.",
+    "crumbs": [
+      "AI and enterprise practice",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>AI-assisted architecture</span>"
+    ]
+  },
+  {
+    "objectID": "ch11.html#planned-exercises",
+    "href": "ch11.html#planned-exercises",
+    "title": "11  AI-assisted architecture",
+    "section": "11.2 Planned exercises",
+    "text": "11.2 Planned exercises\nExample 11.1 Turn a bounded document into a candidate model and separate generated claims from accepted facts.\nExample 11.2 Query the model through the MCP server and inspect what data reaches the client.\nExample 11.3 Evaluate an AI-proposed refactoring for missing facts, unsupported additions and reversed relationships.",
+    "crumbs": [
+      "AI and enterprise practice",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>AI-assisted architecture</span>"
+    ]
+  },
+  {
+    "objectID": "ch11.html#what-to-check",
+    "href": "ch11.html#what-to-check",
+    "title": "11  AI-assisted architecture",
+    "section": "11.3 What to check",
+    "text": "11.3 What to check\nEvery accepted assertion has a named reviewer and an evidence location. The evaluation reports its sample size and limits.",
+    "crumbs": [
+      "AI and enterprise practice",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>AI-assisted architecture</span>"
+    ]
+  },
+  {
+    "objectID": "ch12.html",
+    "href": "ch12.html",
+    "title": "12  From Sparx EA to LikeC4",
+    "section": "",
+    "text": "12.1 Scope\nChapter outline · How can an EA repository remain authoritative for selected facts?\nStart from the EA package in which Fenmoor’s architecture team records its clinical systems and export GUIDs, types, stereotypes, notes and connectors. Pass the export through the Chapter 7 contract. Contrast UML and ArchiMate semantics with the LikeC4 vocabulary and record semantic loss. Address ownership across teams, archived releases and maintenance after tool upgrades. The process writes nothing back to EA.",
+    "crumbs": [
+      "AI and enterprise practice",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>From Sparx EA to LikeC4</span>"
+    ]
+  },
+  {
+    "objectID": "ch12.html#planned-exercises",
+    "href": "ch12.html#planned-exercises",
+    "title": "12  From Sparx EA to LikeC4",
+    "section": "12.2 Planned exercises",
+    "text": "12.2 Planned exercises\nExample 12.1 Run the supplied fictional EA export through the generator without requiring EA.\nExample 12.2 Build a mapping register naming the source construct, target, transformation and semantic loss for each decision.\nExample 12.3 Reproduce an archived release and assign ownership of each model area.",
+    "crumbs": [
+      "AI and enterprise practice",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>From Sparx EA to LikeC4</span>"
+    ]
+  },
+  {
+    "objectID": "ch12.html#what-to-check",
+    "href": "ch12.html#what-to-check",
+    "title": "12  From Sparx EA to LikeC4",
+    "section": "12.3 What to check",
+    "text": "12.3 What to check\nEvery in-scope element and connector is mapped, excluded with reason or reported for review.",
+    "crumbs": [
+      "AI and enterprise practice",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>From Sparx EA to LikeC4</span>"
+    ]
+  }
+]

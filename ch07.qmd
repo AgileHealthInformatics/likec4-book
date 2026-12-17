@@ -1,0 +1,19 @@
+# Generating models from records
+
+**Chapter outline** · When should a program create the model?
+
+## Scope
+
+Compare a TypeScript builder with emitting reviewable DSL files. Define a deterministic transformation from the register and an exchange contract for identifiers, endpoints, descriptions and provenance. Keep authored explanations in separate files that generation never writes, and discuss the limits of round trips.
+
+## Planned exercises
+
+**Example 7.1**  Build a model in memory from approved records.
+
+**Example 7.2**  Generate source beside an authored notes file and show that a second run changes nothing.
+
+**Example 7.3**  Reject an unresolved endpoint and report accepted, rejected, changed and unchanged records by key.
+
+## What to check
+
+A second run produces no unexplained differences, a human note survives regeneration and every record is accounted for.

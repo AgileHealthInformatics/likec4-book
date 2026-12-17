@@ -1,0 +1,229 @@
+# A first working model
+
+The views in [Chapter 2](ch02.qmd) are pictures with tables beside them. They are useful today and hard to keep honest next month, because nothing connects the picture to the table or either of them to the handbook as it changes. This chapter writes the first part of Fenmoor's architecture as a text file that a program can read, check and draw. The question is how small that file can be while still being useful, and what another person needs in order to get exactly the same result from it.
+
+You will install a pinned version of the LikeC4 tools, preview a starter model, read that model line by line, and then break and repair a copy of it so that you know what the validator's messages mean. The model describes the handbook only at context level, matching @fig-ch02-context in Chapter 2. [Chapter 4](ch04.qmd) adds the containers.
+
+## What you need {#sec-ch03-prerequisites}
+
+The examples in this book run on Node.js, the JavaScript runtime that the LikeC4 command line is built on. They were tested with the versions below on Linux. The commands are the same in PowerShell on Windows and in a macOS terminal.
+
+| Tool | Version used | Why it is needed |
+|---|---|---|
+| Node.js | 24.24.0 (the current long-term support release) | Runs the LikeC4 command line. likec4 1.62.0 requires Node.js 22.24.0 or later |
+| npm | 11.21.3, installed with Node.js | Installs the exact versions recorded in the lockfile |
+| likec4 | 1.62.0 | Validates, previews and later queries the model |
+| A text editor | Any | Edits `.c4` files. The VS Code extension `likec4.likec4-vscode` adds error highlighting and a live preview |
+
+: Tools for Chapter 3 {#tbl-ch03-tools}
+
+Install Node.js from [nodejs.org](https://nodejs.org/), choosing the long-term support release, and check it from a terminal.
+
+```text
+node --version
+npm --version
+```
+
+The [editor extension](https://likec4.dev/tooling/editors/) is optional. Everything in this chapter can be done with a plain editor and the command line, which is also how the checks will run in automation in [Chapter 10](ch10.qmd).
+
+## Example 3.1 Install the pinned dependencies and preview the starter workspace {#ex-3-1}
+
+The aim of this example is to reproduce the book's working environment from the companion repository and see the starter model drawn.
+
+The input is the `examples` folder of the companion repository.
+
+```text
+examples/
+├── package.json
+├── package-lock.json
+├── .gitignore
+├── fenmoor/
+│   └── handbook.c4
+└── fixtures/
+    └── ch03-broken/
+        └── handbook.c4
+```
+
+`package.json` declares what the examples need. Two details in it decide whether your results match the book's.
+
+```json
+{
+  "name": "likec4-book-examples",
+  "private": true,
+  "description": "Companion examples for Architecture as Code with LikeC4. Fenmoor Community Health is fictional.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.24.0"
+  },
+  "scripts": {
+    "preview": "likec4 start fenmoor",
+    "validate": "likec4 validate fenmoor"
+  },
+  "devDependencies": {
+    "likec4": "1.62.0"
+  }
+}
+```
+
+The version `1.62.0` has no range prefix such as `^`. A range would let npm install any later compatible release, and LikeC4 publishes a minor release most months. A pinned version means the book and your copy run the same code. `package-lock.json` goes further. It records the exact version of every package that likec4 itself depends on, 76 packages in all, so a second installation reproduces the first.
+
+Open a terminal in `examples` and install from the lockfile.
+
+```text
+npm ci
+```
+
+`npm ci` installs exactly what the lockfile lists and fails if the lockfile and `package.json` disagree. `npm install` would instead update the lockfile to suit, which is what you want when deliberately upgrading and not what you want when reproducing someone else's result. The command ends with a line like this.
+
+```text
+added 76 packages, and audited 77 packages in 6s
+```
+
+Check the model, then start the preview.
+
+```text
+npm run validate
+npm run preview
+```
+
+Validation prints a line ending `✓ Valid (1 files)`. The preview starts a local web server and prints its address, usually `http://localhost:5173/`. Open that address in a browser and choose the view named "Digital Services Handbook in context". @fig-ch03-context shows what you should see. Stop the server with Ctrl+C when you have finished.
+
+![The starter model's context view as drawn by the LikeC4 preview. It shows the same elements as the context view in Chapter 2, with a single relationship from the author.](figures/ch03/context.png){#fig-ch03-context fig-alt="System context diagram drawn by LikeC4. Handbook author points to Digital Services Handbook with the label 'writes and publishes'. Member of staff points to it with 'reads guidance in'. Service desk knowledge base points to it with 'links to pages in'. Digital Services Handbook points to Feedback survey service with 'loads feedback widget from'."}
+
+The folder now holds three kinds of content, and keeping them apart is what makes the workspace reproducible. `fenmoor/handbook.c4` is source, which you write and commit. `node_modules/` is installed material that `npm ci` can always recreate, so `.gitignore` excludes it. `scratch/`, which you create in Example 3.3, is for disposable copies, and `.gitignore` excludes it too. The preview builds its pages in memory and leaves no output in the folder.
+
+The expected result is a clean validation and the drawing in @fig-ch03-context. If either differs, check the troubleshooting table in @sec-ch03-troubleshooting before going further.
+
+## Example 3.2 Read the first model line by line {#ex-3-2}
+
+The aim of this example is to understand every line of the starter model, so that you can say which lines define a vocabulary, which create elements, which refer to elements and which select what to draw.
+
+The input is `examples/fenmoor/handbook.c4`.
+
+```{.text filename="examples/fenmoor/handbook.c4"}
+// handbook.c4
+// The first working model of Fenmoor's Digital Services Handbook (Chapter 3).
+// Fenmoor Community Health is a fictional organisation.
+// Tested with likec4 1.62.0 and Node.js 24.24.0.
+
+// 1. Specification: the kinds of element this model may contain
+specification {
+  element person {
+    style {
+      shape person
+    }
+  }
+  element system
+  element external {
+    style {
+      color muted
+    }
+  }
+}
+
+// 2. Model: the elements and the relationships between them
+model {
+  author = person 'Handbook author' {
+    description 'Member of the digital services team who writes and publishes the handbook'
+  }
+  staff = person 'Member of staff' {
+    description 'Clinical or administrative staff looking for guidance on a system'
+  }
+
+  handbook = system 'Digital Services Handbook' {
+    description 'Staff guidance on clinical and business systems, published as a website'
+  }
+
+  serviceDesk = external 'Service desk knowledge base' {
+    description 'Articles that link staff to handbook pages'
+  }
+  survey = external 'Feedback survey service' {
+    description 'Third-party supplier of the feedback widget'
+  }
+
+  author -> handbook 'writes and publishes'
+  staff -> handbook 'reads guidance in'
+  serviceDesk -> handbook 'links to pages in'
+  handbook -> survey 'loads feedback widget from'
+}
+
+// 3. Views: what to draw, for whom
+views {
+  view context {
+    title 'Digital Services Handbook in context'
+    description 'Who uses the handbook and which other systems it depends on'
+    include *
+  }
+}
+```
+
+The file has three blocks, and LikeC4 reads them as three different kinds of statement. Lines beginning `//` are comments. LikeC4 ignores them, and they are the place for provenance such as the tested versions.
+
+The `specification` block defines vocabulary. It declares three element kinds, `person`, `system` and `external`, and nothing else in the file may use a kind that is not declared here. The `style` blocks inside it are presentation. They make every `person` drawn with a figure and every `external` element drawn in a muted colour. A kind is a statement about meaning, and its style is a statement about appearance. Keeping them apart lets you change the look of a diagram without changing what the model claims. C4 itself does not prescribe these kinds. They are a local convention chosen for Fenmoor, and [Chapter 5](ch05.qmd) returns to how such a vocabulary should be designed.
+
+The `model` block creates instances. The line `author = person 'Handbook author' {` does three things at once. It creates an element with the identifier `author`, gives it the kind `person` and gives it the title "Handbook author". The identifier is what other lines use to refer to the element. The title is what readers see. Changing the title changes every diagram and breaks nothing. Changing the identifier breaks every line that refers to it, which is the subject of Example 3.3 and of the identity questions in Chapter 5. The `description` inside the braces is a property of the element, drawn under its title.
+
+The four lines with arrows are relationships. Each names a source by identifier, an arrow, a target by identifier and a label in quotes. `serviceDesk -> handbook 'links to pages in'` therefore refers to two elements declared above it. The order of declarations does not matter to LikeC4, but a reader finds a file easier to follow when elements come before the relationships that use them.
+
+The `views` block selects what to draw. `view context` declares a view with the identifier `context`, and the title and description are for the reader. `include *` is a predicate, a rule for choosing elements. In a view that is not scoped to a particular element, `*` selects the top-level elements of the model and the relationships among them. The view holds no copy of the elements. If you add a sixth top-level element to the model, this view includes it automatically, which is convenient now and becomes a risk that Chapter 4 addresses.
+
+Compare @fig-ch03-context with @fig-ch02-context in Chapter 2. The author's arrow in Chapter 2 showed an ellipsis because it merged three detailed relationships. Here the model holds a single relationship at context level, so the label reads "writes and publishes". The starter model is deliberately less detailed than the Chapter 2 drawing. It records what the context view needs and nothing more.
+
+The expected result is that you can point to any line and say whether it defines a kind, creates an element, states a relationship by reference, sets a property or selects elements for a view. That distinction between definitions, instances, references and view expressions is what the validator relies on.
+
+## Example 3.3 Break a kind and a reference, then repair them {#ex-3-3}
+
+The aim of this example is to see how the validator reports the two commonest mistakes, and to learn to find each one in the file from the message alone.
+
+The input is `examples/fixtures/ch03-broken/handbook.c4`, a copy of the starter model with two deliberate faults. Treat the fixture as read-only and work on a copy in a scratch folder.
+
+```text
+mkdir scratch
+cp fixtures/ch03-broken/handbook.c4 scratch/
+npx likec4 validate scratch
+```
+
+`mkdir` and `cp` work in PowerShell as well as in Unix shells. The validator reports three errors and exits with code 1. The output below omits the timestamps that begin each line.
+
+```text
+ERROR likec4 Invalid .../examples/scratch/handbook.c4
+   Line 29: Could not resolve reference to ElementKind named 'sistem'.
+   Line 42: Could not resolve reference to Referenceable named 'serviceDesc'.
+   Line 42: Source not resolved
+ERROR likec4.c4:validate ✗ Invalid (1 files, 3 errors)
+```
+
+The line numbers in this output count from zero. The misspelt kind is on line 30 of the file as your editor numbers it, and the unresolved reference is on line 43. Add one to the number the command line reports. The VS Code extension highlights the same faults at the editor's own line numbers.
+
+The first message is a vocabulary error. `sistem` is not a kind declared in the specification, so LikeC4 cannot give the handbook element a kind. The second and third messages come from a single fault. `serviceDesc` is not the identifier of any element, so the relationship refers to nothing, and the validator reports both the unresolved name and the consequence that the relationship has no source. Three messages, two faults.
+
+Repair them one at a time and validate after each. Correct `sistem` to `system` on line 30 and run the validator again. Two errors remain, both on line 42 as reported. Correct `serviceDesc` to `serviceDesk` on line 43 and validate once more. The command now prints `✓ Valid (1 files)` and exits with code 0. In PowerShell, `$LASTEXITCODE` shows the exit code of the last command. In a Unix shell, `echo $?` does the same.
+
+The same result is available in a form a program can read, which [Chapter 10](ch10.qmd) uses to stop a broken model being published.
+
+```text
+npx likec4 validate scratch --json
+```
+
+Each error in the JSON output carries a `message`, a `file`, a `line` and a `range` with start and end characters. These positions also count from zero.
+
+The expected result is a repaired copy in `scratch` that validates, and a note of how each message maps to a line in the editor. Notice what the validator did not check. It confirmed that `serviceDesk` names an element. It cannot confirm that the service desk's knowledge base really links to handbook pages, or that it still does after the change predicted in Example 1.2. Language validation establishes that the model is well formed. Whether it is true is a separate question, answered by evidence and by the tests in [Chapter 9](ch09.qmd).
+
+## Troubleshooting {#sec-ch03-troubleshooting}
+
+| Symptom | Likely cause | What to do |
+|---|---|---|
+| `npm ci` reports that it can only install with an existing lockfile | `package-lock.json` is missing or you are in the wrong folder | Run the command in `examples`, where both files sit |
+| npm warns that the engine is unsupported | Node.js is older than 22.24.0 | Install the current long-term support release and open a new terminal |
+| `npx likec4` asks to install a package | `npm ci` has not been run in this folder | Run `npm ci` first so that the pinned version is used |
+| The preview address differs from `http://localhost:5173/` | Another program is using that port | Use the address the command prints |
+| An error line number is one less than the editor shows | Command-line positions count from zero | Add one to the reported line |
+| Validation reports duplicate element kinds and duplicate element names | The command was run without a path, so it read the fixture as well as the model | Name the folder, for example `npx likec4 validate fenmoor` |
+
+: Troubleshooting the first workspace {#tbl-ch03-troubleshooting}
+
+## What to check {#sec-ch03-check}
+
+You have completed this chapter when a clean checkout of the `examples` folder installs with `npm ci`, `npm run validate` reports a valid model and the preview draws the context view in @fig-ch03-context. Your `scratch` copy of the broken fixture should validate after your two repairs. You should be able to take any message from the validator and find its line in the editor without searching.
+
+Write a three-line scope statement for the starter model and keep it beside the file. It should say that the model describes the Digital Services Handbook at context level only, that it records the four relationships shown in the context view, and that the intranet server is deliberately absent. Chapter 4 begins from that statement.

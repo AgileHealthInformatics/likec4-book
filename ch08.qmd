@@ -1,0 +1,19 @@
+# Safe changes and their impact
+
+**Chapter outline** · How can the reader inspect a change before applying it?
+
+## Scope
+
+Rework the familiar find, filter and apply scripting pattern for Fenmoor's model. Separate selection, proposal, approval and execution, and explain when a changed baseline invalidates approval. Compare two revisions by durable key and distinguish potential consequences from confirmed effects.
+
+## Planned exercises
+
+**Example 8.1**  Preview a bulk metadata change without writing to source.
+
+**Example 8.2**  Apply an approved change to a working copy, repeat the run and restore the baseline.
+
+**Example 8.3**  Report the impact of removing an element on relationships and views.
+
+## What to check
+
+The preview leaves source untouched, the repeat proposes zero changes, restoration is verified and the impact report separates possible from confirmed effects.

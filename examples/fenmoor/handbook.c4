@@ -1,0 +1,54 @@
+// handbook.c4
+// The first working model of Fenmoor's Digital Services Handbook (Chapter 3).
+// Fenmoor Community Health is a fictional organisation.
+// Tested with likec4 1.62.0 and Node.js 24.24.0.
+
+// 1. Specification: the kinds of element this model may contain
+specification {
+  element person {
+    style {
+      shape person
+    }
+  }
+  element system
+  element external {
+    style {
+      color muted
+    }
+  }
+}
+
+// 2. Model: the elements and the relationships between them
+model {
+  author = person 'Handbook author' {
+    description 'Member of the digital services team who writes and publishes the handbook'
+  }
+  staff = person 'Member of staff' {
+    description 'Clinical or administrative staff looking for guidance on a system'
+  }
+
+  handbook = system 'Digital Services Handbook' {
+    description 'Staff guidance on clinical and business systems, published as a website'
+  }
+
+  serviceDesk = external 'Service desk knowledge base' {
+    description 'Articles that link staff to handbook pages'
+  }
+  survey = external 'Feedback survey service' {
+    description 'Third-party supplier of the feedback widget'
+  }
+
+  author -> handbook 'writes and publishes'
+  staff -> handbook 'reads guidance in'
+  serviceDesk -> handbook 'links to pages in'
+  handbook -> survey 'loads feedback widget from'
+}
+
+// 3. Views: what to draw, for whom
+views {
+  view context {
+    title 'Digital Services Handbook in context'
+    description 'Who uses the handbook and which other systems it depends on'
+    include *
+  }
+}

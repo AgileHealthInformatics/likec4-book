@@ -1,0 +1,184 @@
+# Why architecture as code?
+
+Suppose a nurse at Fenmoor Community Health reports that the staff handbook gives the wrong telephone option for out-of-hours help with referrals. Fenmoor is a fictional organisation, and its files are constructed for this book. The handbook is a website. Before anyone can correct the page they need to know which file produced it, whether that file is still the one that gets published, and what else changes when it is edited. The question sounds administrative. It is architectural, because answering it requires a description of a system, its parts, the flows between them and the evidence that each statement about them is true.
+
+This chapter works through that question for Fenmoor's *Digital Services Handbook*, a small website that explains the organisation's clinical and business systems to its staff. You will build an evidence inventory for one published page, predict the effect of a planned change on every page address, and write a scope note that decides which facts about the publishing process deserve to be maintained as a model. The chapter uses no modelling tool. [Chapter 2](ch02.qmd) introduces the C4 model and [Chapter 3](ch03.qmd) sets up the LikeC4 workspace.
+
+## A published page and its sources {#sec-page-sources}
+
+The handbook is a Quarto website. Quarto reads Markdown source files, applies the settings in a configuration file called `_quarto.yml` and writes a set of HTML pages. The digital services team keeps everything in one shared project folder, which holds more than that simple chain suggests.
+
+```text
+fenmoor-handbook/
+├── source/
+│   └── Digital Services Handbook.docx
+├── handbook.md
+├── split_sections.py
+├── sections/
+│   ├── section-01.qmd           (Introduction)
+│   ├── section-02.qmd           (Accounts and passwords)
+│   ├── section-03.qmd           (Electronic patient record)
+│   ├── section-04.qmd           (Booking and referrals)
+│   ├── section-05.qmd           (Electronic prescribing)
+│   ├── section-06.qmd           (Pathology results)
+│   └── section-07.qmd           (Getting help)
+├── index.qmd
+├── _quarto.yml
+├── _includes/
+│   └── feedback.html
+├── publish.log
+└── _site/                       (rendered website)
+```
+
+Each of these files suggests something about how the handbook is produced, and the suggestions do not all agree. The Word document implies that the handbook is written in Word. The Python script implies that the Markdown is derived from Word by a repeatable step. The seven section files imply that the text is now edited as Markdown. The log implies that someone copies the site to a server. A newcomer to the folder cannot tell from the listing alone which of these describes the process as it works today.
+
+## Three kinds of evidence {#sec-evidence-kinds}
+
+It helps to separate three kinds of evidence before opening any file, because each answers a different question and none can stand in for another.
+
+Configuration and scripts describe an intention. `_quarto.yml` states which files should be rendered, in what order and into which folder. It says nothing about whether anyone has rendered them since it was last edited.
+
+Records describe events. A commit, a build log or a deployment entry states that something happened to a particular revision at a particular time. Records are what you need to say which version of a page a reader received on a given day.
+
+Outputs show results. A rendered page in `_site` shows what one run of Quarto produced. The page a reader's browser receives is a further output, and it can differ from the local copy if the server holds a different copy or a cache serves an older one.
+
+File timestamps form a fourth and weaker kind of evidence. They record when a file last changed on some machine. Copying, synchronising or unpacking a folder can alter them, and they carry no author and no reason. Timestamps are useful for forming a hypothesis and poor at confirming one.
+
+Fenmoor's folder is rich in intentions and outputs. Its only record is `publish.log`, a text file to which a copy script appends one line each time the site is sent to the intranet server. [Chapter 4](ch04.qmd) traces a recorded publication in detail and [Chapter 10](ch10.qmd) connects published pages to their build records.
+
+## Example 1.1 Inventory the evidence behind one published page {#ex-1-1}
+
+The aim of this example is to establish which source produced the published page "Booking and referrals", and to state how confident you can be in that answer.
+
+The inputs are the project folder, the rendered page `_site/sections/section-04.html` and the last line of `publish.log`.
+
+Start from the output and work backwards. The rendered page has the title "Booking and referrals". Quarto writes its own version into a `generator` element in the header of each page it renders, so the page identifies the release that produced it. The file timestamps in `_site` place the render on 12 June 2026, and the last line of `publish.log` records a copy to the intranet server on the same afternoon.
+
+Next, find the configuration that lists the page. `_quarto.yml` lists `sections/section-04.qmd` as the fourth page in the sidebar. Nothing in the configuration mentions the Word document or `handbook.md`.
+
+Three files contain the text of the page. These are the Word document, the single Markdown file `handbook.md` and the section file `sections/section-04.qmd`. Comparing them shows where they part company. The Word document and `handbook.md` give the same instruction for out-of-hours referrals.
+
+```text
+Outside office hours, call the service desk and choose option 2.
+```
+
+The section file gives a different one.
+
+```text
+Outside office hours, call the service desk and choose option 3
+for urgent referral problems.
+```
+
+The rendered page contains the second wording. The corrected instruction therefore reached the output, and the instruction in Word did not. That single observation links the output to one source file more firmly than any amount of reading the configuration could. It also answers the nurse's report in an unexpected way. The published page already says option 3, so either the nurse was reading an older copy, or the server holds something other than the folder's `_site`, or option 3 is itself wrong. Each possibility points to different evidence.
+
+The inventory records each item, the kind of evidence it provides, what it establishes and where its authority ends.
+
+| Item | Kind | Establishes | Does not establish |
+|---|---|---|---|
+| `_site/sections/section-04.html` | Output | A render on 12 June 2026 produced this page with the option 3 wording | That staff receive this version |
+| `publish.log` | Record | A copy to the intranet server ran on 12 June 2026 | Which files were copied or whether the copy succeeded |
+| `_quarto.yml` | Intention | The page is rendered from `sections/section-04.qmd` | When the configuration took this form |
+| `sections/section-04.qmd` | Source | It holds the wording found in the output | Who changed it or why, other than a timestamp of 9 June 2026 |
+| `handbook.md` | Superseded source | The text as first converted from Word | Which tool performed the conversion |
+| `Digital Services Handbook.docx` | Superseded source | The original text, still saying option 2 | Whether anyone still treats it as authoritative |
+| `split_sections.py` | Intention | How the single file was divided into section files | That this version of the script was the one run |
+| Live intranet page, service desk call options | Output and external fact | Not examined in this example | |
+
+: Evidence inventory for the published "Booking and referrals" page {#tbl-ex-1-1}
+
+The expected result is a conclusion with its limits stated. The published page was rendered from `sections/section-04.qmd`, and the Word document is no longer its source. Repeating the comparison for every page shows that this is the general pattern. Five of the seven section files now differ from their part of `handbook.md`. A correction made in Word would not reach staff, and a correction made in a section file leaves the Word document silently out of date.
+
+The limits matter as much as the conclusion. `publish.log` shows that a copy ran, and it does not show what the intranet server is serving now. Whether option 3 is the right telephone option is a fact about the service desk, which no file in the folder can settle. The inventory says so explicitly so that nobody fills the gaps with an assumption.
+
+## How a correction reaches a reader {#sec-correction-path}
+
+With the source identified, you can follow a correction from the author's keyboard to the reader's screen and mark where the evidence runs out.
+
+1. An author edits `sections/section-04.qmd`. The Word document and `handbook.md` are not touched, and nothing in the folder reminds anyone that they have fallen further behind.
+2. Someone renders the site. Quarto reads `_quarto.yml`, renders every listed page and rewrites `_site`. A full render rewrites all seven section pages, so the feedback include and the stylesheet are applied afresh to every page, whether or not its text changed.
+3. Someone runs the copy script, which sends `_site` to the intranet server and appends a line to `publish.log`.
+4. A member of staff opens the page, possibly through a link in another system, and may receive a cached copy for a while after the update.
+
+The folder supports the first two steps directly and the third step partly. The script, the configuration and the rendered output show what happens and in what order, and the log shows that the third step ran on particular days. The fourth step depends on the server, on caches and on the links that other systems hold, none of which appear in the folder. A description of the process that presented all four steps with equal confidence would be overstating its evidence. Marking the boundary between what you have seen and what you have inferred is the habit this book asks you to keep in every model.
+
+The path also shows who can change what. Steps 1 and 2 are under the digital services team's control on one machine. Step 3 involves an intranet server with its own settings and access rights. Step 4 involves browsers, caches and other teams' systems that the handbook's authors do not control. A model meant to answer "has this correction reached staff yet?" has to include all three areas of control, even where it can only record that a fact is unknown.
+
+## Example 1.2 Predict the effect of a new section on page addresses {#ex-1-2}
+
+The digital services team wants to add a section on remote access, placed third so that it sits beside accounts and passwords. This example predicts what the change does to the address of every page, before anyone renders it.
+
+The inputs are `split_sections.py`, `_quarto.yml`, the current `_site` folder and a list of handbook links exported from the service desk's knowledge base.
+
+The script reads `handbook.md`, cuts it at each level-one heading and writes each part to a numbered file. One line decides the filename.
+
+```python
+# Titles produced clashing slugs, so number the files instead
+name = f"section-{i:02d}.qmd"
+```
+
+The comment records a reasonable decision. Two early section titles produced the same short name, so the author switched to numbering by position. The consequence is that a page's address depends on how many sections come before it. Quarto renders `section-04.qmd` to `section-04.html`, so the published address carries the same number.
+
+Work through the planned insertion. The new section becomes `section-03`, and every later section moves down one place.
+
+| Page | Address today | Address after the change |
+|---|---|---|
+| Electronic patient record | `section-03.html` | `section-04.html` |
+| Booking and referrals | `section-04.html` | `section-05.html` |
+| Electronic prescribing | `section-05.html` | `section-06.html` |
+| Pathology results | `section-06.html` | `section-07.html` |
+| Getting help | `section-07.html` | `section-08.html` |
+
+: Page addresses before and after inserting a third section {#tbl-ex-1-2}
+
+Now compare the table with the service desk export. Twelve knowledge articles link to handbook pages, and four of them link to `section-05.html` for help with electronic prescribing. After the change, those four links will still work. They will open "Booking and referrals". A member of staff following the link will see a page that loads normally and describes a different system, and nothing will report an error.
+
+Nothing in this sequence fails. The script runs without error, Quarto renders every page and every link resolves. No step checks that an address still identifies the same content, because no step has been told that addresses matter. The decision to number files by position was made inside the handbook project, and its cost falls on the service desk, whose articles nobody in the project maintains. Whether to keep numbering by position, switch to stable names or redirect the old addresses is therefore a decision about the identity of published pages, with consequences for people outside the project. [Chapter 5](ch05.qmd) returns to the difference between a display name, an internal identifier and a durable key.
+
+The expected result is the table above, the list of affected knowledge articles and a recommendation that the insertion waits until page addresses are stable. The prediction rests on the script and the configuration, which describe intentions. It becomes evidence only when a render of the change confirms the new addresses.
+
+## What a diagram leaves unanswered {#sec-diagram-limits}
+
+Draw the publishing process as a diagram and you would show a Word document feeding a conversion step, a script splitting the result into section files, Quarto rendering those files into `_site`, a copy script sending the site to a server, and staff reading the pages. Every box and arrow would be correct. None of the findings from the two examples would be visible.
+
+The examples raised questions of a different kind.
+
+- Which file is authoritative for the text of a page?
+- Which revision produced the page a member of staff saw on a given day?
+- What breaks, and for whom, if a section is inserted or renamed?
+- What third-party code reaches a reader's browser?
+- Who decides whether the Word document is retired or kept in step?
+
+The fourth question deserves a moment. `_quarto.yml` includes `_includes/feedback.html` in the header of every page, and that file loads a feedback widget from an external survey supplier. Every rendered page carries it. That fact concerns staff privacy, information governance and any notice the site should give, and it is invisible in a diagram that shows only how content flows from author to reader.
+
+Each answer to these questions is a fact that someone must keep current. Keeping a fact current has a cost. It needs an owner, a source of evidence and an event that tells the owner to look again. Maintaining such facts as a model pays when the same question recurs, when more than one person asks it, when the answer changes as the system changes, and when a wrong answer is expensive. A fact that one person needs once is better written down in prose and left there.
+
+The cost also depends on how a fact is kept current. Some answers can be derived again from the files whenever they are needed. The mapping from section files to page addresses can be read from `_quarto.yml`, and the presence of the feedback widget can be detected by searching the rendered output. A program can check facts of this kind on every build, so they stay current at little cost once the check exists. Other answers are assertions that only a person can make. Whether the Word document has been retired, or whether page addresses may change, is a decision recorded by someone with the authority to make it. No amount of reading the files will establish it.
+
+A model usually holds both kinds side by side, and the distinction decides how each is maintained. Derived facts are maintained by automation that regenerates or tests them, which is the subject of [Part III](ch06.qmd). Asserted facts are maintained by ownership, review dates and an audit trail, which [Chapter 5](ch05.qmd) introduces. Treating an asserted fact as if it were derived leaves nobody responsible for it. Treating a derived fact as if it were asserted spends a reviewer's time on something a program could check.
+
+## Example 1.3 Decide which facts deserve identifiers {#ex-1-3}
+
+This example turns the findings into a scope note, a short statement of which facts the model will maintain and why. The inputs are the inventory from [Example 1.1](#ex-1-1) and the prediction from [Example 1.2](#ex-1-2).
+
+For each candidate fact, ask four questions. Who reads it? What decision does it support? What evidence establishes it? What event would make it wrong? A fact earns a persistent identifier when all four have answers and the decision recurs. If you cannot name a decision, the fact belongs in prose.
+
+| Fact | Reader and decision | Evidence and review trigger | Treatment |
+|---|---|---|---|
+| Each page is rendered from one named section file | Authors, deciding where to make a correction | `_quarto.yml` and the output comparison. Review when a section is added, renamed or split | Model, derived from the configuration, with identifiers for each source file and page |
+| The Word document is no longer the source of published text | Digital services lead, deciding whether to retire it or keep it in step | The comparison in Example 1.1. Review whenever the Word document is edited | Model, asserted by the lead and recorded as a superseded source |
+| Other systems link to page addresses | Authors and the service desk, deciding whether a change to the sections is safe | The service desk export. Review whenever sections move or the export changes | Model, recorded as dependencies from external systems on each page |
+| Every page loads a third-party feedback widget | Information governance lead, deciding what notice and agreement the site needs | The configuration and the rendered pages. Review when the includes change | Model, derived from the rendered output and recorded as an external dependency |
+| Why the script numbers files by position | Script maintainer, with no recurring decision | The comment in `split_sections.py` | Prose, in the change record that replaces it |
+| The exact wording of each page | Authors | The section files themselves | Omit, because the files already hold it |
+
+: Scope note for the handbook publishing process {#tbl-ex-1-3}
+
+Four facts are retained and two are left out of the model. The retained facts share three features. Each concerns a relationship between two things, such as a source producing a page or another system linking to it. Each is depended on by more than one person. Each becomes wrong when the system changes, so the model needs a way to notice. Those are the facts that the following chapters describe in a model, test and publish.
+
+The note also carries its gaps forward. The intranet server, its caches and the service desk's telephone options were not examined, so no retained fact yet rests on what staff actually receive. The scope note says which facts are established from configuration and output only. That statement prevents a later reader from treating the model as more certain than its evidence.
+
+## What to check {#sec-ch01-check}
+
+You have completed this chapter when your scope note names, for each retained fact, the reader, the decision it supports, the evidence that establishes it and the event that would require it to be reviewed.
+
+Two further checks guard against a note that looks complete but is not. Every retained fact should cite evidence you could show to a colleague, and at least one should rest on an output or a record as well as on configuration. Every gap you found should appear in the note as a gap, with the source that would close it, so that the next person to read it can tell what is known from what is assumed.

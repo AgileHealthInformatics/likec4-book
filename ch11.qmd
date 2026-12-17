@@ -1,0 +1,19 @@
+# AI-assisted architecture
+
+**Chapter outline** · Where does AI help, and how do you check what it produces?
+
+## Scope
+
+Compare extraction, explanation and interpretation tasks. Turn a bounded document into candidate elements and relationships, reconciled against the register before any DSL is generated. Query the model through the LikeC4 MCP server with access limited to the teaching workspace. Score AI output against a reviewed reference set.
+
+## Planned exercises
+
+**Example 11.1**  Turn a bounded document into a candidate model and separate generated claims from accepted facts.
+
+**Example 11.2**  Query the model through the MCP server and inspect what data reaches the client.
+
+**Example 11.3**  Evaluate an AI-proposed refactoring for missing facts, unsupported additions and reversed relationships.
+
+## What to check
+
+Every accepted assertion has a named reviewer and an evidence location. The evaluation reports its sample size and limits.

@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.20">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>3&nbsp; A first working model – Architecture as Code with LikeC4</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./ch04.html" rel="next">
+<link href="./ch02.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-17888a1159294d3eb470f19f6f52f5a5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-e476155606c2333afb34c4d591489e2a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="book.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./ch01.html">Foundations of architecture as code</a></li><li class="breadcrumb-item"><a href="./ch03.html"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">A first working model</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">Architecture as Code with LikeC4</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">About this edition</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Foundations of architecture as code</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch01.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Why architecture as code?</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch02.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Reading the C4 model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch03.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">A first working model</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false">
+ <span class="menu-text">Modelling with LikeC4</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch04.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Elements, relationships and views</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch05.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Vocabulary, identity and evidence</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false">
+ <span class="menu-text">Architecture automation</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch06.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Querying the model with TypeScript</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch07.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Generating models from records</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch08.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Safe changes and their impact</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false">
+ <span class="menu-text">Governance and assurance</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch09.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Testing architectural rules</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch10.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Review, assurance and publication</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false">
+ <span class="menu-text">AI and enterprise practice</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch11.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">AI-assisted architecture</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ch12.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">From Sparx EA to LikeC4</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#sec-ch03-prerequisites" id="toc-sec-ch03-prerequisites" class="nav-link active" data-scroll-target="#sec-ch03-prerequisites"><span class="header-section-number">3.1</span> What you need</a></li>
+  <li><a href="#ex-3-1" id="toc-ex-3-1" class="nav-link" data-scroll-target="#ex-3-1"><span class="header-section-number">3.2</span> Example 3.1 Install the pinned dependencies and preview the starter workspace</a></li>
+  <li><a href="#ex-3-2" id="toc-ex-3-2" class="nav-link" data-scroll-target="#ex-3-2"><span class="header-section-number">3.3</span> Example 3.2 Read the first model line by line</a></li>
+  <li><a href="#ex-3-3" id="toc-ex-3-3" class="nav-link" data-scroll-target="#ex-3-3"><span class="header-section-number">3.4</span> Example 3.3 Break a kind and a reference, then repair them</a></li>
+  <li><a href="#sec-ch03-troubleshooting" id="toc-sec-ch03-troubleshooting" class="nav-link" data-scroll-target="#sec-ch03-troubleshooting"><span class="header-section-number">3.5</span> Troubleshooting</a></li>
+  <li><a href="#sec-ch03-check" id="toc-sec-ch03-check" class="nav-link" data-scroll-target="#sec-ch03-check"><span class="header-section-number">3.6</span> What to check</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+<div class="edition"><span>BOOK PROSPECTUS</span><a href="LikeC4-Handbook.pdf" download="">Download PDF ↓</a></div>
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./ch01.html">Foundations of architecture as code</a></li><li class="breadcrumb-item"><a href="./ch03.html"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">A first working model</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">A first working model</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>The views in <a href="./ch02.html">Chapter 2</a> are pictures with tables beside them. They are useful today and hard to keep honest next month, because nothing connects the picture to the table or either of them to the handbook as it changes. This chapter writes the first part of Fenmoor’s architecture as a text file that a program can read, check and draw. The question is how small that file can be while still being useful, and what another person needs in order to get exactly the same result from it.</p>
+<p>You will install a pinned version of the LikeC4 tools, preview a starter model, read that model line by line, and then break and repair a copy of it so that you know what the validator’s messages mean. The model describes the handbook only at context level, matching <a href="ch02.html#fig-ch02-context" class="quarto-xref">Figure&nbsp;<span>2.1</span></a> in Chapter 2. <a href="./ch04.html">Chapter 4</a> adds the containers.</p>
+<section id="sec-ch03-prerequisites" class="level2" data-number="3.1">
+<h2 data-number="3.1" class="anchored" data-anchor-id="sec-ch03-prerequisites"><span class="header-section-number">3.1</span> What you need</h2>
+<p>The examples in this book run on Node.js, the JavaScript runtime that the LikeC4 command line is built on. They were tested with the versions below on Linux. The commands are the same in PowerShell on Windows and in a macOS terminal.</p>
+<div id="tbl-ch03-tools" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ch03-tools-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;3.1: Tools for Chapter 3
+</figcaption>
+<div aria-describedby="tbl-ch03-tools-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Tool</th>
+<th>Version used</th>
+<th>Why it is needed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Node.js</td>
+<td>24.24.0 (the current long-term support release)</td>
+<td>Runs the LikeC4 command line. likec4 1.62.0 requires Node.js 22.24.0 or later</td>
+</tr>
+<tr class="even">
+<td>npm</td>
+<td>11.21.3, installed with Node.js</td>
+<td>Installs the exact versions recorded in the lockfile</td>
+</tr>
+<tr class="odd">
+<td>likec4</td>
+<td>1.62.0</td>
+<td>Validates, previews and later queries the model</td>
+</tr>
+<tr class="even">
+<td>A text editor</td>
+<td>Any</td>
+<td>Edits <code>.c4</code> files. The VS Code extension <code>likec4.likec4-vscode</code> adds error highlighting and a live preview</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Install Node.js from <a href="https://nodejs.org/">nodejs.org</a>, choosing the long-term support release, and check it from a terminal.</p>
+<pre class="text"><code>node --version
+npm --version</code></pre>
+<p>The <a href="https://likec4.dev/tooling/editors/">editor extension</a> is optional. Everything in this chapter can be done with a plain editor and the command line, which is also how the checks will run in automation in <a href="./ch10.html">Chapter 10</a>.</p>
+</section>
+<section id="ex-3-1" class="level2" data-number="3.2">
+<h2 data-number="3.2" class="anchored" data-anchor-id="ex-3-1"><span class="header-section-number">3.2</span> Example 3.1 Install the pinned dependencies and preview the starter workspace</h2>
+<p>The aim of this example is to reproduce the book’s working environment from the companion repository and see the starter model drawn.</p>
+<p>The input is the <code>examples</code> folder of the companion repository.</p>
+<pre class="text"><code>examples/
+├── package.json
+├── package-lock.json
+├── .gitignore
+├── fenmoor/
+│   └── handbook.c4
+└── fixtures/
+    └── ch03-broken/
+        └── handbook.c4</code></pre>
+<p><code>package.json</code> declares what the examples need. Two details in it decide whether your results match the book’s.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"name"</span><span class="fu">:</span> <span class="st">"likec4-book-examples"</span><span class="fu">,</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"private"</span><span class="fu">:</span> <span class="kw">true</span><span class="fu">,</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"Companion examples for Architecture as Code with LikeC4. Fenmoor Community Health is fictional."</span><span class="fu">,</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"module"</span><span class="fu">,</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"engines"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"node"</span><span class="fu">:</span> <span class="st">"&gt;=22.24.0"</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"scripts"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"preview"</span><span class="fu">:</span> <span class="st">"likec4 start fenmoor"</span><span class="fu">,</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"validate"</span><span class="fu">:</span> <span class="st">"likec4 validate fenmoor"</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"devDependencies"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"likec4"</span><span class="fu">:</span> <span class="st">"1.62.0"</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The version <code>1.62.0</code> has no range prefix such as <code>^</code>. A range would let npm install any later compatible release, and LikeC4 publishes a minor release most months. A pinned version means the book and your copy run the same code. <code>package-lock.json</code> goes further. It records the exact version of every package that likec4 itself depends on, 76 packages in all, so a second installation reproduces the first.</p>
+<p>Open a terminal in <code>examples</code> and install from the lockfile.</p>
+<pre class="text"><code>npm ci</code></pre>
+<p><code>npm ci</code> installs exactly what the lockfile lists and fails if the lockfile and <code>package.json</code> disagree. <code>npm install</code> would instead update the lockfile to suit, which is what you want when deliberately upgrading and not what you want when reproducing someone else’s result. The command ends with a line like this.</p>
+<pre class="text"><code>added 76 packages, and audited 77 packages in 6s</code></pre>
+<p>Check the model, then start the preview.</p>
+<pre class="text"><code>npm run validate
+npm run preview</code></pre>
+<p>Validation prints a line ending <code>✓ Valid (1 files)</code>. The preview starts a local web server and prints its address, usually <code>http://localhost:5173/</code>. Open that address in a browser and choose the view named “Digital Services Handbook in context”. <a href="#fig-ch03-context" class="quarto-xref">Figure&nbsp;<span>3.1</span></a> shows what you should see. Stop the server with Ctrl+C when you have finished.</p>
+<div id="fig-ch03-context" class="quarto-float quarto-figure quarto-figure-center anchored" alt="System context diagram drawn by LikeC4. Handbook author points to Digital Services Handbook with the label 'writes and publishes'. Member of staff points to it with 'reads guidance in'. Service desk knowledge base points to it with 'links to pages in'. Digital Services Handbook points to Feedback survey service with 'loads feedback widget from'.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-ch03-context-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/ch03/context.png" class="img-fluid figure-img" alt="System context diagram drawn by LikeC4. Handbook author points to Digital Services Handbook with the label 'writes and publishes'. Member of staff points to it with 'reads guidance in'. Service desk knowledge base points to it with 'links to pages in'. Digital Services Handbook points to Feedback survey service with 'loads feedback widget from'.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ch03-context-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3.1: The starter model’s context view as drawn by the LikeC4 preview. It shows the same elements as the context view in Chapter 2, with a single relationship from the author.
+</figcaption>
+</figure>
+</div>
+<p>The folder now holds three kinds of content, and keeping them apart is what makes the workspace reproducible. <code>fenmoor/handbook.c4</code> is source, which you write and commit. <code>node_modules/</code> is installed material that <code>npm ci</code> can always recreate, so <code>.gitignore</code> excludes it. <code>scratch/</code>, which you create in Example 3.3, is for disposable copies, and <code>.gitignore</code> excludes it too. The preview builds its pages in memory and leaves no output in the folder.</p>
+<p>The expected result is a clean validation and the drawing in <a href="#fig-ch03-context" class="quarto-xref">Figure&nbsp;<span>3.1</span></a>. If either differs, check the troubleshooting table in <a href="#sec-ch03-troubleshooting" class="quarto-xref"><span>Section 3.5</span></a> before going further.</p>
+</section>
+<section id="ex-3-2" class="level2" data-number="3.3">
+<h2 data-number="3.3" class="anchored" data-anchor-id="ex-3-2"><span class="header-section-number">3.3</span> Example 3.2 Read the first model line by line</h2>
+<p>The aim of this example is to understand every line of the starter model, so that you can say which lines define a vocabulary, which create elements, which refer to elements and which select what to draw.</p>
+<p>The input is <code>examples/fenmoor/handbook.c4</code>.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>examples/fenmoor/handbook.c4</strong></pre>
+</div>
+<pre class="text" data-filename="examples/fenmoor/handbook.c4"><code>// handbook.c4
+// The first working model of Fenmoor's Digital Services Handbook (Chapter 3).
+// Fenmoor Community Health is a fictional organisation.
+// Tested with likec4 1.62.0 and Node.js 24.24.0.
+
+// 1. Specification: the kinds of element this model may contain
+specification {
+  element person {
+    style {
+      shape person
+    }
+  }
+  element system
+  element external {
+    style {
+      color muted
+    }
+  }
+}
+
+// 2. Model: the elements and the relationships between them
+model {
+  author = person 'Handbook author' {
+    description 'Member of the digital services team who writes and publishes the handbook'
+  }
+  staff = person 'Member of staff' {
+    description 'Clinical or administrative staff looking for guidance on a system'
+  }
+
+  handbook = system 'Digital Services Handbook' {
+    description 'Staff guidance on clinical and business systems, published as a website'
+  }
+
+  serviceDesk = external 'Service desk knowledge base' {
+    description 'Articles that link staff to handbook pages'
+  }
+  survey = external 'Feedback survey service' {
+    description 'Third-party supplier of the feedback widget'
+  }
+
+  author -&gt; handbook 'writes and publishes'
+  staff -&gt; handbook 'reads guidance in'
+  serviceDesk -&gt; handbook 'links to pages in'
+  handbook -&gt; survey 'loads feedback widget from'
+}
+
+// 3. Views: what to draw, for whom
+views {
+  view context {
+    title 'Digital Services Handbook in context'
+    description 'Who uses the handbook and which other systems it depends on'
+    include *
+  }
+}</code></pre>
+</div>
+<p>The file has three blocks, and LikeC4 reads them as three different kinds of statement. Lines beginning <code>//</code> are comments. LikeC4 ignores them, and they are the place for provenance such as the tested versions.</p>
+<p>The <code>specification</code> block defines vocabulary. It declares three element kinds, <code>person</code>, <code>system</code> and <code>external</code>, and nothing else in the file may use a kind that is not declared here. The <code>style</code> blocks inside it are presentation. They make every <code>person</code> drawn with a figure and every <code>external</code> element drawn in a muted colour. A kind is a statement about meaning, and its style is a statement about appearance. Keeping them apart lets you change the look of a diagram without changing what the model claims. C4 itself does not prescribe these kinds. They are a local convention chosen for Fenmoor, and <a href="./ch05.html">Chapter 5</a> returns to how such a vocabulary should be designed.</p>
+<p>The <code>model</code> block creates instances. The line <code>author = person 'Handbook author' {</code> does three things at once. It creates an element with the identifier <code>author</code>, gives it the kind <code>person</code> and gives it the title “Handbook author”. The identifier is what other lines use to refer to the element. The title is what readers see. Changing the title changes every diagram and breaks nothing. Changing the identifier breaks every line that refers to it, which is the subject of Example 3.3 and of the identity questions in Chapter 5. The <code>description</code> inside the braces is a property of the element, drawn under its title.</p>
+<p>The four lines with arrows are relationships. Each names a source by identifier, an arrow, a target by identifier and a label in quotes. <code>serviceDesk -&gt; handbook 'links to pages in'</code> therefore refers to two elements declared above it. The order of declarations does not matter to LikeC4, but a reader finds a file easier to follow when elements come before the relationships that use them.</p>
+<p>The <code>views</code> block selects what to draw. <code>view context</code> declares a view with the identifier <code>context</code>, and the title and description are for the reader. <code>include *</code> is a predicate, a rule for choosing elements. In a view that is not scoped to a particular element, <code>*</code> selects the top-level elements of the model and the relationships among them. The view holds no copy of the elements. If you add a sixth top-level element to the model, this view includes it automatically, which is convenient now and becomes a risk that Chapter 4 addresses.</p>
+<p>Compare <a href="#fig-ch03-context" class="quarto-xref">Figure&nbsp;<span>3.1</span></a> with <a href="ch02.html#fig-ch02-context" class="quarto-xref">Figure&nbsp;<span>2.1</span></a> in Chapter 2. The author’s arrow in Chapter 2 showed an ellipsis because it merged three detailed relationships. Here the model holds a single relationship at context level, so the label reads “writes and publishes”. The starter model is deliberately less detailed than the Chapter 2 drawing. It records what the context view needs and nothing more.</p>
+<p>The expected result is that you can point to any line and say whether it defines a kind, creates an element, states a relationship by reference, sets a property or selects elements for a view. That distinction between definitions, instances, references and view expressions is what the validator relies on.</p>
+</section>
+<section id="ex-3-3" class="level2" data-number="3.4">
+<h2 data-number="3.4" class="anchored" data-anchor-id="ex-3-3"><span class="header-section-number">3.4</span> Example 3.3 Break a kind and a reference, then repair them</h2>
+<p>The aim of this example is to see how the validator reports the two commonest mistakes, and to learn to find each one in the file from the message alone.</p>
+<p>The input is <code>examples/fixtures/ch03-broken/handbook.c4</code>, a copy of the starter model with two deliberate faults. Treat the fixture as read-only and work on a copy in a scratch folder.</p>
+<pre class="text"><code>mkdir scratch
+cp fixtures/ch03-broken/handbook.c4 scratch/
+npx likec4 validate scratch</code></pre>
+<p><code>mkdir</code> and <code>cp</code> work in PowerShell as well as in Unix shells. The validator reports three errors and exits with code 1. The output below omits the timestamps that begin each line.</p>
+<pre class="text"><code>ERROR likec4 Invalid .../examples/scratch/handbook.c4
+   Line 29: Could not resolve reference to ElementKind named 'sistem'.
+   Line 42: Could not resolve reference to Referenceable named 'serviceDesc'.
+   Line 42: Source not resolved
+ERROR likec4.c4:validate ✗ Invalid (1 files, 3 errors)</code></pre>
+<p>The line numbers in this output count from zero. The misspelt kind is on line 30 of the file as your editor numbers it, and the unresolved reference is on line 43. Add one to the number the command line reports. The VS Code extension highlights the same faults at the editor’s own line numbers.</p>
+<p>The first message is a vocabulary error. <code>sistem</code> is not a kind declared in the specification, so LikeC4 cannot give the handbook element a kind. The second and third messages come from a single fault. <code>serviceDesc</code> is not the identifier of any element, so the relationship refers to nothing, and the validator reports both the unresolved name and the consequence that the relationship has no source. Three messages, two faults.</p>
+<p>Repair them one at a time and validate after each. Correct <code>sistem</code> to <code>system</code> on line 30 and run the validator again. Two errors remain, both on line 42 as reported. Correct <code>serviceDesc</code> to <code>serviceDesk</code> on line 43 and validate once more. The command now prints <code>✓ Valid (1 files)</code> and exits with code 0. In PowerShell, <code>$LASTEXITCODE</code> shows the exit code of the last command. In a Unix shell, <code>echo $?</code> does the same.</p>
+<p>The same result is available in a form a program can read, which <a href="./ch10.html">Chapter 10</a> uses to stop a broken model being published.</p>
+<pre class="text"><code>npx likec4 validate scratch --json</code></pre>
+<p>Each error in the JSON output carries a <code>message</code>, a <code>file</code>, a <code>line</code> and a <code>range</code> with start and end characters. These positions also count from zero.</p>
+<p>The expected result is a repaired copy in <code>scratch</code> that validates, and a note of how each message maps to a line in the editor. Notice what the validator did not check. It confirmed that <code>serviceDesk</code> names an element. It cannot confirm that the service desk’s knowledge base really links to handbook pages, or that it still does after the change predicted in Example 1.2. Language validation establishes that the model is well formed. Whether it is true is a separate question, answered by evidence and by the tests in <a href="./ch09.html">Chapter 9</a>.</p>
+</section>
+<section id="sec-ch03-troubleshooting" class="level2" data-number="3.5">
+<h2 data-number="3.5" class="anchored" data-anchor-id="sec-ch03-troubleshooting"><span class="header-section-number">3.5</span> Troubleshooting</h2>
+<div id="tbl-ch03-troubleshooting" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ch03-troubleshooting-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;3.2: Troubleshooting the first workspace
+</figcaption>
+<div aria-describedby="tbl-ch03-troubleshooting-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>npm ci</code> reports that it can only install with an existing lockfile</td>
+<td><code>package-lock.json</code> is missing or you are in the wrong folder</td>
+<td>Run the command in <code>examples</code>, where both files sit</td>
+</tr>
+<tr class="even">
+<td>npm warns that the engine is unsupported</td>
+<td>Node.js is older than 22.24.0</td>
+<td>Install the current long-term support release and open a new terminal</td>
+</tr>
+<tr class="odd">
+<td><code>npx likec4</code> asks to install a package</td>
+<td><code>npm ci</code> has not been run in this folder</td>
+<td>Run <code>npm ci</code> first so that the pinned version is used</td>
+</tr>
+<tr class="even">
+<td>The preview address differs from <code>http://localhost:5173/</code></td>
+<td>Another program is using that port</td>
+<td>Use the address the command prints</td>
+</tr>
+<tr class="odd">
+<td>An error line number is one less than the editor shows</td>
+<td>Command-line positions count from zero</td>
+<td>Add one to the reported line</td>
+</tr>
+<tr class="even">
+<td>Validation reports duplicate element kinds and duplicate element names</td>
+<td>The command was run without a path, so it read the fixture as well as the model</td>
+<td>Name the folder, for example <code>npx likec4 validate fenmoor</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</section>
+<section id="sec-ch03-check" class="level2" data-number="3.6">
+<h2 data-number="3.6" class="anchored" data-anchor-id="sec-ch03-check"><span class="header-section-number">3.6</span> What to check</h2>
+<p>You have completed this chapter when a clean checkout of the <code>examples</code> folder installs with <code>npm ci</code>, <code>npm run validate</code> reports a valid model and the preview draws the context view in <a href="#fig-ch03-context" class="quarto-xref">Figure&nbsp;<span>3.1</span></a>. Your <code>scratch</code> copy of the broken fixture should validate after your two repairs. You should be able to take any message from the validator and find its line in the editor without searching.</p>
+<p>Write a three-line scope statement for the starter model and keep it beside the file. It should say that the model describes the Digital Services Handbook at context level only, that it records the four relationships shown in the context view, and that the intranet server is deliberately absent. Chapter 4 begins from that statement.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./ch02.html" class="pagination-link" aria-label="Reading the C4 model">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Reading the C4 model</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./ch04.html" class="pagination-link" aria-label="Elements, relationships and views">
+        <span class="nav-page-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Elements, relationships and views</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
