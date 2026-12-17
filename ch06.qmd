@@ -1,19 +1,477 @@
 # Querying the model with TypeScript
 
-**Chapter outline** · How do source declarations become objects that a program can inspect?
+The infrastructure team intends to take `intranet-web` out of service for a weekend while its storage is replaced. Before agreeing a date, they ask the digital services team what depends on the handbook website and how. A person can answer by studying the diagrams. Each diagram, however, shows only what its view selects, as [Example 4.2](ch04.qmd#ex-4-2) demonstrated, and the person has to follow arrows across several views and hope none was missed. A program can ask the whole model at once and show the chain of relationships behind every answer.
 
-## Scope
+This chapter teaches enough TypeScript to read and adapt such programs. It explains how LikeC4 turns source files into objects a program can inspect, then works through three queries. The first lists every element in a stable order. The second compares the model with what one view draws. The third follows dependencies across the model, including round a cycle, and keeps the path behind each result. All three only read the model. Building a model from data is the subject of [Chapter 7](ch07.qmd) and changing one is the subject of [Chapter 8](ch08.qmd).
 
-Teach only the TypeScript the examples need, including types, functions, optional fields, asynchronous calls and errors. Load a workspace and check diagnostics before querying. Distinguish incoming and outgoing relationships, direct neighbours and transitive reachability, and keep the read-only query model separate from building or editing models.
+The scripts are in `examples/scripts` and query the Chapter 5 workspace unless you name another. You ran one of them, the key check, in [Example 5.3](ch05.qmd#ex-5-3).
 
-## Planned exercises
+## What you need {#sec-ch06-prerequisites}
 
-**Example 6.1**  Print a stable inventory with identifiers, kinds and descriptions.
+The examples need the installation from [Example 3.1](ch03.qmd#ex-3-1). The `package.json` in `examples` also pins two packages used only for checking types, and `npm ci` installs them with everything else.
 
-**Example 6.2**  Compare model membership with the elements visible in one named view.
+| Package | Version | Why it is needed |
+|---|---|---|
+| `likec4` | 1.62.0 | Loads workspaces and provides the model objects the scripts query |
+| `typescript` | 7.0.2 | Provides `tsc`, which checks the scripts' types without running them |
+| `@types/node` | 24.19.5 | Describes Node.js's built-in modules to `tsc` |
 
-**Example 6.3**  Traverse dependencies and retain the complete path behind each result on a cyclic test graph.
+: Packages used by the Chapter 6 scripts {#tbl-ch06-packages}
 
-## What to check
+Node.js runs the `.ts` files directly. Since Node.js 22.18 it removes TypeScript's type annotations as it loads a file and runs what remains, a behaviour described in the [Node.js documentation on TypeScript](https://nodejs.org/api/typescript.html). It does not check the types. That is the job of `tsc`, which `npm run typecheck` runs over every script using the settings in `examples/tsconfig.json`. Two settings there matter. `noEmit` tells `tsc` to check and write nothing, since Node.js needs no compiled output. `erasableSyntaxOnly` makes `tsc` reject the few TypeScript features that cannot simply be removed, such as `enum`, so that anything that passes the check will also run.
 
-Query output reconciles with the hand-checked inventory, reports each result once and terminates on a cycle.
+```text
+npm run typecheck
+```
+
+The expected result is the command line `> tsc -p .` and no further output. Silence means every script is consistent with the types that likec4 and Node.js declare.
+
+## Enough TypeScript to read the scripts {#sec-ch06-typescript}
+
+TypeScript is JavaScript with type annotations. An annotation states what kind of value a variable holds or a function returns, and `tsc` uses the annotations to find mistakes before the program runs. Remove the annotations and you have JavaScript, which is what Node.js does. The shared helper in `examples/scripts/load.ts` uses most of what the chapter needs.
+
+```typescript
+// scripts/load.ts
+// Shared helper for the Chapter 5 to 7 scripts.
+// Loads one LikeC4 workspace, refuses to continue if the source has errors,
+// and returns the computed model for read-only queries.
+// Tested with likec4 1.62.0 on Node.js 24.24.0.
+
+import { existsSync } from 'node:fs'
+import { LikeC4 } from 'likec4'
+
+// Print a message and stop with exit code 1. Used for problems the person
+// running the script can fix, where a stack trace would only distract.
+export function fail(message: string): never {
+  console.error(message)
+  process.exit(1)
+}
+
+// Load the workspace folder given on the command line, or a default.
+// A model with language errors is incomplete, so a query on it could
+// silently miss elements. Stop instead and show the errors.
+export async function loadModel(workspace: string) {
+  // A missing folder or an empty one loads without errors and yields an
+  // empty model, so every query would succeed and report nothing.
+  if (!existsSync(workspace)) {
+    fail(`No folder called ${workspace}. Run the script from the examples folder.`)
+  }
+  const likec4 = await LikeC4.fromWorkspace(workspace, { printErrors: false })
+  if (likec4.hasErrors()) {
+    for (const error of likec4.getErrors()) {
+      console.error(`${error.sourceFsPath}:${error.line + 1}: ${error.message}`)
+    }
+    likec4.dispose()
+    fail(`The workspace ${workspace} has errors. Fix them before querying.`)
+  }
+  const model = await likec4.computedModel()
+  likec4.dispose()
+  if ([...model.elements()].length === 0) {
+    fail(`The workspace ${workspace} contains no elements.`)
+  }
+  return model
+}
+
+// Read one metadata value as text. Returns undefined when the key is absent,
+// which is different from the recorded value 'unknown'.
+export function metadataText(
+  element: { getMetadata(): Record<string, unknown> },
+  name: string,
+): string | undefined {
+  const value = element.getMetadata()[name]
+  return typeof value === 'string' ? value : undefined
+}
+```
+
+Read it from the top. `import` brings in code from elsewhere, here a function from Node.js and the `LikeC4` class from the likec4 package. `export` makes a function available to other scripts, which is how `check-keys.ts` and the scripts in this chapter share the loader.
+
+`function fail(message: string): never` declares a function that takes one argument, `message`, which must be a string. The return type `never` says that the function never returns. It stops the program with exit code 1, the conventional signal that something went wrong, so a later automated check in [Chapter 10](ch10.qmd) can tell failure from success.
+
+`async function loadModel` declares a function that does slow work, in this case reading files and analysing them. Inside it, `await` waits for that work to finish before the next line runs. A script that calls `loadModel` writes `await loadModel(...)` for the same reason. If you forget `await`, the next line receives a promise of a model instead of a model, and `tsc` reports the mismatch.
+
+`metadataText` shows how TypeScript handles a value that may be missing. Its return type `string | undefined` says that it returns either a string or nothing. The calling code must deal with both cases before using the result as a string. In the scripts this is usually done with `??`, which supplies a default when the left-hand side is missing. `metadataText(element, 'key') ?? '-'` gives the key or a dash. This mirrors the distinction drawn in [Chapter 5](ch05.qmd#sec-ch05-identity) between an absent value and the recorded value `'unknown'`. The function returns `undefined` for the first and the string `'unknown'` for the second, and the type system will not let you confuse them.
+
+## From source files to model objects {#sec-ch06-loading}
+
+`LikeC4.fromWorkspace` reads every `.c4` file in a folder, parses it and resolves references, the same work the validator does. The result can tell you whether the source has errors through `hasErrors()` and `getErrors()`. Each error carries a file path, a line counted from zero and a message. The loader adds one to the line so that it matches your editor, which is the correction you made by hand in [Chapter 3](ch03.qmd#ex-3-3).
+
+A query on a model with errors could quietly miss whatever failed to resolve, so the loader stops instead. Run any of the scripts on the broken fixture from Chapter 3 to see this.
+
+```text
+node scripts/inventory.ts fixtures/ch03-broken
+```
+
+The expected result is three error lines, the message `The workspace fixtures/ch03-broken has errors. Fix them before querying.` and exit code 1.
+
+The loader also guards against a failure that produces no error at all. During testing for this book, a first version of the key check was run from the wrong folder. LikeC4 found no source files, logged a warning, returned an empty model and the script exited with code 0 and no output. An empty answer and a correct answer of "nothing found" are indistinguishable, so the loader now refuses a missing folder or a model with no elements.
+
+`computedModel()` returns the model that the scripts query. Its methods are listed in the [LikeC4 model API documentation](https://likec4.dev/tooling/model-api/). `elements()` gives every element, `findElement(id)` gives one element or `null`, and `views()` and `findView(id)` do the same for views. Each element offers `kind`, `title`, `description`, `tags`, `getMetadata()` and its relationships. `outgoing()` gives the relationships where the element is the source and `incoming()` those where it is the target. These are direct neighbours. Reaching further means following relationships step by step, which [Example 6.3](#ex-6-3) does.
+
+The model returned is for reading. Changing a property of an element in a script changes nothing in the source files, and the next load starts again from the files. That separation is useful. A query script cannot damage the model, so you can run it freely. When a program must create or alter a model, it uses different tools, which later chapters introduce with the precautions they need.
+
+## Example 6.1 Print a stable inventory {#ex-6-1}
+
+The problem is to produce a list of every element in the model that two people can compare line by line, and that a later run will reproduce exactly if nothing has changed.
+
+The input is the Chapter 5 workspace. The hand-checked inventory to reconcile with is the container list from [Example 2.2](ch02.qmd#ex-2-2), extended by the rendered folder and log from [Example 4.1](ch04.qmd#ex-4-1), and the key register from [Example 5.3](ch05.qmd#ex-5-3).
+
+The action is to run `examples/scripts/inventory.ts`.
+
+```typescript
+// scripts/inventory.ts
+// Example 6.1. Prints one tab-separated line per element: identifier, kind,
+// durable key, title and description. Lines are sorted by identifier so that
+// two runs on the same source produce identical output.
+//
+// Usage:  node scripts/inventory.ts <workspace>
+// Exit:   0 on success, 1 if the workspace has errors.
+
+import { loadModel, metadataText } from './load.ts'
+
+const workspace = process.argv[2] ?? 'ch05'
+const model = await loadModel(workspace)
+
+// A tab or line break inside a description would split one record across
+// columns or lines. Replace them so that every element stays on one line.
+function oneLine(text: string | null | undefined): string {
+  return (text ?? '').replace(/\s+/g, ' ').trim()
+}
+
+const rows: string[] = []
+for (const element of model.elements()) {
+  rows.push([
+    element.id,
+    element.kind,
+    metadataText(element, 'key') ?? '-',
+    oneLine(element.title),
+    oneLine(element.description.text),
+  ].join('\t'))
+}
+
+rows.sort()
+console.log(['id', 'kind', 'key', 'title', 'description'].join('\t'))
+console.log(rows.join('\n'))
+console.error(`${rows.length} elements`)
+```
+
+Two choices in the script make the output stable. The rows are sorted, because the order in which `elements()` returns elements follows the source and is not a promise the script should depend on. Text fields pass through `oneLine`, because a description containing a tab or line break would otherwise split a record and every line after it would be misread. The count goes to the error stream with `console.error`, so that saving the output to a file captures only the inventory.
+
+```text
+node scripts/inventory.ts ch05
+```
+
+The expected output is a header and fourteen rows, followed by `14 elements` on the error stream.
+
+```text
+id	kind	key	title	description
+author	person	-	Handbook author	Member of the digital services team who writes and publishes the handbook
+handbook	system	FEN-APP-0231	Digital Services Handbook	Staff guidance on clinical and business systems, published as a website
+handbook.build	container	-	Site build	Renders the section files into HTML pages
+handbook.log	datastore	-	Publication log	One line appended for each copy
+handbook.publisher	container	-	Copy script	Copies the rendered site folder to the intranet web server
+handbook.rendered	datastore	-	Rendered site folder	Output of the most recent render on the author laptop
+handbook.sections	datastore	-	Section files	The text authors now edit
+handbook.site	website	-	Handbook website	Pages served to staff from the intranet web server
+handbook.splitter	container	-	Section splitter	Cuts the converted text into numbered section files
+handbook.word	datastore	-	Word manuscript	Original text, superseded by the section files
+search	external	FEN-APP-0302	Intranet search	Indexes intranet pages so that staff can search them
+serviceDesk	external	FEN-APP-0117	Service desk knowledge base	Articles that link staff to handbook pages
+staff	person	-	Member of staff	Clinical or administrative staff looking for guidance on a system
+survey	external	FEN-SUP-0019	Feedback survey service	Third-party supplier of the feedback widget
+```
+
+Reconcile the rows with the hand-checked inventory. The model has two people, one system with eight parts, and three external systems. The eight parts are the six containers kept in Example 2.2 plus the two datastores added in Example 4.1. The four keys match the key register. Then run the script twice into files and compare them.
+
+```text
+node scripts/inventory.ts ch05 > scratch/inventory-1.tsv
+node scripts/inventory.ts ch05 > scratch/inventory-2.tsv
+git diff --no-index --exit-code scratch/inventory-1.tsv scratch/inventory-2.tsv
+```
+
+The expected result is no output and exit code 0. Any difference between two runs on unchanged source would mean that something in the script depends on more than the model.
+
+The interpretation is that the inventory is now a derived fact in the sense of [Chapter 1](ch01.qmd#ex-1-3). Nobody needs to maintain it, since any reviewer can regenerate it, and a difference between two saved inventories is a precise statement of what changed in the model between two revisions. [Chapter 8](ch08.qmd) builds on that idea to compare revisions by key.
+
+## Example 6.2 Compare the model with one view {#ex-6-2}
+
+The problem is to see, for a named view, which elements of the model it draws and which it leaves out, and in a dynamic view which steps rest on no relationship in the model. [Example 4.2](ch04.qmd#ex-4-2) answered the first question indirectly by comparing Mermaid files. [The discussion of dynamic views in Chapter 4](ch04.qmd#sec-ch04-dynamic) found that LikeC4 accepts dynamic steps that match no relationship.
+
+The inputs are the Chapter 5 workspace with its view `serviceDeskLinks`, and the dynamic view `publication20260612` from Chapter 4.
+
+The action is to run `examples/scripts/view-members.ts`.
+
+```typescript
+// scripts/view-members.ts
+// Example 6.2. Compares the elements in the model with the elements drawn in
+// one named view, and lists dynamic view steps that match no relationship.
+//
+// Usage:  node scripts/view-members.ts <workspace> <viewId>
+// Exit:   0 on success, 1 if the workspace has errors or the view is missing.
+
+import { fail, loadModel } from './load.ts'
+
+const [workspace = 'ch05', viewId = 'serviceDeskLinks'] = process.argv.slice(2)
+const model = await loadModel(workspace)
+
+// findView returns null for an unknown id, where view() would throw.
+const view = model.findView(viewId)
+if (view === null) {
+  fail(`No view called ${viewId}. Views: ${[...model.views()].map(v => v.id).sort().join(', ')}`)
+}
+
+// The view's elements include parents drawn as boundaries around children,
+// even when the view source does not name them.
+// Identifiers are typed strings in LikeC4. Plain strings are enough here.
+const shown = new Set<string>([...view.elements()].map(element => element.id))
+const all: string[] = [...model.elements()].map(element => element.id).sort()
+
+console.log(`View ${view.id}: ${view.titleOrId}`)
+console.log(`\nIn the view (${shown.size}):`)
+for (const id of all.filter(id => shown.has(id))) console.log(`  ${id}`)
+console.log(`\nIn the model but not in the view (${all.length - shown.size}):`)
+for (const id of all.filter(id => !shown.has(id))) console.log(`  ${id}`)
+
+// A dynamic view step is drawn whether or not the model records the
+// relationship. A step backed by no relationship is an unsupported claim.
+if (view.isDynamicView()) {
+  const unsupported = [...view.edges()].filter(edge => [...edge.relationships()].length === 0)
+  console.log(`\nSteps with no model relationship (${unsupported.length}):`)
+  for (const edge of unsupported) {
+    console.log(`  ${edge.source.id} -> ${edge.target.id} '${edge.label ?? ''}'`)
+  }
+}
+```
+
+LikeC4 identifiers have their own types, so the script states that it wants plain strings with `new Set<string>(...)` and `const all: string[]`. Without that, `tsc` reports that a model element's identifier type is not the type the set expects, even though both are strings at run time. The final block uses the view's `edges()`, each of which knows the model relationships it draws. A dynamic step with none has no support in the model.
+
+```text
+node scripts/view-members.ts ch05 serviceDeskLinks
+```
+
+The expected result lists six elements in the view and eight outside it.
+
+```text
+View serviceDeskLinks: Handbook pages the service desk links to
+
+In the view (6):
+  handbook
+  handbook.publisher
+  handbook.site
+  search
+  serviceDesk
+  staff
+
+In the model but not in the view (8):
+  author
+  handbook.build
+  handbook.log
+  handbook.rendered
+  handbook.sections
+  handbook.splitter
+  handbook.word
+  survey
+```
+
+Compare the result with the view register in @tbl-ex-4-2. The view now includes intranet search, which [Example 4.2](ch04.qmd#ex-4-2) decided it should. It also includes `handbook`, which the view's source does not name. LikeC4 counts the parent it draws as a boundary as one of the view's elements. A membership list written by hand should either include such parents or the comparison should say that it ignores them, and the view register in Chapter 4 noted the boundary for this reason.
+
+Next, test the dynamic view check. Copy the Chapter 4 workspace to `scratch/ch04-steps`, open `scratch/ch04-steps/dynamic.c4` and add one step after the last, as if someone had drawn the author checking the result.
+
+```text
+    author -> handbook.site 'checks the published page'
+```
+
+Validate the copy and run the check on it.
+
+```text
+npx likec4 validate scratch/ch04-steps
+node scripts/view-members.ts scratch/ch04-steps publication20260612
+```
+
+The expected result is a valid workspace, and at the end of the script's output one unsupported step.
+
+```text
+Steps with no model relationship (1):
+  author -> handbook.site 'checks the published page'
+```
+
+Run the same check on the unmodified `ch04` workspace and it reports none. The interpretation needs one caution. The check matches a step to relationships by its source and target, not by its label. A step `staff -> handbook.site 'opens the corrected page'` would be counted as supported, because the model has a relationship from staff to the website, even though nothing records that any member of staff opened the corrected page after 12 June. The script finds steps with no support at all. Judging whether a supported step is true of a particular run remains the reviewer's work, using evidence such as @tbl-ex-4-3.
+
+## Example 6.3 Traverse dependencies with their paths {#ex-6-3}
+
+The problem is the infrastructure team's question. Which elements depend on the handbook website, directly or through others, and by what chain? A program that follows relationships from element to element must report each element once, must stop when relationships form a loop, and must say how it reached each result so that a person can check it.
+
+Fenmoor's model has no loop yet, but it soon will. Section 07 of the handbook, "Getting help", links to service desk articles, and those articles link back to handbook pages. When that relationship is modelled, a careless traversal from the website would go to the knowledge base, back to the website, and round again until it ran out of memory. The test needs a graph whose answers are known in advance. `examples/fixtures/ch06-cycle/graph.c4` is such a test fixture. It is a small model built for this example, separate from the Fenmoor model.
+
+```text
+// TEST FIXTURE for Example 6.3. A small graph with a known cycle and known
+// answers. It is not part of the Fenmoor model. Fenmoor is fictional.
+//
+// The cycle: the handbook's Getting help page links to knowledge base
+// articles, the articles link back to handbook pages, and intranet search
+// indexes both.
+
+specification {
+  element website {
+    style {
+      shape browser
+    }
+  }
+  element external {
+    style {
+      color muted
+    }
+  }
+}
+
+model {
+  site = website 'Handbook website'
+  kb = external 'Service desk knowledge base'
+  search = external 'Intranet search'
+  survey = external 'Feedback survey service'
+
+  site -> kb 'links to articles in'
+  kb -> site 'links to pages in'
+  site -> survey 'loads widget from'
+  search -> site 'indexes pages of'
+  search -> kb 'indexes articles in'
+}
+
+views {
+  view graph {
+    title 'Example 6.3 test graph'
+    include *
+  }
+}
+```
+
+The inputs are this fixture and the Chapter 5 workspace. Work out the expected answers by hand before running anything, because a test whose answer is taken from the program proves nothing. Following outgoing relationships, @tbl-ex-6-3 gives what each element can reach and the shortest chain to it.
+
+| Start | Reaches | Shortest chain |
+|---|---|---|
+| search | kb | search to kb, one step |
+| search | site | search to site, one step |
+| search | survey | search to site to survey, two steps |
+| site | kb | site to kb, one step |
+| site | survey | site to survey, one step |
+| kb | site | kb to site, one step |
+| kb | survey | kb to site to survey, two steps |
+| survey | nothing | |
+
+: Expected results for the test graph {#tbl-ex-6-3}
+
+The action is to run `examples/scripts/paths.ts`. It searches breadth first. It keeps a queue of elements to visit, starting with the start element, and a map from each element reached to the path that reached it. Each element enters the map once, the first time it is reached, and is never queued again. Since the search visits all elements one step away before any two steps away, the first path found to each element is a shortest one. The map also guarantees that the search stops, because there are finitely many elements and each is visited at most once.
+
+```typescript
+// scripts/paths.ts
+// Example 6.3. Follows outgoing relationships from one element and reports
+// every element it can reach, once, with the shortest chain of relationships
+// that reaches it. A visited set stops the search going round a cycle.
+//
+// Usage:  node scripts/paths.ts <workspace> <startId> [incoming]
+//         Add 'incoming' to follow relationships backwards and find the
+//         elements that depend on the start element.
+// Exit:   0 on success, 1 if the workspace has errors or the start is missing.
+
+import { fail, loadModel } from './load.ts'
+
+const [workspace = 'ch05', startId = 'handbook.site', direction = 'outgoing'] = process.argv.slice(2)
+const backwards = direction === 'incoming'
+const model = await loadModel(workspace)
+
+const start = model.findElement(startId)
+if (start === null) {
+  fail(`No element called ${startId}`)
+}
+
+// One step in a path: the relationship followed and the element reached.
+type Step = { from: string; label: string; to: string }
+
+// Breadth-first search. Each element is queued at most once, so the first
+// path recorded for it is a shortest path and the loop must terminate.
+const pathTo = new Map<string, Step[]>([[start.id, []]])
+const queue = [start]
+while (queue.length > 0) {
+  const current = queue.shift()!
+  // Sort the relationships so that ties between equally short paths are
+  // broken the same way on every run.
+  const relationships = [...(backwards ? current.incoming() : current.outgoing())]
+  const far = (r: (typeof relationships)[number]) => (backwards ? r.source : r.target)
+  relationships.sort((a, b) =>
+    far(a).id.localeCompare(far(b).id) || (a.title ?? '').localeCompare(b.title ?? ''))
+  for (const relationship of relationships) {
+    const next = far(relationship)
+    if (pathTo.has(next.id)) continue // already reached by a path no longer than this one
+    const step = { from: current.id, label: relationship.title ?? '', to: next.id }
+    pathTo.set(next.id, [...pathTo.get(current.id)!, step])
+    queue.push(next)
+  }
+}
+
+pathTo.delete(start.id)
+const reached = [...pathTo.keys()].sort()
+const arrow = (label: string) => (backwards ? `<-[${label}]-` : `-[${label}]->`)
+console.log(`${backwards ? 'Depending on' : 'Reachable from'} ${start.id}: ${reached.length}`)
+for (const id of reached) {
+  const steps = pathTo.get(id)!
+  const chain = steps.map(step => `${arrow(step.label)} ${step.to}`).join(' ')
+  console.log(`  ${id} (${steps.length} step${steps.length === 1 ? '' : 's'}): ${start.id} ${chain}`)
+}
+```
+
+Two details deserve attention. `queue.shift()!` takes the first element of the queue. The `!` tells `tsc` that the value cannot be missing, which the loop condition guarantees. When two relationships would give paths of equal length, the script breaks the tie by sorting the relationships, so the same path is reported on every run.
+
+Run the script from each start element in the fixture.
+
+```text
+node scripts/paths.ts fixtures/ch06-cycle search
+node scripts/paths.ts fixtures/ch06-cycle site
+node scripts/paths.ts fixtures/ch06-cycle kb
+node scripts/paths.ts fixtures/ch06-cycle survey
+```
+
+The expected result matches @tbl-ex-6-3. This is the output for `search`.
+
+```text
+Reachable from search: 3
+  kb (1 step): search -[indexes articles in]-> kb
+  site (1 step): search -[indexes pages of]-> site
+  survey (2 steps): search -[indexes pages of]-> site -[loads widget from]-> survey
+```
+
+From `site` the script reports two elements and from `survey` none. Every run finishes, although `site` and `kb` point at each other.
+
+Now ask the infrastructure team's question of the Fenmoor model. Their question is about what depends on the website, so the search must follow relationships backwards, from target to source. The optional third argument `incoming` does this.
+
+```text
+node scripts/paths.ts ch05 handbook.site incoming
+```
+
+The expected output lists five elements.
+
+```text
+Depending on handbook.site: 5
+  author (2 steps): handbook.site <-[copies files to]- handbook.publisher <-[runs]- author
+  handbook.publisher (1 step): handbook.site <-[copies files to]- handbook.publisher
+  search (1 step): handbook.site <-[indexes pages of]- search
+  serviceDesk (1 step): handbook.site <-[links to pages in]- serviceDesk
+  staff (1 step): handbook.site <-[reads guidance in]- staff
+```
+
+The interpretation gives the infrastructure team a precise answer and shows its limits. Staff, the service desk's knowledge base and intranet search depend on the website directly. The copy script writes to it, so publication would fail during the outage, and the author depends on it through the copy script. The paths let a reviewer check each claim against the relationship register in [Example 4.1](ch04.qmd#ex-4-1). What the answer cannot include is anything the model does not record. If other intranet sites on the same server matter, they belong to the infrastructure team's model, not the handbook's. The traversal answers the question for the model you have, and the scope note from [Chapter 1](ch01.qmd#ex-1-3) says what that model leaves out.
+
+## Troubleshooting {#sec-ch06-troubleshooting}
+
+| Symptom | Likely cause | Remedy |
+|---|---|---|
+| `npm run typecheck` reports an error in a script you edited | A value's type does not match its use, often a missing `await` or an optional value used without `??` | Read the line and column in the message. Fix the code rather than adding `any` |
+| `tsc` is not recognised | `npm ci` was run before the TypeScript packages were added to `package.json` | Run `npm ci` again |
+| A script prints `contains no elements` | The folder exists but has no `.c4` files, or holds only files LikeC4 does not read | Check the path. Workspace folders hold `.c4` or `.likec4` files |
+| A script prints `No view called` | View ids are case-sensitive and differ from view titles | Use an id from the list the script prints |
+| The traversal never finishes after you edit it | The check that skips elements already in `pathTo` was removed or moved after the queue push | Restore the check before adding to the queue |
+| Two runs of the inventory differ | The sort was removed, or a description contains text the `oneLine` function does not normalise | Restore the sort and compare the differing lines |
+
+: Troubleshooting the Chapter 6 scripts {#tbl-ch06-troubleshooting}
+
+## What to check {#sec-ch06-check}
+
+You have completed this chapter when `npm run typecheck` passes and the three queries behave as the examples predict. The inventory has fourteen rows that reconcile with the hand-checked inventory, and two runs produce identical files. The membership comparison for `serviceDeskLinks` matches the view register once you account for the boundary element, and the dynamic step check finds the step you added and nothing in the unmodified workspace. The traversal reproduces @tbl-ex-6-3 on the cyclic fixture, reports each element once and terminates from every start. Asked what depends on any element of the Fenmoor model, you should be able to produce the list with the chain of relationships behind each entry, and to say what the model would need to contain for the list to be complete.

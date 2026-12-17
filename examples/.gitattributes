@@ -1,0 +1,4 @@
+# Keep model sources and generated files byte-identical on every platform.
+*.c4 text eol=lf
+*.json text eol=lf
+*.ts text eol=lf

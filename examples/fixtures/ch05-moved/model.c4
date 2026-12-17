@@ -1,0 +1,123 @@
+// Reference answer for Example 5.3. The knowledge base has moved inside the ITSM platform.
+// Chapter 5 workspace: the handbook model with keys, provenance and meaning.
+// Keys come from Fenmoor's application register (fictional). A key never
+// changes when an element is renamed or moved. 'unknown' means that the
+// question was asked and nobody could answer it yet.
+
+model {
+  author = person 'Handbook author' {
+    description 'Member of the digital services team who writes and publishes the handbook'
+  }
+  staff = person 'Member of staff' {
+    description 'Clinical or administrative staff looking for guidance on a system'
+  }
+
+  handbook = system 'Digital Services Handbook' {
+    description 'Staff guidance on clinical and business systems, published as a website'
+    metadata {
+      key 'FEN-APP-0231'
+      steward 'Digital services team'
+      source 'Application register'
+      sourceRevision '2026-11-30'
+      reviewed '2026-12-01'
+    }
+
+    word = datastore 'Word manuscript' {
+      #superseded
+      technology 'Microsoft Word'
+      description 'Original text, superseded by the section files'
+    }
+    splitter = container 'Section splitter' {
+      technology 'Python script'
+      description 'Cuts the converted text into numbered section files'
+    }
+    sections = datastore 'Section files' {
+      technology 'Quarto Markdown'
+      description 'The text authors now edit'
+    }
+    build = container 'Site build' {
+      technology 'Quarto'
+      description 'Renders the section files into HTML pages'
+    }
+    rendered = datastore 'Rendered site folder' {
+      #generated
+      technology 'HTML files in _site'
+      description 'Output of the most recent render on the author laptop'
+      metadata {
+        generatedBy 'handbook.build'
+        rebuild 'quarto render'
+      }
+    }
+    publisher = container 'Copy script' {
+      technology 'Script'
+      description 'Copies the rendered site folder to the intranet web server'
+    }
+    log = datastore 'Publication log' {
+      technology 'Text file publish.log'
+      description 'One line appended for each copy'
+    }
+    site = website 'Handbook website' {
+      technology 'Static HTML'
+      description 'Pages served to staff from the intranet web server'
+    }
+  }
+
+  itsm = external 'IT service management platform' {
+    description 'Supplier-hosted platform for service desk tickets and knowledge articles'
+    metadata {
+      key 'FEN-APP-0090'
+      steward 'Service desk'
+      source 'Application register'
+      sourceRevision '2026-12-15'
+      reviewed 'unknown'
+    }
+
+    knowledgeBase = external 'Service desk knowledge base' {
+      description 'Articles that link staff to handbook pages'
+      metadata {
+        key 'FEN-APP-0117'
+        steward 'Service desk'
+        source 'Application register'
+        sourceRevision '2026-12-15'
+        reviewed 'unknown'
+      }
+    }
+  }
+  search = external 'Intranet search' {
+    description 'Indexes intranet pages so that staff can search them'
+    metadata {
+      key 'FEN-APP-0302'
+      steward 'Infrastructure team'
+      source 'Application register'
+      sourceRevision '2026-11-30'
+      reviewed 'unknown'
+    }
+  }
+  survey = external 'Feedback survey service' {
+    description 'Third-party supplier of the feedback widget'
+    metadata {
+      key 'FEN-SUP-0019'
+      steward 'Information governance'
+      source 'Supplier register'
+      sourceRevision 'unknown'
+      reviewed 'unknown'
+    }
+  }
+
+  author -[invokes]-> handbook.build 'runs'
+  author -[invokes]-> handbook.publisher 'runs'
+  author -[edits]-> handbook.sections 'edits text in'
+
+  handbook.splitter -[reads]-> handbook.word 'reads converted text of'
+  handbook.splitter -[writes]-> handbook.sections 'writes numbered files to'
+  handbook.build -[reads]-> handbook.sections 'reads'
+  handbook.build -[writes]-> handbook.rendered 'writes HTML pages to'
+  handbook.publisher -[reads]-> handbook.rendered 'reads files from'
+  handbook.publisher -[writes]-> handbook.site 'copies files to'
+  handbook.publisher -[writes]-> handbook.log 'appends a line to'
+
+  staff -[uses]-> handbook.site 'reads guidance in'
+  itsm.knowledgeBase -[references]-> handbook.site 'links to pages in'
+  search -[references]-> handbook.site 'indexes pages of'
+  handbook.site -[loads]-> survey 'tells the browser to load the feedback widget from'
+}

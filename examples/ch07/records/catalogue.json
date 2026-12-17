@@ -1,0 +1,20 @@
+{
+  "$comment": "Fenmoor clinical systems catalogue extract (fictional). Exchange contract: see scripts/catalogue/contract.ts.",
+  "source": "Clinical systems catalogue",
+  "sourceRevision": "2026-12-10",
+  "elements": [
+    { "key": "FEN-APP-0003", "id": "epr", "kind": "system", "title": "Electronic patient record", "description": "Main record of care for community patients", "steward": "Clinical systems team", "status": "approved" },
+    { "key": "FEN-APP-0011", "id": "booking", "kind": "system", "title": "Booking and referrals", "description": "Appointments and referrals between Fenmoor services", "steward": "Clinical systems team", "status": "approved" },
+    { "key": "FEN-APP-0014", "id": "eprescribing", "kind": "system", "title": "Electronic prescribing", "description": "Prescribing and medicines administration records", "steward": "Medicines management team", "status": "approved" },
+    { "key": "FEN-APP-0021", "id": "results", "kind": "system", "title": "Pathology results viewer", "description": "Shows laboratory results to community clinicians", "steward": "Clinical systems team", "status": "approved" },
+    { "key": "FEN-APP-0052", "id": "portal", "kind": "system", "title": "Patient portal", "description": "Proposed online access for patients", "steward": "Digital services team", "status": "draft" },
+    { "key": "FEN-SUP-0007", "id": "lab", "kind": "external", "title": "Acute trust laboratory system", "description": "Laboratory system run by the neighbouring acute trust", "steward": "Clinical systems team", "status": "approved" }
+  ],
+  "relationships": [
+    { "key": "FEN-REL-0001", "from": "FEN-APP-0011", "to": "FEN-APP-0003", "kind": "sends", "title": "sends referral outcomes to", "status": "approved" },
+    { "key": "FEN-REL-0002", "from": "FEN-APP-0014", "to": "FEN-APP-0003", "kind": "sends", "title": "sends medication records to", "status": "approved" },
+    { "key": "FEN-REL-0003", "from": "FEN-SUP-0007", "to": "FEN-APP-0021", "kind": "sends", "title": "sends test results to", "status": "approved" },
+    { "key": "FEN-REL-0004", "from": "FEN-APP-0021", "to": "FEN-APP-0003", "kind": "sends", "title": "files reports in", "status": "approved" },
+    { "key": "FEN-REL-0005", "from": "FEN-APP-0003", "to": "FEN-APP-0014", "kind": "sends", "title": "sends allergy records to", "status": "approved" }
+  ]
+}

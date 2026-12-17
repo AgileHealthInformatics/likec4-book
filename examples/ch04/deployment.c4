@@ -1,0 +1,26 @@
+// Chapter 4 workspace: where the publication ran (Example 4.3).
+// Only placements supported by the project folder or publish.log are drawn.
+
+deployment {
+  environment live 'Live' {
+    workstation authorLaptop 'Handbook author laptop' {
+      description 'Holds the project folder. publish.log is written here'
+      instanceOf handbook.sections
+      instanceOf handbook.build
+      instanceOf handbook.rendered
+      instanceOf handbook.publisher
+      instanceOf handbook.log
+    }
+    server intranetWeb 'intranet-web' {
+      description 'Destination share named in publish.log. Run by the infrastructure team. Not confirmed as the host that serves pages to staff'
+      instanceOf handbook.site
+    }
+  }
+}
+
+views {
+  deployment view publicationPlacement {
+    title 'Where the publication of 12 June 2026 ran'
+    include live.**
+  }
+}

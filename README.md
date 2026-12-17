@@ -1,6 +1,6 @@
 # Architecture as Code with LikeC4
 
-This is the book prospectus. It contains a home page, drafts of Chapters 1 to 3 and outlines for Chapters 4 to 12. The outlined exercises describe planned work. Runnable examples are in `examples/` (see its README). Diagram sources for Chapter 2 are in `figures/ch02/source/`. Fenmoor Community Health, the case study, is fictional.
+This is the book prospectus. It contains a home page, drafts of Chapters 1 to 7 and outlines for Chapters 8 to 12. The outlined exercises describe planned work. Runnable examples and scripts are in `examples/` (see its README). Diagram sources for Chapter 2 are in `figures/ch02/source/`. The figures for Chapters 3, 4 and 7 are drawn from the workspaces in `examples/`. Fenmoor Community Health, the case study, is fictional.
 
 ## Publish the supplied build
 

@@ -1,0 +1,77 @@
+// Chapter 4 workspace: the handbook's containers and relationships.
+// Each relationship label names the action taken by the source on the target.
+// Example 4.1 explains how each verb was chosen and classifies the arrow.
+
+model {
+  author = person 'Handbook author' {
+    description 'Member of the digital services team who writes and publishes the handbook'
+  }
+  staff = person 'Member of staff' {
+    description 'Clinical or administrative staff looking for guidance on a system'
+  }
+
+  handbook = system 'Digital Services Handbook' {
+    description 'Staff guidance on clinical and business systems, published as a website'
+
+    word = datastore 'Word manuscript' {
+      technology 'Microsoft Word'
+      description 'Original text, superseded by the section files'
+    }
+    splitter = container 'Section splitter' {
+      technology 'Python script'
+      description 'Cuts the converted text into numbered section files'
+    }
+    sections = datastore 'Section files' {
+      technology 'Quarto Markdown'
+      description 'The text authors now edit'
+    }
+    build = container 'Site build' {
+      technology 'Quarto'
+      description 'Renders the section files into HTML pages'
+    }
+    rendered = datastore 'Rendered site folder' {
+      technology 'HTML files in _site'
+      description 'Output of the most recent render on the author laptop'
+    }
+    publisher = container 'Copy script' {
+      technology 'Script'
+      description 'Copies the rendered site folder to the intranet web server'
+    }
+    log = datastore 'Publication log' {
+      technology 'Text file publish.log'
+      description 'One line appended for each copy'
+    }
+    site = website 'Handbook website' {
+      technology 'Static HTML'
+      description 'Pages served to staff from the intranet web server'
+    }
+  }
+
+  serviceDesk = external 'Service desk knowledge base' {
+    description 'Articles that link staff to handbook pages'
+  }
+  survey = external 'Feedback survey service' {
+    description 'Third-party supplier of the feedback widget'
+  }
+
+  // Invocation: a person starts a program or edits a file.
+  author -> handbook.sections 'edits text in'
+  author -> handbook.build 'runs'
+  author -> handbook.publisher 'runs'
+
+  // Data movement inside the build.
+  handbook.splitter -> handbook.word 'reads converted text of'
+  handbook.splitter -> handbook.sections 'writes numbered files to'
+  handbook.build -> handbook.sections 'reads'
+  handbook.build -> handbook.rendered 'writes HTML pages to'
+
+  // The handover from the build to the intranet web server (Example 4.1).
+  handbook.publisher -> handbook.rendered 'reads files from'
+  handbook.publisher -> handbook.site 'copies files to'
+  handbook.publisher -> handbook.log 'appends a line to'
+
+  // Use of the published pages.
+  staff -> handbook.site 'reads guidance in'
+  serviceDesk -> handbook.site 'links to pages in'
+  handbook.site -> survey 'tells the browser to load the feedback widget from'
+}

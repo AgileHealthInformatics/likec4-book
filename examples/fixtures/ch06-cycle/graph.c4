@@ -1,0 +1,39 @@
+// TEST FIXTURE for Example 6.3. A small graph with a known cycle and known
+// answers. It is not part of the Fenmoor model. Fenmoor is fictional.
+//
+// The cycle: the handbook's Getting help page links to knowledge base
+// articles, the articles link back to handbook pages, and intranet search
+// indexes both.
+
+specification {
+  element website {
+    style {
+      shape browser
+    }
+  }
+  element external {
+    style {
+      color muted
+    }
+  }
+}
+
+model {
+  site = website 'Handbook website'
+  kb = external 'Service desk knowledge base'
+  search = external 'Intranet search'
+  survey = external 'Feedback survey service'
+
+  site -> kb 'links to articles in'
+  kb -> site 'links to pages in'
+  site -> survey 'loads widget from'
+  search -> site 'indexes pages of'
+  search -> kb 'indexes articles in'
+}
+
+views {
+  view graph {
+    title 'Example 6.3 test graph'
+    include *
+  }
+}

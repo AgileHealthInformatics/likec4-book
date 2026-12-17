@@ -1,19 +1,299 @@
 # Vocabulary, identity and evidence
 
-**Chapter outline** · How does a model keep its meaning when names and structure change?
+The service desk is moving its knowledge base into a new IT service management platform, and the platform's administrator wants to know which Fenmoor models mention the knowledge base so that they can be updated. In the handbook model the knowledge base is called `serviceDesk`. After the move it will be a part of the new platform, with a different identifier and perhaps a different title. If the model's only names for it are its identifier and its title, nobody will be able to say afterwards whether the element in next year's model is the same knowledge base or a new one that happens to have the same name.
 
-## Scope
+The same problem appears in smaller ways throughout a model. In [Chapter 4](ch04.qmd) the rendered site folder was added as a datastore, yet it differs from the section files in a way that matters to anyone tempted to edit it by hand. Its contents are rebuilt by a program. The relationship labels say what each arrow means to a human reader, yet a program reading the model sees only text. This chapter asks how a model keeps its meaning when names and structure change. It introduces the four places LikeC4 lets you record meaning, gives each relationship a declared kind with permitted endpoints, and separates the three names an element can have.
 
-Compare kinds, tags, metadata and descriptive text. Record the intended meaning of each relationship and the permitted source and target combinations. Separate display labels, qualified identifiers and durable external keys. Define provenance, steward, source revision and review date, and represent unknown information without guesses.
+The chapter works in `examples/ch05`, which carries the Chapter 4 model forward with the corrections from [Example 4.2](ch04.qmd#ex-4-2). It also introduces the first of the book's TypeScript scripts. You need only to run that script here. [Chapter 6](ch06.qmd) explains how it works.
 
-## Planned exercises
+## Four places to record meaning {#sec-ch05-places}
 
-**Example 5.1**  Compare two ways to describe a generated artefact and choose one.
+LikeC4 gives you four ways to say something about an element beyond its title, and each behaves differently when the model changes or when a program reads it.
 
-**Example 5.2**  Record permitted relationship combinations as data that a later test can read.
+An element kind says what a thing is. Kinds are declared in the specification and every element has exactly one. The kind decides the element's default shape and colour, and in this book it also decides which relationships the element may take part in. A change of kind is a change of identity class. It should be rare.
 
-**Example 5.3**  Follow a durable source key through a move and reject a duplicate key.
+A tag records a state or category that can change while the thing stays the same kind of thing. Tags are declared in the specification, written as `#name` inside the element and selected in views with predicates such as `where tag is #generated`. An element can carry several tags or none. A tag carries no value. It is either present or absent.
 
-## What to check
+Metadata records named values. LikeC4 1.62.0 accepted metadata keys written inside an element's `metadata` block without any declaration in the specification. Metadata is invisible in diagrams unless a reader opens the element's details, and it is the natural home for facts that programs need and pictures do not, such as a register key or a review date. The [LikeC4 specification documentation](https://likec4.dev/dsl/specification/) describes how tags and kinds are declared.
 
-A versioned glossary defines each term and an identity register preserves continuity across a move.
+A description is free text for people. It is the right place for explanation and the wrong place for any fact a program must find, because a program can only search it for words.
+
+The choice between them is a modelling decision with consequences that last. A fact recorded as a kind is hard to change. A fact recorded in a description is hard to use. Tags and metadata sit between, and most of the facts in this chapter belong in one of them.
+
+## Example 5.1 Choose how to describe a generated artefact {#ex-5-1}
+
+The problem is that the rendered site folder is rebuilt by every run of the site build, so any hand edit to it is lost. A reader of the model should be able to see this, and a program should be able to find every element like it.
+
+The inputs are the Chapter 4 model and two candidate designs. Option A declares a new element kind, `generatedStore`, and gives the rendered folder that kind. Option B keeps the kind `datastore`, adds a tag `#generated` and records two metadata values, the element that rebuilds it and the command that does so.
+
+The action is to test each option against three changes that are likely in Fenmoor's model. @tbl-ex-5-1 records the result.
+
+| Likely change | Option A, kind `generatedStore` | Option B, kind `datastore` with tag and metadata |
+|---|---|---|
+| The section files, once written by the splitter, are now edited by hand | Their kind would have changed from generated to authored. Every view or rule that selects by kind must be checked | Remove one tag. The kind and every rule that depends on it are unaffected |
+| A rule says only containers may write to datastores | The rule must list `datastore` and `generatedStore`, and every future store kind | The rule names `datastore` once |
+| Someone asks which program rebuilds the folder | Not recorded. The kind says only that something does | `generatedBy` names `handbook.build` and `rebuild` gives the command |
+
+: Two ways to describe a generated artefact {#tbl-ex-5-1}
+
+The first row decides the matter. The section files in Fenmoor's folder are the clearest example. In [Chapter 1](ch01.qmd) they were generated once by `split_sections.py` and then edited by hand, so they stopped being generated while remaining exactly the same files. Under option A they would have changed kind. Under option B they lose a tag. Generation is a state, and a state belongs in a tag.
+
+The expected result is the rendered folder declared as follows in `examples/ch05/model.c4`. The Word manuscript receives a similar tag, `#superseded`, which records that it is kept for reference and no longer read by any process.
+
+```text
+    rendered = datastore 'Rendered site folder' {
+      #generated
+      technology 'HTML files in _site'
+      description 'Output of the most recent render on the author laptop'
+      metadata {
+        generatedBy 'handbook.build'
+        rebuild 'quarto render'
+      }
+    }
+```
+
+The tags are declared with explicit colours in `examples/ch05/spec.c4`. A tag declared without a colour still validates in the authored source, yet [Chapter 7](ch07.qmd#sec-ch07-troubleshooting) shows that LikeC4's generator then writes a colour value that fails validation. Declaring colours from the start avoids the problem.
+
+```text
+  tag generated {
+    color #7c3aed
+  }
+  tag superseded {
+    color #9ca3af
+  }
+```
+
+A tag earns its place when something selects by it. The workspace adds a view for anyone deciding whether a file may be edited by hand.
+
+```text
+  // Audience: anyone deciding whether a file may be edited by hand.
+  // Question: which stores are rebuilt by a program?
+  view generatedStores of handbook {
+    title 'Generated and superseded stores'
+    include handbook.* where tag is #generated or tag is #superseded
+  }
+```
+
+Run `npx likec4 validate ch05` and open the view in the preview with `npx likec4 start ch05`. The expected membership is two elements, the rendered site folder and the Word manuscript. The interpretation is that the decision now carries its own evidence. If someone later marks another store as generated, the view will show it without being edited, which is the behaviour [Example 4.2](ch04.qmd#ex-4-2) warned about and here wanted. The view's purpose is to find every element in a state, so a predicate is the right selection.
+
+## The meaning of a relationship {#sec-ch05-relationships}
+
+The relationship register in [Example 4.1](ch04.qmd#ex-4-1) classified each arrow in a table beside the model. That table is easy to let drift, since nothing connects a row to the arrow it describes. LikeC4 lets you move the classification into the model as a relationship kind. You declare kinds in the specification with `relationship name` and use one by writing it inside the arrow, as in `author -[invokes]-> handbook.build 'runs'`. The label stays, because it says what this particular arrow does. The kind says which class of action it belongs to.
+
+A kind can carry styling, such as a dotted line, which lets a diagram distinguish references from data movement without a reader studying every label. What a kind cannot carry in LikeC4 1.62.0 is a rule about its endpoints. A copy of the Chapter 5 workspace with an added relationship `staff -[reads]-> handbook.site`, which breaks the convention that only programs read stores, validated without complaint. Misspelling the kind, as `-[read]->`, produced `Could not resolve reference to RelationshipKind named 'read'`. The language checks that a kind exists. It does not check that it is used sensibly.
+
+The meaning of each kind therefore has to be written down somewhere a person can read it, and the permitted endpoints somewhere a program can read them. This book uses two files for those jobs. `examples/ch05/glossary.md` is a versioned glossary that defines each element kind, tag, relationship kind and metadata key in prose. `examples/ch05/relationship-rules.json` lists the permitted source and target kinds for each relationship kind. Both change only together with `spec.c4`, and the glossary's opening line says so.
+
+## Example 5.2 Record permitted relationship combinations as data {#ex-5-2}
+
+The problem is to state, in a form a test can read, which kinds of element may be joined by which kinds of relationship, so that [Chapter 9](ch09.qmd) can reject a model that breaks the convention.
+
+The inputs are the relationship register from [Example 4.1](ch04.qmd#ex-4-1) and its four classes. Data movement splits naturally into edits by people, reads by programs and writes by programs. Invocation becomes `invokes` for people starting programs, `uses` for people consulting a service and `loads` for a page that makes the reader's browser fetch something. Reference keeps its own kind. The catalogue in [Chapter 7](ch07.qmd) adds `sends` for systems that pass records to one another. @tbl-ex-5-2 repeats each kind's meaning from the glossary.
+
+| Kind | Meaning | Example |
+|---|---|---|
+| `invokes` | A person starts a program | Author runs the copy script |
+| `edits` | A person changes stored content by hand | Author edits the section files |
+| `reads` | A program reads stored content | Site build reads the section files |
+| `writes` | A program creates or changes stored or served content | Copy script copies files to the website |
+| `uses` | A person or system consults a service while working | Staff read guidance in the website |
+| `references` | The source holds addresses that point into the target. Nothing is called at the time | Knowledge base articles link to handbook pages |
+| `loads` | A page tells the reader's browser to fetch content from the target | Handbook pages load the feedback widget |
+| `sends` | A system passes records to another system as messages or files | The laboratory system sends test results to the results viewer |
+
+: Fenmoor relationship kinds, from the glossary {#tbl-ex-5-2}
+
+The action is to declare the kinds in `spec.c4`, give every relationship in `model.c4` its kind, and write the permitted combinations as data. This is `examples/ch05/relationship-rules.json`.
+
+```json
+{
+  "$comment": "Fenmoor relationship rules (fictional). Read by the Chapter 9 policy test. Meanings are in glossary.md.",
+  "version": "2026-12-17",
+  "rules": [
+    { "kind": "invokes",    "sources": ["person"],             "targets": ["container"] },
+    { "kind": "edits",      "sources": ["person"],             "targets": ["datastore"] },
+    { "kind": "reads",      "sources": ["container"],          "targets": ["datastore"] },
+    { "kind": "writes",     "sources": ["container"],          "targets": ["datastore", "website"] },
+    { "kind": "uses",       "sources": ["person", "external"], "targets": ["website", "system"] },
+    { "kind": "references", "sources": ["external", "website"], "targets": ["website", "external"] },
+    { "kind": "loads",      "sources": ["website"],            "targets": ["external"] },
+    { "kind": "sends",      "sources": ["system", "external"], "targets": ["system", "external"] }
+  ]
+}
+```
+
+The file has a version so that a test result can say which rules it applied. It names element kinds, not element ids, because a rule about kinds survives the addition of new elements. Writing it forced one decision that the register had left open. The register recorded ownership as a class of relationship. The glossary states instead that ownership and stewardship are recorded as metadata, never as relationships, and the rules file has no ownership kind, so an ownership arrow will fail the Chapter 9 test.
+
+These are the typed relationships in `examples/ch05/model.c4`.
+
+```text
+  author -[invokes]-> handbook.build 'runs'
+  author -[invokes]-> handbook.publisher 'runs'
+  author -[edits]-> handbook.sections 'edits text in'
+
+  handbook.splitter -[reads]-> handbook.word 'reads converted text of'
+  handbook.splitter -[writes]-> handbook.sections 'writes numbered files to'
+  handbook.build -[reads]-> handbook.sections 'reads'
+  handbook.build -[writes]-> handbook.rendered 'writes HTML pages to'
+  handbook.publisher -[reads]-> handbook.rendered 'reads files from'
+  handbook.publisher -[writes]-> handbook.site 'copies files to'
+  handbook.publisher -[writes]-> handbook.log 'appends a line to'
+
+  staff -[uses]-> handbook.site 'reads guidance in'
+  serviceDesk -[references]-> handbook.site 'links to pages in'
+  search -[references]-> handbook.site 'indexes pages of'
+  handbook.site -[loads]-> survey 'tells the browser to load the feedback widget from'
+```
+
+Validate with `npx likec4 validate ch05`. The expected result is a valid workspace of three files. Then check the fourteen relationships against the rules by hand, since the test that does this automatically belongs to Chapter 9. For each relationship, find the kinds of its source and target in the model and confirm that the rules file permits the pair. All fourteen pass. The two that need most thought are the references. The knowledge base and intranet search are both of kind `external`, and the handbook website is a `website`, so `external` to `website` must be permitted under `references`, as it is.
+
+The interpretation is that the meaning of an arrow now has three layers, each kept where it can be checked. The label describes this arrow to a reader. The kind places it in a class that the glossary defines. The rules file says which classes may join which kinds of element. A diagram reader sees the label and, for references and loads, a dotted line. A program sees the kind and can compare it with the rules. When the glossary and the rules disagree, the glossary is the statement of intent and the rules file is the defect.
+
+## Three names for one thing {#sec-ch05-identity}
+
+An element in a LikeC4 model can be named in three ways, and confusing them is the commonest cause of lost continuity.
+
+The title is a display label, such as 'Service desk knowledge base'. It exists for readers and can change whenever someone finds a clearer wording. No reference depends on it.
+
+The identifier is the name the source uses, such as `serviceDesk`. A nested element's full identifier includes its parents, such as `handbook.rendered`. Every relationship and view that mentions the element uses its identifier, so changing an identifier means changing every reference to it. Moving an element into a new parent changes its full identifier even when its own name stays the same. Relationship identifiers are different again. LikeC4 assigns each relationship an identifier that is a hash, as the technical checks for this book found, so it is not a name you can rely on across revisions.
+
+The durable key is an identifier issued by a register that Fenmoor controls, such as `FEN-APP-0117` from the application register. It never changes when the element is renamed, retitled or moved, and it is never reused. LikeC4 has no built-in concept of such a key. The book records it as metadata named `key`, and the glossary requires one on every element of kind `system` or `external`, which are the kinds that appear in Fenmoor's registers.
+
+Keys bring provenance with them. A key is useful only if someone can tell where it came from and how current the surrounding facts are. The glossary defines four more metadata values for keyed elements. `steward` names the team accountable for the element's description. `source` names the register or document the facts came from, and `sourceRevision` records which revision of it. `reviewed` records the date the steward last confirmed the entry. These are the facts that [Chapter 1](ch01.qmd#ex-1-3) called asserted, which only an accountable person can establish, as distinct from derived facts that a program can recompute.
+
+Unknown information needs its own representation. The glossary uses two. An absent metadata key means that nobody has asked the question. The value `'unknown'` means that somebody asked and no answer was available. The difference matters to a reviewer. An absent `reviewed` date is a gap in the modelling work, while `reviewed 'unknown'` is a finding about the steward. Never replace `unknown` with a plausible guess, since a guess cannot be told apart from a fact afterwards.
+
+The knowledge base carries all five values in `examples/ch05/model.c4`.
+
+```text
+  serviceDesk = external 'Service desk knowledge base' {
+    description 'Articles that link staff to handbook pages'
+    metadata {
+      key 'FEN-APP-0117'
+      steward 'Service desk'
+      source 'Application register'
+      sourceRevision '2026-11-30'
+      reviewed 'unknown'
+    }
+  }
+```
+
+## Example 5.3 Follow a durable key through a move {#ex-5-3}
+
+The problem is the move described at the start of the chapter. The knowledge base becomes part of the new IT service management platform, and Fenmoor must be able to show that the element after the move is the element before it, and that no other element has acquired its key.
+
+The inputs are the Chapter 5 workspace and a script, `examples/scripts/check-keys.ts`, which lists every key with the element that carries it and fails when a required key is missing or a key appears twice. The script is written in TypeScript and Node.js runs it directly. Node.js removes the type annotations as it loads the file, a feature on by default in the Node.js 24 release used in this book. [Chapter 6](ch06.qmd) explains the script's code. Its output has one tab-separated line per key, sorted by key, and its exit code is 0 when every key is present and unique and 1 otherwise.
+
+The action has four steps, run from the `examples` folder.
+
+First, record the keys before the move.
+
+```text
+node scripts/check-keys.ts ch05 > scratch/keys-before.txt
+```
+
+The file should contain four lines.
+
+```text
+FEN-APP-0117	serviceDesk	Service desk knowledge base
+FEN-APP-0231	handbook	Digital Services Handbook
+FEN-APP-0302	search	Intranet search
+FEN-SUP-0019	survey	Feedback survey service
+```
+
+Second, copy the workspace to `scratch/ch05` with `cp -r ch05 scratch/ch05` and make the move in the copy. In `scratch/ch05/model.c4`, replace the whole `serviceDesk` element with a new platform element that contains the knowledge base. The knowledge base gets a new identifier, `knowledgeBase`, and keeps its key. The platform has its own key from the register.
+
+```text
+  itsm = external 'IT service management platform' {
+    description 'Supplier-hosted platform for service desk tickets and knowledge articles'
+    metadata {
+      key 'FEN-APP-0090'
+      steward 'Service desk'
+      source 'Application register'
+      sourceRevision '2026-12-15'
+      reviewed 'unknown'
+    }
+
+    knowledgeBase = external 'Service desk knowledge base' {
+      description 'Articles that link staff to handbook pages'
+      metadata {
+        key 'FEN-APP-0117'
+        steward 'Service desk'
+        source 'Application register'
+        sourceRevision '2026-12-15'
+        reviewed 'unknown'
+      }
+    }
+  }
+```
+
+Third, validate the copy with `npx likec4 validate scratch/ch05`. The expected result is four errors, two in each of two files. The paths are shortened here.
+
+```text
+ERROR likec4 Invalid .../scratch/ch05/model.c4
+    Line 118: Could not resolve reference to Referenceable named 'serviceDesk'.
+    Line 118: Source not resolved
+ERROR likec4 Invalid .../scratch/ch05/views.c4
+    Line 33: Could not resolve reference to Referenceable named 'serviceDesk'.
+    Line 33: Validation failed: Element "serviceDesk" is not resolved
+```
+
+The line numbers are counted from zero, as [Chapter 3](ch03.qmd#ex-3-3) found, so the editor shows them as lines 119 and 34. These are the two places that used the old identifier, the relationship to the handbook website and the membership list of the service desk view. Change both to `itsm.knowledgeBase` and validate again. The workspace should now be valid. The validator has listed every reference that the move broke, which is what identifiers are good for. It has said nothing about whether the element is the same knowledge base, which identifiers cannot tell you.
+
+Fourth, record the keys after the move and compare.
+
+```text
+node scripts/check-keys.ts scratch/ch05 > scratch/keys-after.txt
+git diff --no-index scratch/keys-before.txt scratch/keys-after.txt
+```
+
+The expected difference shows the same key on both sides of the move.
+
+```text
+-FEN-APP-0117	serviceDesk	Service desk knowledge base
++FEN-APP-0090	itsm	IT service management platform
++FEN-APP-0117	itsm.knowledgeBase	Service desk knowledge base
+ FEN-APP-0231	handbook	Digital Services Handbook
+ FEN-APP-0302	search	Intranet search
+ FEN-SUP-0019	survey	Feedback survey service
+```
+
+This comparison is the identity register the chapter's check asks for. It records that `FEN-APP-0117` was `serviceDesk` and is now `itsm.knowledgeBase`, and that one new key has appeared. Save the two files with the commit that makes the move, and the history of the model will say what happened to the knowledge base without anyone having to remember. A reference answer for the moved workspace is in `fixtures/ch05-moved`.
+
+Now test the failure the check exists for. A common mistake when creating a parent element is to copy the child's register entry and forget to change its key. `fixtures/ch05-duplicate` is a test fixture that makes exactly that mistake. It is the moved workspace with the platform's key changed to `FEN-APP-0117`. Validate it with LikeC4 and then run the key check.
+
+```text
+npx likec4 validate fixtures/ch05-duplicate
+node scripts/check-keys.ts fixtures/ch05-duplicate
+```
+
+The expected result is that LikeC4 reports a valid workspace and the key check fails with exit code 1. Its standard output lists both holders of the key, and its error output names the problem.
+
+```text
+FEN-APP-0117	itsm	IT service management platform
+FEN-APP-0117	itsm.knowledgeBase	Service desk knowledge base
+FEN-APP-0231	handbook	Digital Services Handbook
+FEN-APP-0302	search	Intranet search
+FEN-SUP-0019	survey	Feedback survey service
+duplicate key FEN-APP-0117: itsm, itsm.knowledgeBase
+```
+
+The interpretation is the reason keys are worth the trouble. LikeC4 checks that identifiers resolve. It does not and cannot check that keys are unique, because a key is a convention Fenmoor has adopted, not a feature of the language. The duplicate leaves a model that validates and whose identity register has become ambiguous, since a later reader cannot tell which element the application register's `FEN-APP-0117` refers to. The key check is a local rule implemented in local code. [Chapter 9](ch09.qmd) turns it and the relationship rules into tests that run on every change.
+
+## Troubleshooting {#sec-ch05-troubleshooting}
+
+| Symptom | Likely cause | Remedy |
+|---|---|---|
+| Node.js reports an unknown file extension for `check-keys.ts` | Node.js is older than the version the examples require | Install Node.js 24 LTS, or at least 22.24.0, as in [Chapter 3](ch03.qmd#sec-ch03-prerequisites) |
+| `No folder called ch05. Run the script from the examples folder.` | The workspace path is read relative to the current folder | Change to the `examples` folder and run the command again |
+| `Cannot find package 'likec4'` | `npm ci` has not been run in `examples` | Run `npm ci` as in [Example 3.1](ch03.qmd#ex-3-1) |
+| `git diff` shows the key files as binary | Windows PowerShell 5.1 writes redirected output as UTF-16 | Use PowerShell 7, or pipe to `Out-File -Encoding utf8` instead of using `>` |
+| `Could not resolve reference to RelationshipKind` | The kind in `-[kind]->` is misspelt or not declared in `spec.c4` | Correct the spelling or declare the kind, and add it to the glossary and rules file |
+| A view selected by tag is empty | The tag in the predicate differs from the tag on the elements, or the view's scope excludes them | Compare the spelling, and check that the elements are children of the view's scope |
+| The key check reports `missing key` for an element you added | The element is of kind `system` or `external` and has no `key` metadata | Obtain a key from the register. Do not invent one |
+
+: Troubleshooting the Chapter 5 workspace {#tbl-ch05-troubleshooting}
+
+## What to check {#sec-ch05-check}
+
+You have completed this chapter when `npx likec4 validate ch05` reports a valid workspace and three supporting files agree with it. The glossary defines every element kind, tag, relationship kind and metadata key used in `spec.c4` and `model.c4`, and carries a version. The rules file permits every relationship in the model, which you have confirmed by hand. The identity register, made from the key check before and after the move, shows `FEN-APP-0117` carried from `serviceDesk` to `itsm.knowledgeBase`, and the key check rejects the duplicate fixture while LikeC4 accepts it. You should be able to explain, for any fact about an element, why it was recorded as a kind, a tag, metadata or description, and which of the element's three names a later reader should use to find it again.

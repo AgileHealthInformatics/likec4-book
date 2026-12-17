@@ -1,19 +1,625 @@
 # Generating models from records
 
-**Chapter outline** · When should a program create the model?
+Fenmoor's clinical systems team keeps a catalogue of the systems it supports. Each entry has a register key, a name, a description, a steward and an approval status, and the team updates it whenever a system is commissioned or retired. The handbook's "Electronic patient record", "Booking and referrals", "Electronic prescribing" and "Pathology results" sections each describe one of these systems. The team would like the architecture model to show the same systems and the records that pass between them, and asks whether someone must type them into a `.c4` file and keep that file in step with the catalogue by hand.
 
-## Scope
+A program can do the typing. The harder questions are about trust. Which records may reach the model? What happens to a note that an architect wrote about a generated element when the program runs again? How does anyone know that a second run changed nothing, or exactly what it did change? This chapter answers them with a small, deterministic generator. It builds the catalogue model in memory, writes it as reviewable LikeC4 source beside a file of authored notes that the generator never touches, and reports what happened to every record by key.
 
-Compare a TypeScript builder with emitting reviewable DSL files. Define a deterministic transformation from the register and an exchange contract for identifiers, endpoints, descriptions and provenance. Keep authored explanations in separate files that generation never writes, and discuss the limits of round trips.
+The chapter works in `examples/ch07` and uses the loader and TypeScript introduced in [Chapter 6](ch06.qmd). The vocabulary comes from the [Chapter 5 glossary](ch05.qmd#ex-5-2), which defines the relationship kind `sends` used here.
 
-## Planned exercises
+## When a program should create the model {#sec-ch07-when}
 
-**Example 7.1**  Build a model in memory from approved records.
+Generation suits facts that already have an accountable home outside the model. The catalogue is maintained by the clinical systems team, has keys from a register and has an approval status. Copying it by hand would create a second record of the same facts with no owner, and the two would drift. Generating the model section from the catalogue keeps one source of truth and makes the model's version of those facts a derived fact, in the sense of [Chapter 1](ch01.qmd#ex-1-3), which any reviewer can reproduce.
 
-**Example 7.2**  Generate source beside an authored notes file and show that a second run changes nothing.
+Generation suits judgement poorly. Why the laboratory feed matters, which interface agreement governs it and what the clinical safety officer said about it are asserted facts that a person must write. They belong in authored files that the generator reads around and never writes.
 
-**Example 7.3**  Reject an unresolved endpoint and report accepted, rejected, changed and unchanged records by key.
+LikeC4 offers two ways for a program to produce a model, and they suit different purposes. The model builder, imported from `likec4/model/builder`, assembles a model in memory. A program can then query it with the same methods as a loaded workspace, without any file being written. The LikeC4 source generator, imported from `likec4/generators/likec4`, turns a model built in memory into DSL text. The [LikeC4 documentation on the model builder](https://likec4.dev/tooling/model-api/builder/) and on [generating DSL](https://likec4.dev/tooling/code-generation/dsl/) describes both. The builder is enough for a check that runs and reports. Generated source is better whenever people must review what entered the model, because a change to a `.c4` file appears in a version control diff in the same form as any authored change.
 
-## What to check
+This chapter uses both. Writing the file is the step that changes something, so the generator runs as a dry run unless told otherwise, and writes only to one folder.
 
-A second run produces no unexplained differences, a human note survives regeneration and every record is accounted for.
+## The exchange contract {#sec-ch07-contract}
+
+Before a program turns a record into model source, the record must meet an agreed contract. The contract is the boundary between the catalogue's owners and the model's owners. It says what fields a record must have, which values are allowed, and what happens to a record that fails.
+
+Fenmoor's contract is in `examples/scripts/catalogue/contract.ts`. It decides one of three outcomes for every record. An accepted record reaches the model. An excluded record is valid but not approved, so it stays out without being an error. A rejected record breaks the contract and blocks the run. Every record receives exactly one outcome, which is what lets the final report account for all of them.
+
+```typescript
+// scripts/catalogue/contract.ts
+// The exchange contract for the Fenmoor clinical systems catalogue (Chapter 7).
+// It states what a record must contain before a program may turn it into
+// model source, and records a decision for every record it is given.
+// Fenmoor Community Health is fictional.
+
+export type ElementRecord = {
+  key: string // durable register key, e.g. FEN-APP-0003. Never reused
+  id: string // LikeC4 identifier, e.g. epr. May change. The key may not
+  kind: string // 'system' or 'external'
+  title: string
+  description: string
+  steward: string
+  status: string // only 'approved' records reach the model
+}
+
+export type RelationshipRecord = {
+  key: string // e.g. FEN-REL-0001
+  from: string // element key, not identifier, so that a rename cannot break it
+  to: string
+  kind: string // a relationship kind from the Fenmoor glossary
+  title: string
+  status: string
+}
+
+export type Catalogue = {
+  source: string
+  sourceRevision: string
+  elements: ElementRecord[]
+  relationships: RelationshipRecord[]
+}
+
+export type Decision = 'accepted' | 'rejected' | 'excluded'
+export type Outcome = { key: string; decision: Decision; reason?: string }
+
+const elementKinds = new Set(['system', 'external'])
+const relationshipKinds = new Set(['sends'])
+const elementKey = /^FEN-(APP|SUP)-\d{4}$/
+const relationshipKey = /^FEN-REL-\d{4}$/
+const identifier = /^[a-z][A-Za-z0-9]*$/
+
+// Check every record against the contract. The result holds the records that
+// may be built and one outcome per record, so that nothing disappears silently.
+export function checkCatalogue(catalogue: Catalogue) {
+  const outcomes: Outcome[] = []
+  const elements: ElementRecord[] = []
+  const relationships: RelationshipRecord[] = []
+  const seenKeys = new Set<string>()
+  const seenIds = new Set<string>()
+
+  const reject = (key: string, reason: string) => outcomes.push({ key, decision: 'rejected', reason })
+
+  for (const record of catalogue.elements) {
+    if (!elementKey.test(record.key)) reject(record.key, 'key does not match FEN-APP-nnnn or FEN-SUP-nnnn')
+    else if (seenKeys.has(record.key)) reject(record.key, 'duplicate key')
+    else if (!identifier.test(record.id)) reject(record.key, `identifier ${record.id} is not a valid LikeC4 name`)
+    else if (seenIds.has(record.id)) reject(record.key, `identifier ${record.id} is already used`)
+    else if (!elementKinds.has(record.kind)) reject(record.key, `kind ${record.kind} is not allowed`)
+    else if (record.title.trim() === '') reject(record.key, 'title is empty')
+    else if (record.status !== 'approved') outcomes.push({ key: record.key, decision: 'excluded', reason: `status is ${record.status}` })
+    else {
+      elements.push(record)
+      outcomes.push({ key: record.key, decision: 'accepted' })
+    }
+    seenKeys.add(record.key)
+    seenIds.add(record.id)
+  }
+
+  // An approved relationship must join two accepted elements. A relationship
+  // to a draft or missing element would otherwise point at nothing. A draft
+  // relationship is excluded before its endpoints are checked, because it
+  // may name a system that has not been catalogued yet.
+  const accepted = new Set(elements.map(record => record.key))
+  for (const record of catalogue.relationships) {
+    if (!relationshipKey.test(record.key)) reject(record.key, 'key does not match FEN-REL-nnnn')
+    else if (seenKeys.has(record.key)) reject(record.key, 'duplicate key')
+    else if (!relationshipKinds.has(record.kind)) reject(record.key, `relationship kind ${record.kind} is not allowed`)
+    else if (record.status !== 'approved') outcomes.push({ key: record.key, decision: 'excluded', reason: `status is ${record.status}` })
+    else if (!accepted.has(record.from)) reject(record.key, `unresolved endpoint ${record.from}`)
+    else if (!accepted.has(record.to)) reject(record.key, `unresolved endpoint ${record.to}`)
+    else {
+      relationships.push(record)
+      outcomes.push({ key: record.key, decision: 'accepted' })
+    }
+    seenKeys.add(record.key)
+  }
+
+  // Sort by key so that output order never depends on the order of the file.
+  const byKey = (a: { key: string }, b: { key: string }) => a.key.localeCompare(b.key)
+  return { elements: elements.sort(byKey), relationships: relationships.sort(byKey), outcomes: outcomes.sort(byKey) }
+}
+```
+
+Three decisions in the contract are worth defending, since another organisation might decide differently.
+
+Relationships name their endpoints by register key, not by LikeC4 identifier. The identifier `epr` is a modelling choice that could change. `FEN-APP-0003` is the catalogue's own name for the system and never changes. A relationship record that names keys survives a rename on the model side.
+
+A draft relationship is excluded before its endpoints are checked. A draft may legitimately name a system that has not been catalogued yet, and rejecting it would block the whole run over something nobody has approved. An approved relationship to a missing or draft system is a genuine fault and is rejected.
+
+The output is sorted by key. The order of records in the catalogue file depends on how the export was made, and a generator whose output followed that order would report a change whenever the export was reordered.
+
+The records themselves are in `examples/ch07/records/catalogue.json`. Like everything about Fenmoor, the catalogue is fictional.
+
+```json
+{
+  "$comment": "Fenmoor clinical systems catalogue extract (fictional). Exchange contract: see scripts/catalogue/contract.ts.",
+  "source": "Clinical systems catalogue",
+  "sourceRevision": "2026-12-10",
+  "elements": [
+    { "key": "FEN-APP-0003", "id": "epr", "kind": "system", "title": "Electronic patient record", "description": "Main record of care for community patients", "steward": "Clinical systems team", "status": "approved" },
+    { "key": "FEN-APP-0011", "id": "booking", "kind": "system", "title": "Booking and referrals", "description": "Appointments and referrals between Fenmoor services", "steward": "Clinical systems team", "status": "approved" },
+    { "key": "FEN-APP-0014", "id": "eprescribing", "kind": "system", "title": "Electronic prescribing", "description": "Prescribing and medicines administration records", "steward": "Medicines management team", "status": "approved" },
+    { "key": "FEN-APP-0021", "id": "results", "kind": "system", "title": "Pathology results viewer", "description": "Shows laboratory results to community clinicians", "steward": "Clinical systems team", "status": "approved" },
+    { "key": "FEN-APP-0052", "id": "portal", "kind": "system", "title": "Patient portal", "description": "Proposed online access for patients", "steward": "Digital services team", "status": "draft" },
+    { "key": "FEN-SUP-0007", "id": "lab", "kind": "external", "title": "Acute trust laboratory system", "description": "Laboratory system run by the neighbouring acute trust", "steward": "Clinical systems team", "status": "approved" }
+  ],
+  "relationships": [
+    { "key": "FEN-REL-0001", "from": "FEN-APP-0011", "to": "FEN-APP-0003", "kind": "sends", "title": "sends referral outcomes to", "status": "approved" },
+    { "key": "FEN-REL-0002", "from": "FEN-APP-0014", "to": "FEN-APP-0003", "kind": "sends", "title": "sends medication records to", "status": "approved" },
+    { "key": "FEN-REL-0003", "from": "FEN-SUP-0007", "to": "FEN-APP-0021", "kind": "sends", "title": "sends test results to", "status": "approved" },
+    { "key": "FEN-REL-0004", "from": "FEN-APP-0021", "to": "FEN-APP-0003", "kind": "sends", "title": "files reports in", "status": "approved" },
+    { "key": "FEN-REL-0005", "from": "FEN-APP-0003", "to": "FEN-APP-0014", "kind": "sends", "title": "sends allergy records to", "status": "approved" }
+  ]
+}
+```
+
+## Example 7.1 Build a model in memory from approved records {#ex-7-1}
+
+The problem is to see the catalogue as a LikeC4 model before committing to any file, so that the contract and the mapping can be checked on their own.
+
+The inputs are the catalogue records and the builder module in `examples/scripts/catalogue/build.ts`. The module declares the vocabulary the catalogue needs, two element kinds and one relationship kind, with the external kind's colour stated explicitly. It then adds one element per accepted element record and one relationship per accepted relationship record.
+
+```typescript
+// scripts/catalogue/build.ts
+// Turns checked catalogue records into a LikeC4 model in memory, using the
+// Builder from the likec4 package. Nothing is written to disk here.
+
+import { Builder } from 'likec4/model/builder'
+import type { ElementRecord, RelationshipRecord } from './contract.ts'
+
+// The vocabulary repeats the Fenmoor glossary (ch05/glossary.md). The colour
+// is declared so that every tool draws external systems alike.
+const specification = Builder.specification({
+  elements: {
+    system: {},
+    external: { style: { color: 'muted' } },
+  },
+  relationships: {
+    sends: {},
+  },
+  metadataKeys: ['key', 'steward', 'source', 'sourceRevision'],
+})
+
+// revisions maps each element key to the source revision in which its record
+// last changed (see generate-catalogue.ts).
+export function buildCatalogue(
+  elements: ElementRecord[],
+  relationships: RelationshipRecord[],
+  source: string,
+  revisions: Map<string, string>,
+) {
+  const idOf = new Map(elements.map(record => [record.key, record.id]))
+  return specification.model((helpers, add) => {
+    // The typed builder checks identifiers that are written in the code.
+    // Catalogue identifiers arrive at run time, so the helpers are used
+    // through a looser type here. checkCatalogue has already checked them.
+    const { system, external, rel } = helpers as unknown as Record<'system' | 'external' | 'rel', Loose>
+    const addAll = add as unknown as Loose
+    return addAll(
+      ...elements.map(record =>
+        (record.kind === 'external' ? external : system)(record.id, {
+          title: record.title,
+          description: record.description,
+          metadata: {
+            key: record.key,
+            steward: record.steward,
+            source,
+            sourceRevision: revisions.get(record.key) ?? 'unknown',
+          },
+        }),
+      ),
+      ...relationships.map(record =>
+        rel(idOf.get(record.from), idOf.get(record.to), {
+          kind: record.kind,
+          title: record.title,
+          metadata: { key: record.key },
+        }),
+      ),
+    )
+  })
+}
+
+type Loose = (...args: any[]) => any
+```
+
+The builder's helpers are written for models whose identifiers appear in the program text. Their types check, for example, that a relationship refers to an element that the same code declared. Catalogue identifiers arrive while the program runs, so those checks cannot apply. The module states this in a comment and uses the helpers through a looser type in that one place. The contract has already checked the identifiers by then, so nothing goes unchecked. It is checked in a different place.
+
+The action is to run `examples/scripts/build-catalogue.ts`, which applies the contract, builds the model and queries it. It writes nothing.
+
+```typescript
+// scripts/build-catalogue.ts
+// Example 7.1. Checks the approved catalogue records, builds a model in
+// memory and queries it. Writes nothing.
+//
+// Usage:  node scripts/build-catalogue.ts [records.json]
+// Exit:   0 when every record is accepted or excluded, 1 if any is rejected.
+
+import { readFileSync } from 'node:fs'
+import { checkCatalogue, type Catalogue } from './catalogue/contract.ts'
+import { buildCatalogue } from './catalogue/build.ts'
+
+const recordsPath = process.argv[2] ?? 'ch07/records/catalogue.json'
+const catalogue: Catalogue = JSON.parse(readFileSync(recordsPath, 'utf8'))
+const { elements, relationships, outcomes } = checkCatalogue(catalogue)
+
+for (const outcome of outcomes) {
+  console.log(`${outcome.key}\t${outcome.decision}${outcome.reason ? `\t${outcome.reason}` : ''}`)
+}
+
+// In memory every element carries the extract's revision. Only the generator
+// in Example 7.2 tracks the revision in which each record last changed.
+const revisions = new Map(elements.map(record => [record.key, catalogue.sourceRevision]))
+const model = buildCatalogue(elements, relationships, catalogue.source, revisions).toLikeC4Model()
+
+console.log(`\nModel built in memory from ${recordsPath}`)
+for (const element of model.elements()) {
+  const outgoing = [...element.outgoing()].map(r => `${r.title} ${r.target.id}`)
+  console.log(`  ${element.id} (${element.kind}) ${element.title}${outgoing.length ? `: ${outgoing.join('; ')}` : ''}`)
+}
+
+if (outcomes.some(outcome => outcome.decision === 'rejected')) process.exitCode = 1
+```
+
+```text
+node scripts/build-catalogue.ts ch07/records/catalogue.json
+```
+
+The expected result is one line per record, then the model as built.
+
+```text
+FEN-APP-0003	accepted
+FEN-APP-0011	accepted
+FEN-APP-0014	accepted
+FEN-APP-0021	accepted
+FEN-APP-0052	excluded	status is draft
+FEN-REL-0001	accepted
+FEN-REL-0002	accepted
+FEN-REL-0003	accepted
+FEN-REL-0004	accepted
+FEN-REL-0005	accepted
+FEN-SUP-0007	accepted
+
+Model built in memory from ch07/records/catalogue.json
+  epr (system) Electronic patient record: sends allergy records to eprescribing
+  booking (system) Booking and referrals: sends referral outcomes to epr
+  eprescribing (system) Electronic prescribing: sends medication records to epr
+  results (system) Pathology results viewer: files reports in epr
+  lab (external) Acute trust laboratory system: sends test results to results
+```
+
+The interpretation starts with what is absent. The patient portal record is excluded because its status is draft, and the report says so instead of leaving it out silently. Every relationship joins two accepted elements and every element shows its outgoing relationships, so the mapping from keys to identifiers worked. The model in memory answers queries exactly as a loaded workspace would, because `toLikeC4Model()` produces the same kind of model object used in Chapter 6. For a check that runs in a pipeline and reports, this would be enough. Nobody has reviewed anything yet, though, because nothing has been written down.
+
+## Example 7.2 Generate source beside an authored notes file {#ex-7-2}
+
+The problem is to write the catalogue model as LikeC4 source that people can review, to keep architects' notes about the generated elements in a file the generator never writes, and to show that running the generator again on the same records changes nothing.
+
+The inputs are the catalogue records and the generator script `examples/scripts/generate-catalogue.ts`. The workspace `examples/ch07` has three parts. `generated/` holds the generated source and a manifest. `notes.c4` and `views.c4` are authored.
+
+```text
+examples/ch07/
+├── records/
+│   └── catalogue.json        input, owned by the clinical systems team
+├── generated/
+│   ├── catalogue.c4          written only by the generator
+│   └── manifest.json         written only by the generator
+├── notes.c4                  authored, never written by the generator
+└── views.c4                  authored
+```
+
+The generator is the longest script in the book so far. Read it in the order it runs.
+
+```typescript
+// scripts/generate-catalogue.ts
+// Examples 7.2 and 7.3. Generates LikeC4 source for the clinical systems
+// catalogue and reports what happened to every record, by key.
+//
+// Usage:  node scripts/generate-catalogue.ts <records.json> <workspace> [--write]
+//         Without --write the run is a dry run and changes no file.
+// Writes: <workspace>/generated/catalogue.c4 and <workspace>/generated/manifest.json
+//         Never touches any other file in the workspace.
+// Exit:   0 on success, 1 if any record is rejected (nothing is written).
+
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { LikeC4 } from 'likec4'
+import { generate } from 'likec4/generators/likec4'
+import { checkCatalogue, type Catalogue } from './catalogue/contract.ts'
+import { buildCatalogue } from './catalogue/build.ts'
+
+const args = process.argv.slice(2)
+const write = args.includes('--write')
+const [recordsPath = 'ch07/records/catalogue.json', workspace = 'ch07'] = args.filter(a => a !== '--write')
+
+const catalogue: Catalogue = JSON.parse(readFileSync(recordsPath, 'utf8'))
+const { elements, relationships, outcomes } = checkCatalogue(catalogue)
+
+// The manifest from the previous run records a fingerprint of each accepted
+// record and the source revision in which that record last changed.
+type Manifest = { source: string; records: Record<string, { hash: string; sourceRevision: string }> }
+const outDir = join(workspace, 'generated')
+const manifestPath = join(outDir, 'manifest.json')
+const sourcePath = join(outDir, 'catalogue.c4')
+const previous: Manifest = existsSync(manifestPath)
+  ? JSON.parse(readFileSync(manifestPath, 'utf8'))
+  : { source: catalogue.source, records: {} }
+
+// Fingerprint a record from its fields in a fixed order, so that reordering
+// the fields in the JSON file does not count as a change.
+function fingerprint(record: object): string {
+  const entries = Object.entries(record).sort(([a], [b]) => a.localeCompare(b))
+  return createHash('sha256').update(JSON.stringify(entries)).digest('hex').slice(0, 16)
+}
+
+const next: Manifest = { source: catalogue.source, records: {} }
+const change = new Map<string, string>() // key -> new, changed or unchanged
+for (const record of [...elements, ...relationships]) {
+  const hash = fingerprint(record)
+  const before = previous.records[record.key]
+  const status = before === undefined ? 'new' : before.hash === hash ? 'unchanged' : 'changed'
+  change.set(record.key, status)
+  // An unchanged record keeps the revision in which it last changed, so a new
+  // extract does not make every element look different.
+  const sourceRevision = status === 'unchanged' ? before.sourceRevision : catalogue.sourceRevision
+  next.records[record.key] = { hash, sourceRevision }
+}
+const removed = Object.keys(previous.records).filter(key => !(key in next.records)).sort()
+
+// Report every record by key.
+console.log(`Records: ${recordsPath} (revision ${catalogue.sourceRevision})`)
+for (const outcome of outcomes) {
+  const detail = outcome.decision === 'accepted' ? change.get(outcome.key) : outcome.reason
+  console.log(`  ${outcome.key}\t${outcome.decision}\t${detail}`)
+}
+for (const key of removed) console.log(`  ${key}\tremoved\tno longer in the accepted records`)
+const count = (decision: string) => outcomes.filter(o => o.decision === decision).length
+const countChange = (status: string) => [...change.values()].filter(v => v === status).length
+console.log(
+  `Accepted ${count('accepted')} (new ${countChange('new')}, changed ${countChange('changed')}, ` +
+    `unchanged ${countChange('unchanged')}), rejected ${count('rejected')}, ` +
+    `excluded ${count('excluded')}, removed ${removed.length}, records in file ${outcomes.length}`,
+)
+
+if (count('rejected') > 0) {
+  // A partial model would look complete to its readers. Write nothing.
+  console.error('Rejected records must be corrected at source. Nothing was written.')
+  process.exit(1)
+}
+
+// Element revisions come from the new manifest.
+const revisions = new Map(Object.entries(next.records).map(([key, r]) => [key, r.sourceRevision]))
+const builder = buildCatalogue(elements, relationships, catalogue.source, revisions)
+const header = [
+  '// GENERATED by scripts/generate-catalogue.ts from the clinical systems catalogue.',
+  '// Do not edit. Put authored notes in notes.c4 beside the generated folder.',
+  '// Fenmoor Community Health is fictional.',
+  '',
+].join('\n')
+const generated = header + generate(builder.build()) + '\n'
+
+// Load the generated text on its own before writing it. A generator fault
+// is caught here rather than in the next person's validation run. The
+// LikeC4 formatter is then applied so that 'likec4 format --check' accepts
+// the file and a later formatting run cannot change it.
+const check = await LikeC4.fromSource(generated, { printErrors: false })
+if (check.hasErrors()) {
+  for (const error of check.getErrors()) console.error(`generated line ${error.line + 1}: ${error.message}`)
+  await check.dispose()
+  console.error('The generated source is invalid. Nothing was written.')
+  process.exit(1)
+}
+const text = [...(await check.format()).values()][0] ?? generated
+await check.dispose()
+const manifestText = JSON.stringify(next, null, 2) + '\n'
+
+// Git on Windows may check text files out with CRLF line endings. Compare
+// with line endings normalised so that a checkout alone is never a change.
+const normalise = (text: string) => text.replace(/\r\n/g, '\n')
+const same = (path: string, content: string) =>
+  existsSync(path) && normalise(readFileSync(path, 'utf8')) === content
+const pending = [
+  ...(same(sourcePath, text) ? [] : [sourcePath]),
+  ...(same(manifestPath, manifestText) ? [] : [manifestPath]),
+]
+
+if (pending.length === 0) {
+  console.log('Generated files are already up to date. Nothing to write.')
+} else if (!write) {
+  console.log(`Dry run. Would write: ${pending.join(', ')}`)
+} else {
+  mkdirSync(outDir, { recursive: true })
+  if (pending.includes(sourcePath)) writeFileSync(sourcePath, text)
+  if (pending.includes(manifestPath)) writeFileSync(manifestPath, manifestText)
+  console.log(`Wrote: ${pending.join(', ')}`)
+}
+```
+
+The script reads the records and applies the contract. It reads the manifest from the previous run, if there is one, and compares a fingerprint of each accepted record with the fingerprint stored there. The fingerprint is a short hash of the record's fields in a fixed order, so it changes only when the record's content changes. The comparison classifies each accepted record as new, changed or unchanged, and any key in the old manifest that is no longer accepted is reported as removed.
+
+The manifest also stores, for each key, the catalogue revision in which that record last changed. That value becomes the element's `sourceRevision` metadata. The obvious alternative, writing the current extract's revision on every element, would make every element appear changed whenever a new extract arrived, and a reviewer could no longer see which systems had actually changed.
+
+If any record is rejected the script stops and writes nothing. A partial model looks complete to its readers, which is worse than an out-of-date one that says it is out of date. Otherwise it builds the model, generates the text and puts a header above it saying that the file is generated. The header carries no date or time, since a timestamp would make every run produce a different file.
+
+Before writing, the script loads the generated text as a workspace of its own and refuses to continue if it has errors. Testing for this book found that LikeC4's generator writes the colour `tomato` for a tag declared without a colour, and that the result fails validation. The catalogue declares no tags, yet the check costs little and catches that class of fault at the moment it is introduced. The script then applies LikeC4's own formatter. The generator's raw output contains lines of trailing spaces that `npx likec4 format --check` reports, and formatting the text before comparison means that a later formatting run cannot change the file.
+
+Finally it compares the text with what is on disk and writes only the files that differ, and only when `--write` is given. The comparison ignores Windows line endings, because Git on Windows can check out text files with them, and a checkout alone must never look like a change. `examples/.gitattributes` asks Git to keep LF endings for these files.
+
+The authored notes are in `examples/ch07/notes.c4`. An `extend` block adds metadata, tags or links to an element declared elsewhere, as the [LikeC4 documentation on extending the model](https://likec4.dev/dsl/extend/) describes. The note is the sort of asserted fact the catalogue does not hold.
+
+```text
+// Chapter 7 workspace: authored notes about generated elements.
+// The generator never writes this file. Each extend block adds to an element
+// that generated/catalogue.c4 declares. If the generator stops declaring the
+// element, validation fails here, which shows that the note needs attention.
+
+model {
+  extend epr {
+    metadata {
+      note 'Discharge summaries to GP practices are not yet in the catalogue'
+    }
+  }
+}
+```
+
+The action begins with a fresh workspace, so that you see a first generation without disturbing the published files. From the `examples` folder, create `scratch/ch07-fresh`, copy the two authored files into it and run the generator without `--write`.
+
+```text
+mkdir scratch/ch07-fresh
+cp ch07/notes.c4 scratch/ch07-fresh/
+cp ch07/views.c4 scratch/ch07-fresh/
+node scripts/generate-catalogue.ts ch07/records/catalogue.json scratch/ch07-fresh
+```
+
+The expected result is a report in which every accepted record is new, followed by the files the run would write. LikeC4 also prints a warning on the error stream that no documents were found in a workspace. It comes from the check of the generated text, which is loaded without a folder, and can be ignored.
+
+```text
+Records: ch07/records/catalogue.json (revision 2026-12-10)
+  FEN-APP-0003	accepted	new
+  FEN-APP-0011	accepted	new
+  FEN-APP-0014	accepted	new
+  FEN-APP-0021	accepted	new
+  FEN-APP-0052	excluded	status is draft
+  FEN-REL-0001	accepted	new
+  FEN-REL-0002	accepted	new
+  FEN-REL-0003	accepted	new
+  FEN-REL-0004	accepted	new
+  FEN-REL-0005	accepted	new
+  FEN-SUP-0007	accepted	new
+Accepted 10 (new 10, changed 0, unchanged 0), rejected 0, excluded 1, removed 0, records in file 11
+Dry run. Would write: scratch/ch07-fresh/generated/catalogue.c4, scratch/ch07-fresh/generated/manifest.json
+```
+
+Confirm that the dry run wrote nothing. `scratch/ch07-fresh` should still hold only the two files you copied. Then run the generator with `--write`, validate the workspace and run the generator a second time.
+
+```text
+node scripts/generate-catalogue.ts ch07/records/catalogue.json scratch/ch07-fresh --write
+npx likec4 validate scratch/ch07-fresh
+node scripts/generate-catalogue.ts ch07/records/catalogue.json scratch/ch07-fresh --write
+```
+
+The first command ends `Wrote:` with both file paths. Validation reports `✓ Valid (3 files)`, which means the generated source and the authored notes and views fit together. The second run reports every accepted record as unchanged and ends as follows.
+
+```text
+Accepted 10 (new 0, changed 0, unchanged 10), rejected 0, excluded 1, removed 0, records in file 11
+Generated files are already up to date. Nothing to write.
+```
+
+Compare your generated folder with the one in the companion repository.
+
+```text
+git diff --no-index --exit-code ch07/generated scratch/ch07-fresh/generated
+```
+
+The expected result is no output and exit code 0. Your run produced byte for byte the files that the book's run produced. The beginning of the generated source shows its form. The full file is `examples/ch07/generated/catalogue.c4`.
+
+```text
+// GENERATED by scripts/generate-catalogue.ts from the clinical systems catalogue.
+// Do not edit. Put authored notes in notes.c4 beside the generated folder.
+// Fenmoor Community Health is fictional.
+specification {
+  element system
+  element external {
+    style {
+      color muted
+    }
+  }
+
+  relationship sends
+}
+
+model {
+  epr = system 'Electronic patient record' {
+    description '
+      Main record of care for community patients
+    '
+    metadata {
+      key 'FEN-APP-0003'
+      steward 'Clinical systems team'
+      source 'Clinical systems catalogue'
+      sourceRevision '2026-12-10'
+    }
+  }
+
+  booking = system 'Booking and referrals' {
+```
+
+Preview the workspace with `npx likec4 start ch07` and open "Clinical systems catalogue". @fig-ch07-catalogue shows the expected drawing. The view is authored in `views.c4` and selects with `include *`, so it will show any system the catalogue adds.
+
+![The clinical systems catalogue as generated. The acute trust laboratory system sends test results to the pathology results viewer, which files reports in the electronic patient record. Booking and referrals sends referral outcomes to the record. The record and electronic prescribing send allergy and medication records to each other.](figures/ch07/catalogue.png){#fig-ch07-catalogue fig-alt="Diagram laid out left to right. Booking and referrals points to Electronic patient record with sends referral outcomes to. Acute trust laboratory system, shown in grey as external, points to Pathology results viewer with sends test results to, which points to Electronic patient record with files reports in. Electronic patient record and Electronic prescribing point to each other with sends allergy records to and sends medication records to."}
+
+The interpretation turns on the second run. "Nothing to write" is the evidence that generation is deterministic for these records. It is also the condition that makes generation safe to automate, since any later difference must come from a change in the records or in the generator and can be traced to one of them. The note in `notes.c4` was read on every run and written on none.
+
+## Example 7.3 Reject an unresolved endpoint and reconcile by key {#ex-7-3}
+
+The problem is a new extract from the catalogue that contains one ordinary change and one fault. The team needs to see both, and needs the model to stay as it was until the fault is resolved at source.
+
+The input is `examples/fixtures/ch07-records/catalogue.json`, a test fixture made from the catalogue with two deliberate changes, recorded in its `$comment` field. Booking and referrals has a new title. A new approved relationship, `FEN-REL-0006`, says that the electronic patient record sends discharge summaries to `FEN-APP-0099`, a GP practice system that is not in the catalogue.
+
+The action is to copy the published workspace to `scratch/ch07` with `cp -r ch07 scratch/ch07` and run the generator on the fixture as a dry run.
+
+```text
+node scripts/generate-catalogue.ts fixtures/ch07-records/catalogue.json scratch/ch07
+```
+
+The expected result accounts for all twelve records by key and exits with code 1.
+
+```text
+Records: fixtures/ch07-records/catalogue.json (revision 2026-12-16)
+  FEN-APP-0003	accepted	unchanged
+  FEN-APP-0011	accepted	changed
+  FEN-APP-0014	accepted	unchanged
+  FEN-APP-0021	accepted	unchanged
+  FEN-APP-0052	excluded	status is draft
+  FEN-REL-0001	accepted	unchanged
+  FEN-REL-0002	accepted	unchanged
+  FEN-REL-0003	accepted	unchanged
+  FEN-REL-0004	accepted	unchanged
+  FEN-REL-0005	accepted	unchanged
+  FEN-REL-0006	rejected	unresolved endpoint FEN-APP-0099
+  FEN-SUP-0007	accepted	unchanged
+Accepted 10 (new 0, changed 1, unchanged 9), rejected 1, excluded 1, removed 0, records in file 12
+Rejected records must be corrected at source. Nothing was written.
+```
+
+The report is the reconciliation the chapter's check asks for. Ten accepted, one rejected and one excluded make the twelve records in the file. Of the ten accepted, nine are unchanged and one changed, which matches the fixture's description. The rejection names the record and the reason. The run wrote nothing, even with `--write`, so the scratch workspace still matches the published one.
+
+The correction belongs to the catalogue's owners. Suppose the clinical systems team decides that the discharge summary relationship should wait until the GP system is catalogued, and marks `FEN-REL-0006` as draft. Copy the fixture to `scratch/catalogue-corrected.json`, change that record's `status` from `approved` to `draft`, and run the generator with `--write`.
+
+```text
+node scripts/generate-catalogue.ts scratch/catalogue-corrected.json scratch/ch07 --write
+```
+
+The report now shows `FEN-REL-0006` as excluded with `status is draft`, the totals read `Accepted 10 (new 0, changed 1, unchanged 9), rejected 0, excluded 2, removed 0, records in file 12`, and the run writes both generated files. Compare the generated source with the published one.
+
+```text
+git diff --no-index ch07/generated/catalogue.c4 scratch/ch07/generated/catalogue.c4
+```
+
+The expected difference touches one element and nothing else.
+
+```text
+-  booking = system 'Booking and referrals' {
++  booking = system 'Booking and referrals service' {
+...
+-      sourceRevision '2026-12-10'
++      sourceRevision '2026-12-16'
+```
+
+Only the changed record received the new revision. The other elements still say `2026-12-10`, the revision in which they last changed. `scratch/ch07/notes.c4` is identical to the published file, and `npx likec4 validate scratch/ch07` reports a valid workspace.
+
+The interpretation also covers what this design cannot do. Generation runs one way, from records to source. Editing `generated/catalogue.c4` by hand achieves nothing lasting. The next run reports the file as different, and the next run with `--write` restores the generated text. There is no route back from a model edit to the catalogue, and this book does not build one. A round trip would need rules for which side wins each field, and the catalogue's owners have not agreed to accept changes from architects.
+
+The authored notes have a weaker guarantee than the generated source, and testing showed where it breaks. The notes refer to elements by identifier. When a copy of the catalogue changed the identifier of `FEN-APP-0003` from `epr` to `patientRecord` while keeping its key, the generator reported one changed record and wrote valid source. The workspace then failed validation with `Could not resolve reference to Element named 'epr'` in `notes.c4`, and similar errors in `views.c4`. That failure is useful, because a note about a system can no longer attach to the wrong one in silence. It also means an identifier change in the catalogue requires an authored change in the same commit. Treat identifiers in the catalogue as stable and change them only by agreement, which is the identity discipline of [Chapter 5](ch05.qmd#sec-ch05-identity) applied to someone else's data.
+
+## Troubleshooting {#sec-ch07-troubleshooting}
+
+| Symptom | Likely cause | Remedy |
+|---|---|---|
+| Every record is reported as changed after a new extract | The fingerprint covers a field that changes on every export, such as an export timestamp | Keep such fields out of the records, or out of the fingerprint |
+| A second run reports the generated file as different on Windows | Line endings were converted on checkout and the comparison does not ignore them | Use the companion script, which normalises line endings, and keep `examples/.gitattributes` |
+| `color tomato` appears in generated source and validation fails | A tag was declared in the builder specification without a colour | Declare a colour for every tag in the builder specification |
+| Validation fails in `notes.c4` after generation | A generated identifier changed, or a record was removed, so an `extend` block refers to nothing | Agree the identifier change with the catalogue's owners and update the notes in the same commit |
+| `npx likec4 format --check` reports `generated/catalogue.c4` | The file was written by an older generator without the formatting step, or edited by hand | Run the generator with `--write` |
+| The run exits with code 1 and writes nothing | At least one record was rejected | Read the rejected lines and have the record corrected at source |
+
+: Troubleshooting the catalogue generator {#tbl-ch07-troubleshooting}
+
+## What to check {#sec-ch07-check}
+
+You have completed this chapter when the generator reproduces the published catalogue source in a fresh workspace, a second run reports every accepted record as unchanged and writes nothing, and `notes.c4` is unchanged after every run. On the fixture, the report accounts for all twelve records by key, rejects `FEN-REL-0006` with its reason and leaves the workspace untouched. After the correction, the only difference in the generated source is the changed record and its revision. You should be able to say, for any fact in the catalogue model, whether it came from a record, which record by key, or from an authored file, and who would need to change it.

@@ -26,6 +26,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -243,9 +278,14 @@ ul.task-list li input[type="checkbox"] {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#scope" id="toc-scope" class="nav-link active" data-scroll-target="#scope"><span class="header-section-number">6.1</span> Scope</a></li>
-  <li><a href="#planned-exercises" id="toc-planned-exercises" class="nav-link" data-scroll-target="#planned-exercises"><span class="header-section-number">6.2</span> Planned exercises</a></li>
-  <li><a href="#what-to-check" id="toc-what-to-check" class="nav-link" data-scroll-target="#what-to-check"><span class="header-section-number">6.3</span> What to check</a></li>
+  <li><a href="#sec-ch06-prerequisites" id="toc-sec-ch06-prerequisites" class="nav-link active" data-scroll-target="#sec-ch06-prerequisites"><span class="header-section-number">6.1</span> What you need</a></li>
+  <li><a href="#sec-ch06-typescript" id="toc-sec-ch06-typescript" class="nav-link" data-scroll-target="#sec-ch06-typescript"><span class="header-section-number">6.2</span> Enough TypeScript to read the scripts</a></li>
+  <li><a href="#sec-ch06-loading" id="toc-sec-ch06-loading" class="nav-link" data-scroll-target="#sec-ch06-loading"><span class="header-section-number">6.3</span> From source files to model objects</a></li>
+  <li><a href="#ex-6-1" id="toc-ex-6-1" class="nav-link" data-scroll-target="#ex-6-1"><span class="header-section-number">6.4</span> Example 6.1 Print a stable inventory</a></li>
+  <li><a href="#ex-6-2" id="toc-ex-6-2" class="nav-link" data-scroll-target="#ex-6-2"><span class="header-section-number">6.5</span> Example 6.2 Compare the model with one view</a></li>
+  <li><a href="#ex-6-3" id="toc-ex-6-3" class="nav-link" data-scroll-target="#ex-6-3"><span class="header-section-number">6.6</span> Example 6.3 Traverse dependencies with their paths</a></li>
+  <li><a href="#sec-ch06-troubleshooting" id="toc-sec-ch06-troubleshooting" class="nav-link" data-scroll-target="#sec-ch06-troubleshooting"><span class="header-section-number">6.7</span> Troubleshooting</a></li>
+  <li><a href="#sec-ch06-check" id="toc-sec-ch06-check" class="nav-link" data-scroll-target="#sec-ch06-check"><span class="header-section-number">6.8</span> What to check</a></li>
   </ul>
 </nav>
     </div>
@@ -272,20 +312,508 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p><strong>Chapter outline</strong> · How do source declarations become objects that a program can inspect?</p>
-<section id="scope" class="level2" data-number="6.1">
-<h2 data-number="6.1" class="anchored" data-anchor-id="scope"><span class="header-section-number">6.1</span> Scope</h2>
-<p>Teach only the TypeScript the examples need, including types, functions, optional fields, asynchronous calls and errors. Load a workspace and check diagnostics before querying. Distinguish incoming and outgoing relationships, direct neighbours and transitive reachability, and keep the read-only query model separate from building or editing models.</p>
+<p>The infrastructure team intends to take <code>intranet-web</code> out of service for a weekend while its storage is replaced. Before agreeing a date, they ask the digital services team what depends on the handbook website and how. A person can answer by studying the diagrams. Each diagram, however, shows only what its view selects, as <a href="./ch04.html#ex-4-2">Example 4.2</a> demonstrated, and the person has to follow arrows across several views and hope none was missed. A program can ask the whole model at once and show the chain of relationships behind every answer.</p>
+<p>This chapter teaches enough TypeScript to read and adapt such programs. It explains how LikeC4 turns source files into objects a program can inspect, then works through three queries. The first lists every element in a stable order. The second compares the model with what one view draws. The third follows dependencies across the model, including round a cycle, and keeps the path behind each result. All three only read the model. Building a model from data is the subject of <a href="./ch07.html">Chapter 7</a> and changing one is the subject of <a href="./ch08.html">Chapter 8</a>.</p>
+<p>The scripts are in <code>examples/scripts</code> and query the Chapter 5 workspace unless you name another. You ran one of them, the key check, in <a href="./ch05.html#ex-5-3">Example 5.3</a>.</p>
+<section id="sec-ch06-prerequisites" class="level2" data-number="6.1">
+<h2 data-number="6.1" class="anchored" data-anchor-id="sec-ch06-prerequisites"><span class="header-section-number">6.1</span> What you need</h2>
+<p>The examples need the installation from <a href="./ch03.html#ex-3-1">Example 3.1</a>. The <code>package.json</code> in <code>examples</code> also pins two packages used only for checking types, and <code>npm ci</code> installs them with everything else.</p>
+<div id="tbl-ch06-packages" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ch06-packages-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;6.1: Packages used by the Chapter 6 scripts
+</figcaption>
+<div aria-describedby="tbl-ch06-packages-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Package</th>
+<th>Version</th>
+<th>Why it is needed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>likec4</code></td>
+<td>1.62.0</td>
+<td>Loads workspaces and provides the model objects the scripts query</td>
+</tr>
+<tr class="even">
+<td><code>typescript</code></td>
+<td>7.0.2</td>
+<td>Provides <code>tsc</code>, which checks the scripts’ types without running them</td>
+</tr>
+<tr class="odd">
+<td><code>@types/node</code></td>
+<td>24.19.5</td>
+<td>Describes Node.js’s built-in modules to <code>tsc</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Node.js runs the <code>.ts</code> files directly. Since Node.js 22.18 it removes TypeScript’s type annotations as it loads a file and runs what remains, a behaviour described in the <a href="https://nodejs.org/api/typescript.html">Node.js documentation on TypeScript</a>. It does not check the types. That is the job of <code>tsc</code>, which <code>npm run typecheck</code> runs over every script using the settings in <code>examples/tsconfig.json</code>. Two settings there matter. <code>noEmit</code> tells <code>tsc</code> to check and write nothing, since Node.js needs no compiled output. <code>erasableSyntaxOnly</code> makes <code>tsc</code> reject the few TypeScript features that cannot simply be removed, such as <code>enum</code>, so that anything that passes the check will also run.</p>
+<pre class="text"><code>npm run typecheck</code></pre>
+<p>The expected result is the command line <code>&gt; tsc -p .</code> and no further output. Silence means every script is consistent with the types that likec4 and Node.js declare.</p>
 </section>
-<section id="planned-exercises" class="level2" data-number="6.2">
-<h2 data-number="6.2" class="anchored" data-anchor-id="planned-exercises"><span class="header-section-number">6.2</span> Planned exercises</h2>
-<p><strong>Example 6.1</strong> Print a stable inventory with identifiers, kinds and descriptions.</p>
-<p><strong>Example 6.2</strong> Compare model membership with the elements visible in one named view.</p>
-<p><strong>Example 6.3</strong> Traverse dependencies and retain the complete path behind each result on a cyclic test graph.</p>
+<section id="sec-ch06-typescript" class="level2" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="sec-ch06-typescript"><span class="header-section-number">6.2</span> Enough TypeScript to read the scripts</h2>
+<p>TypeScript is JavaScript with type annotations. An annotation states what kind of value a variable holds or a function returns, and <code>tsc</code> uses the annotations to find mistakes before the program runs. Remove the annotations and you have JavaScript, which is what Node.js does. The shared helper in <code>examples/scripts/load.ts</code> uses most of what the chapter needs.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/load.ts</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Shared helper for the Chapter 5 to 7 scripts.</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co">// Loads one LikeC4 workspace, refuses to continue if the source has errors,</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co">// and returns the computed model for read-only queries.</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="co">// Tested with likec4 1.62.0 on Node.js 24.24.0.</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { existsSync } <span class="im">from</span> <span class="st">'node:fs'</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { LikeC4 } <span class="im">from</span> <span class="st">'likec4'</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co">// Print a message and stop with exit code 1. Used for problems the person</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="co">// running the script can fix, where a stack trace would only distract.</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">function</span> <span class="fu">fail</span>(message<span class="op">:</span> <span class="dt">string</span>)<span class="op">:</span> <span class="dt">never</span> {</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">error</span>(message)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>  <span class="bu">process</span><span class="op">.</span><span class="fu">exit</span>(<span class="dv">1</span>)</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="co">// Load the workspace folder given on the command line, or a default.</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="co">// A model with language errors is incomplete, so a query on it could</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="co">// silently miss elements. Stop instead and show the errors.</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">async</span> <span class="kw">function</span> <span class="fu">loadModel</span>(workspace<span class="op">:</span> <span class="dt">string</span>) {</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>  <span class="co">// A missing folder or an empty one loads without errors and yields an</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>  <span class="co">// empty model, so every query would succeed and report nothing.</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="op">!</span><span class="fu">existsSync</span>(workspace)) {</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fail</span>(<span class="vs">`No folder called </span><span class="sc">${</span>workspace<span class="sc">}</span><span class="vs">. Run the script from the examples folder.`</span>)</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> likec4 <span class="op">=</span> <span class="cf">await</span> LikeC4<span class="op">.</span><span class="fu">fromWorkspace</span>(workspace<span class="op">,</span> { printErrors<span class="op">:</span> <span class="kw">false</span> })</span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (likec4<span class="op">.</span><span class="fu">hasErrors</span>()) {</span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (<span class="kw">const</span> error <span class="kw">of</span> likec4<span class="op">.</span><span class="fu">getErrors</span>()) {</span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>      <span class="bu">console</span><span class="op">.</span><span class="fu">error</span>(<span class="vs">`</span><span class="sc">${</span>error<span class="op">.</span><span class="at">sourceFsPath</span><span class="sc">}</span><span class="vs">:</span><span class="sc">${</span>error<span class="op">.</span><span class="at">line</span> <span class="op">+</span> <span class="dv">1</span><span class="sc">}</span><span class="vs">: </span><span class="sc">${</span>error<span class="op">.</span><span class="at">message</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>    likec4<span class="op">.</span><span class="fu">dispose</span>()</span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fail</span>(<span class="vs">`The workspace </span><span class="sc">${</span>workspace<span class="sc">}</span><span class="vs"> has errors. Fix them before querying.`</span>)</span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> model <span class="op">=</span> <span class="cf">await</span> likec4<span class="op">.</span><span class="fu">computedModel</span>()</span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>  likec4<span class="op">.</span><span class="fu">dispose</span>()</span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> ([<span class="op">...</span>model<span class="op">.</span><span class="fu">elements</span>()]<span class="op">.</span><span class="at">length</span> <span class="op">===</span> <span class="dv">0</span>) {</span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fail</span>(<span class="vs">`The workspace </span><span class="sc">${</span>workspace<span class="sc">}</span><span class="vs"> contains no elements.`</span>)</span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> model</span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a><span class="co">// Read one metadata value as text. Returns undefined when the key is absent,</span></span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a><span class="co">// which is different from the recorded value 'unknown'.</span></span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">function</span> <span class="fu">metadataText</span>(</span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>  element<span class="op">:</span> { <span class="fu">getMetadata</span>()<span class="op">:</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">unknown</span><span class="op">&gt;</span> }<span class="op">,</span></span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>  name<span class="op">:</span> <span class="dt">string</span><span class="op">,</span></span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>)<span class="op">:</span> <span class="dt">string</span> <span class="op">|</span> <span class="dt">undefined</span> {</span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> value <span class="op">=</span> element<span class="op">.</span><span class="fu">getMetadata</span>()[name]</span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> <span class="kw">typeof</span> value <span class="op">===</span> <span class="st">'string'</span> <span class="op">?</span> value <span class="op">:</span> <span class="kw">undefined</span></span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Read it from the top. <code>import</code> brings in code from elsewhere, here a function from Node.js and the <code>LikeC4</code> class from the likec4 package. <code>export</code> makes a function available to other scripts, which is how <code>check-keys.ts</code> and the scripts in this chapter share the loader.</p>
+<p><code>function fail(message: string): never</code> declares a function that takes one argument, <code>message</code>, which must be a string. The return type <code>never</code> says that the function never returns. It stops the program with exit code 1, the conventional signal that something went wrong, so a later automated check in <a href="./ch10.html">Chapter 10</a> can tell failure from success.</p>
+<p><code>async function loadModel</code> declares a function that does slow work, in this case reading files and analysing them. Inside it, <code>await</code> waits for that work to finish before the next line runs. A script that calls <code>loadModel</code> writes <code>await loadModel(...)</code> for the same reason. If you forget <code>await</code>, the next line receives a promise of a model instead of a model, and <code>tsc</code> reports the mismatch.</p>
+<p><code>metadataText</code> shows how TypeScript handles a value that may be missing. Its return type <code>string | undefined</code> says that it returns either a string or nothing. The calling code must deal with both cases before using the result as a string. In the scripts this is usually done with <code>??</code>, which supplies a default when the left-hand side is missing. <code>metadataText(element, 'key') ?? '-'</code> gives the key or a dash. This mirrors the distinction drawn in <a href="./ch05.html#sec-ch05-identity">Chapter 5</a> between an absent value and the recorded value <code>'unknown'</code>. The function returns <code>undefined</code> for the first and the string <code>'unknown'</code> for the second, and the type system will not let you confuse them.</p>
 </section>
-<section id="what-to-check" class="level2" data-number="6.3">
-<h2 data-number="6.3" class="anchored" data-anchor-id="what-to-check"><span class="header-section-number">6.3</span> What to check</h2>
-<p>Query output reconciles with the hand-checked inventory, reports each result once and terminates on a cycle.</p>
+<section id="sec-ch06-loading" class="level2" data-number="6.3">
+<h2 data-number="6.3" class="anchored" data-anchor-id="sec-ch06-loading"><span class="header-section-number">6.3</span> From source files to model objects</h2>
+<p><code>LikeC4.fromWorkspace</code> reads every <code>.c4</code> file in a folder, parses it and resolves references, the same work the validator does. The result can tell you whether the source has errors through <code>hasErrors()</code> and <code>getErrors()</code>. Each error carries a file path, a line counted from zero and a message. The loader adds one to the line so that it matches your editor, which is the correction you made by hand in <a href="./ch03.html#ex-3-3">Chapter 3</a>.</p>
+<p>A query on a model with errors could quietly miss whatever failed to resolve, so the loader stops instead. Run any of the scripts on the broken fixture from Chapter 3 to see this.</p>
+<pre class="text"><code>node scripts/inventory.ts fixtures/ch03-broken</code></pre>
+<p>The expected result is three error lines, the message <code>The workspace fixtures/ch03-broken has errors. Fix them before querying.</code> and exit code 1.</p>
+<p>The loader also guards against a failure that produces no error at all. During testing for this book, a first version of the key check was run from the wrong folder. LikeC4 found no source files, logged a warning, returned an empty model and the script exited with code 0 and no output. An empty answer and a correct answer of “nothing found” are indistinguishable, so the loader now refuses a missing folder or a model with no elements.</p>
+<p><code>computedModel()</code> returns the model that the scripts query. Its methods are listed in the <a href="https://likec4.dev/tooling/model-api/">LikeC4 model API documentation</a>. <code>elements()</code> gives every element, <code>findElement(id)</code> gives one element or <code>null</code>, and <code>views()</code> and <code>findView(id)</code> do the same for views. Each element offers <code>kind</code>, <code>title</code>, <code>description</code>, <code>tags</code>, <code>getMetadata()</code> and its relationships. <code>outgoing()</code> gives the relationships where the element is the source and <code>incoming()</code> those where it is the target. These are direct neighbours. Reaching further means following relationships step by step, which <a href="#ex-6-3">Example 6.3</a> does.</p>
+<p>The model returned is for reading. Changing a property of an element in a script changes nothing in the source files, and the next load starts again from the files. That separation is useful. A query script cannot damage the model, so you can run it freely. When a program must create or alter a model, it uses different tools, which later chapters introduce with the precautions they need.</p>
+</section>
+<section id="ex-6-1" class="level2" data-number="6.4">
+<h2 data-number="6.4" class="anchored" data-anchor-id="ex-6-1"><span class="header-section-number">6.4</span> Example 6.1 Print a stable inventory</h2>
+<p>The problem is to produce a list of every element in the model that two people can compare line by line, and that a later run will reproduce exactly if nothing has changed.</p>
+<p>The input is the Chapter 5 workspace. The hand-checked inventory to reconcile with is the container list from <a href="./ch02.html#ex-2-2">Example 2.2</a>, extended by the rendered folder and log from <a href="./ch04.html#ex-4-1">Example 4.1</a>, and the key register from <a href="./ch05.html#ex-5-3">Example 5.3</a>.</p>
+<p>The action is to run <code>examples/scripts/inventory.ts</code>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/inventory.ts</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Example 6.1. Prints one tab-separated line per element: identifier, kind,</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">// durable key, title and description. Lines are sorted by identifier so that</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">// two runs on the same source produce identical output.</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co">// Usage:  node scripts/inventory.ts &lt;workspace&gt;</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co">// Exit:   0 on success, 1 if the workspace has errors.</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { loadModel<span class="op">,</span> metadataText } <span class="im">from</span> <span class="st">'./load.ts'</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> workspace <span class="op">=</span> <span class="bu">process</span><span class="op">.</span><span class="at">argv</span>[<span class="dv">2</span>] <span class="op">??</span> <span class="st">'ch05'</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> model <span class="op">=</span> <span class="cf">await</span> <span class="fu">loadModel</span>(workspace)</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="co">// A tab or line break inside a description would split one record across</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="co">// columns or lines. Replace them so that every element stays on one line.</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">oneLine</span>(text<span class="op">:</span> <span class="dt">string</span> <span class="op">|</span> <span class="dt">null</span> <span class="op">|</span> <span class="dt">undefined</span>)<span class="op">:</span> <span class="dt">string</span> {</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> (text <span class="op">??</span> <span class="st">''</span>)<span class="op">.</span><span class="fu">replace</span>(<span class="ss">/</span><span class="sc">\s+</span><span class="ss">/g</span><span class="op">,</span> <span class="st">' '</span>)<span class="op">.</span><span class="fu">trim</span>()</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> rows<span class="op">:</span> <span class="dt">string</span>[] <span class="op">=</span> []</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> element <span class="kw">of</span> model<span class="op">.</span><span class="fu">elements</span>()) {</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>  rows<span class="op">.</span><span class="fu">push</span>([</span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>    element<span class="op">.</span><span class="at">id</span><span class="op">,</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>    element<span class="op">.</span><span class="at">kind</span><span class="op">,</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>    <span class="fu">metadataText</span>(element<span class="op">,</span> <span class="st">'key'</span>) <span class="op">??</span> <span class="st">'-'</span><span class="op">,</span></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>    <span class="fu">oneLine</span>(element<span class="op">.</span><span class="at">title</span>)<span class="op">,</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>    <span class="fu">oneLine</span>(element<span class="op">.</span><span class="at">description</span><span class="op">.</span><span class="at">text</span>)<span class="op">,</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>  ]<span class="op">.</span><span class="fu">join</span>(<span class="st">'</span><span class="sc">\t</span><span class="st">'</span>))</span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>rows<span class="op">.</span><span class="fu">sort</span>()</span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>([<span class="st">'id'</span><span class="op">,</span> <span class="st">'kind'</span><span class="op">,</span> <span class="st">'key'</span><span class="op">,</span> <span class="st">'title'</span><span class="op">,</span> <span class="st">'description'</span>]<span class="op">.</span><span class="fu">join</span>(<span class="st">'</span><span class="sc">\t</span><span class="st">'</span>))</span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(rows<span class="op">.</span><span class="fu">join</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">'</span>))</span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">error</span>(<span class="vs">`</span><span class="sc">${</span>rows<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> elements`</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Two choices in the script make the output stable. The rows are sorted, because the order in which <code>elements()</code> returns elements follows the source and is not a promise the script should depend on. Text fields pass through <code>oneLine</code>, because a description containing a tab or line break would otherwise split a record and every line after it would be misread. The count goes to the error stream with <code>console.error</code>, so that saving the output to a file captures only the inventory.</p>
+<pre class="text"><code>node scripts/inventory.ts ch05</code></pre>
+<p>The expected output is a header and fourteen rows, followed by <code>14 elements</code> on the error stream.</p>
+<pre class="text"><code>id  kind    key title   description
+author  person  -   Handbook author Member of the digital services team who writes and publishes the handbook
+handbook    system  FEN-APP-0231    Digital Services Handbook   Staff guidance on clinical and business systems, published as a website
+handbook.build  container   -   Site build  Renders the section files into HTML pages
+handbook.log    datastore   -   Publication log One line appended for each copy
+handbook.publisher  container   -   Copy script Copies the rendered site folder to the intranet web server
+handbook.rendered   datastore   -   Rendered site folder    Output of the most recent render on the author laptop
+handbook.sections   datastore   -   Section files   The text authors now edit
+handbook.site   website -   Handbook website    Pages served to staff from the intranet web server
+handbook.splitter   container   -   Section splitter    Cuts the converted text into numbered section files
+handbook.word   datastore   -   Word manuscript Original text, superseded by the section files
+search  external    FEN-APP-0302    Intranet search Indexes intranet pages so that staff can search them
+serviceDesk external    FEN-APP-0117    Service desk knowledge base Articles that link staff to handbook pages
+staff   person  -   Member of staff Clinical or administrative staff looking for guidance on a system
+survey  external    FEN-SUP-0019    Feedback survey service Third-party supplier of the feedback widget</code></pre>
+<p>Reconcile the rows with the hand-checked inventory. The model has two people, one system with eight parts, and three external systems. The eight parts are the six containers kept in Example 2.2 plus the two datastores added in Example 4.1. The four keys match the key register. Then run the script twice into files and compare them.</p>
+<pre class="text"><code>node scripts/inventory.ts ch05 &gt; scratch/inventory-1.tsv
+node scripts/inventory.ts ch05 &gt; scratch/inventory-2.tsv
+git diff --no-index --exit-code scratch/inventory-1.tsv scratch/inventory-2.tsv</code></pre>
+<p>The expected result is no output and exit code 0. Any difference between two runs on unchanged source would mean that something in the script depends on more than the model.</p>
+<p>The interpretation is that the inventory is now a derived fact in the sense of <a href="./ch01.html#ex-1-3">Chapter 1</a>. Nobody needs to maintain it, since any reviewer can regenerate it, and a difference between two saved inventories is a precise statement of what changed in the model between two revisions. <a href="./ch08.html">Chapter 8</a> builds on that idea to compare revisions by key.</p>
+</section>
+<section id="ex-6-2" class="level2" data-number="6.5">
+<h2 data-number="6.5" class="anchored" data-anchor-id="ex-6-2"><span class="header-section-number">6.5</span> Example 6.2 Compare the model with one view</h2>
+<p>The problem is to see, for a named view, which elements of the model it draws and which it leaves out, and in a dynamic view which steps rest on no relationship in the model. <a href="./ch04.html#ex-4-2">Example 4.2</a> answered the first question indirectly by comparing Mermaid files. <a href="./ch04.html#sec-ch04-dynamic">The discussion of dynamic views in Chapter 4</a> found that LikeC4 accepts dynamic steps that match no relationship.</p>
+<p>The inputs are the Chapter 5 workspace with its view <code>serviceDeskLinks</code>, and the dynamic view <code>publication20260612</code> from Chapter 4.</p>
+<p>The action is to run <code>examples/scripts/view-members.ts</code>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/view-members.ts</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Example 6.2. Compares the elements in the model with the elements drawn in</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co">// one named view, and lists dynamic view steps that match no relationship.</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="co">// Usage:  node scripts/view-members.ts &lt;workspace&gt; &lt;viewId&gt;</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="co">// Exit:   0 on success, 1 if the workspace has errors or the view is missing.</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { fail<span class="op">,</span> loadModel } <span class="im">from</span> <span class="st">'./load.ts'</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> [workspace <span class="op">=</span> <span class="st">'ch05'</span><span class="op">,</span> viewId <span class="op">=</span> <span class="st">'serviceDeskLinks'</span>] <span class="op">=</span> <span class="bu">process</span><span class="op">.</span><span class="at">argv</span><span class="op">.</span><span class="fu">slice</span>(<span class="dv">2</span>)</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> model <span class="op">=</span> <span class="cf">await</span> <span class="fu">loadModel</span>(workspace)</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="co">// findView returns null for an unknown id, where view() would throw.</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> view <span class="op">=</span> model<span class="op">.</span><span class="fu">findView</span>(viewId)</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (view <span class="op">===</span> <span class="kw">null</span>) {</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fail</span>(<span class="vs">`No view called </span><span class="sc">${</span>viewId<span class="sc">}</span><span class="vs">. Views: </span><span class="sc">${</span>[<span class="op">...</span>model<span class="op">.</span><span class="fu">views</span>()]<span class="op">.</span><span class="fu">map</span>(v <span class="kw">=&gt;</span> v<span class="op">.</span><span class="at">id</span>)<span class="op">.</span><span class="fu">sort</span>()<span class="op">.</span><span class="fu">join</span>(<span class="st">', '</span>)<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a><span class="co">// The view's elements include parents drawn as boundaries around children,</span></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a><span class="co">// even when the view source does not name them.</span></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a><span class="co">// Identifiers are typed strings in LikeC4. Plain strings are enough here.</span></span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> shown <span class="op">=</span> <span class="kw">new</span> <span class="bu">Set</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">&gt;</span>([<span class="op">...</span>view<span class="op">.</span><span class="fu">elements</span>()]<span class="op">.</span><span class="fu">map</span>(element <span class="kw">=&gt;</span> element<span class="op">.</span><span class="at">id</span>))</span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> all<span class="op">:</span> <span class="dt">string</span>[] <span class="op">=</span> [<span class="op">...</span>model<span class="op">.</span><span class="fu">elements</span>()]<span class="op">.</span><span class="fu">map</span>(element <span class="kw">=&gt;</span> element<span class="op">.</span><span class="at">id</span>)<span class="op">.</span><span class="fu">sort</span>()</span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`View </span><span class="sc">${</span>view<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">: </span><span class="sc">${</span>view<span class="op">.</span><span class="at">titleOrId</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`</span><span class="sc">\n</span><span class="vs">In the view (</span><span class="sc">${</span>shown<span class="op">.</span><span class="at">size</span><span class="sc">}</span><span class="vs">):`</span>)</span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> id <span class="kw">of</span> all<span class="op">.</span><span class="fu">filter</span>(id <span class="kw">=&gt;</span> shown<span class="op">.</span><span class="fu">has</span>(id))) <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`  </span><span class="sc">${</span>id<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`</span><span class="sc">\n</span><span class="vs">In the model but not in the view (</span><span class="sc">${</span>all<span class="op">.</span><span class="at">length</span> <span class="op">-</span> shown<span class="op">.</span><span class="at">size</span><span class="sc">}</span><span class="vs">):`</span>)</span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> id <span class="kw">of</span> all<span class="op">.</span><span class="fu">filter</span>(id <span class="kw">=&gt;</span> <span class="op">!</span>shown<span class="op">.</span><span class="fu">has</span>(id))) <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`  </span><span class="sc">${</span>id<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a><span class="co">// A dynamic view step is drawn whether or not the model records the</span></span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a><span class="co">// relationship. A step backed by no relationship is an unsupported claim.</span></span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (view<span class="op">.</span><span class="fu">isDynamicView</span>()) {</span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> unsupported <span class="op">=</span> [<span class="op">...</span>view<span class="op">.</span><span class="fu">edges</span>()]<span class="op">.</span><span class="fu">filter</span>(edge <span class="kw">=&gt;</span> [<span class="op">...</span>edge<span class="op">.</span><span class="fu">relationships</span>()]<span class="op">.</span><span class="at">length</span> <span class="op">===</span> <span class="dv">0</span>)</span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`</span><span class="sc">\n</span><span class="vs">Steps with no model relationship (</span><span class="sc">${</span>unsupported<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs">):`</span>)</span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> edge <span class="kw">of</span> unsupported) {</span>
+<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a>    <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`  </span><span class="sc">${</span>edge<span class="op">.</span><span class="at">source</span><span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs"> -&gt; </span><span class="sc">${</span>edge<span class="op">.</span><span class="at">target</span><span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs"> '</span><span class="sc">${</span>edge<span class="op">.</span><span class="at">label</span> <span class="op">??</span> <span class="st">''</span><span class="sc">}</span><span class="vs">'`</span>)</span>
+<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>LikeC4 identifiers have their own types, so the script states that it wants plain strings with <code>new Set&lt;string&gt;(...)</code> and <code>const all: string[]</code>. Without that, <code>tsc</code> reports that a model element’s identifier type is not the type the set expects, even though both are strings at run time. The final block uses the view’s <code>edges()</code>, each of which knows the model relationships it draws. A dynamic step with none has no support in the model.</p>
+<pre class="text"><code>node scripts/view-members.ts ch05 serviceDeskLinks</code></pre>
+<p>The expected result lists six elements in the view and eight outside it.</p>
+<pre class="text"><code>View serviceDeskLinks: Handbook pages the service desk links to
+
+In the view (6):
+  handbook
+  handbook.publisher
+  handbook.site
+  search
+  serviceDesk
+  staff
+
+In the model but not in the view (8):
+  author
+  handbook.build
+  handbook.log
+  handbook.rendered
+  handbook.sections
+  handbook.splitter
+  handbook.word
+  survey</code></pre>
+<p>Compare the result with the view register in <a href="ch04.html#tbl-ex-4-2" class="quarto-xref">Table&nbsp;<span>4.2</span></a>. The view now includes intranet search, which <a href="./ch04.html#ex-4-2">Example 4.2</a> decided it should. It also includes <code>handbook</code>, which the view’s source does not name. LikeC4 counts the parent it draws as a boundary as one of the view’s elements. A membership list written by hand should either include such parents or the comparison should say that it ignores them, and the view register in Chapter 4 noted the boundary for this reason.</p>
+<p>Next, test the dynamic view check. Copy the Chapter 4 workspace to <code>scratch/ch04-steps</code>, open <code>scratch/ch04-steps/dynamic.c4</code> and add one step after the last, as if someone had drawn the author checking the result.</p>
+<pre class="text"><code>    author -&gt; handbook.site 'checks the published page'</code></pre>
+<p>Validate the copy and run the check on it.</p>
+<pre class="text"><code>npx likec4 validate scratch/ch04-steps
+node scripts/view-members.ts scratch/ch04-steps publication20260612</code></pre>
+<p>The expected result is a valid workspace, and at the end of the script’s output one unsupported step.</p>
+<pre class="text"><code>Steps with no model relationship (1):
+  author -&gt; handbook.site 'checks the published page'</code></pre>
+<p>Run the same check on the unmodified <code>ch04</code> workspace and it reports none. The interpretation needs one caution. The check matches a step to relationships by its source and target, not by its label. A step <code>staff -&gt; handbook.site 'opens the corrected page'</code> would be counted as supported, because the model has a relationship from staff to the website, even though nothing records that any member of staff opened the corrected page after 12 June. The script finds steps with no support at all. Judging whether a supported step is true of a particular run remains the reviewer’s work, using evidence such as <a href="ch04.html#tbl-ex-4-3" class="quarto-xref">Table&nbsp;<span>4.3</span></a>.</p>
+</section>
+<section id="ex-6-3" class="level2" data-number="6.6">
+<h2 data-number="6.6" class="anchored" data-anchor-id="ex-6-3"><span class="header-section-number">6.6</span> Example 6.3 Traverse dependencies with their paths</h2>
+<p>The problem is the infrastructure team’s question. Which elements depend on the handbook website, directly or through others, and by what chain? A program that follows relationships from element to element must report each element once, must stop when relationships form a loop, and must say how it reached each result so that a person can check it.</p>
+<p>Fenmoor’s model has no loop yet, but it soon will. Section 07 of the handbook, “Getting help”, links to service desk articles, and those articles link back to handbook pages. When that relationship is modelled, a careless traversal from the website would go to the knowledge base, back to the website, and round again until it ran out of memory. The test needs a graph whose answers are known in advance. <code>examples/fixtures/ch06-cycle/graph.c4</code> is such a test fixture. It is a small model built for this example, separate from the Fenmoor model.</p>
+<pre class="text"><code>// TEST FIXTURE for Example 6.3. A small graph with a known cycle and known
+// answers. It is not part of the Fenmoor model. Fenmoor is fictional.
+//
+// The cycle: the handbook's Getting help page links to knowledge base
+// articles, the articles link back to handbook pages, and intranet search
+// indexes both.
+
+specification {
+  element website {
+    style {
+      shape browser
+    }
+  }
+  element external {
+    style {
+      color muted
+    }
+  }
+}
+
+model {
+  site = website 'Handbook website'
+  kb = external 'Service desk knowledge base'
+  search = external 'Intranet search'
+  survey = external 'Feedback survey service'
+
+  site -&gt; kb 'links to articles in'
+  kb -&gt; site 'links to pages in'
+  site -&gt; survey 'loads widget from'
+  search -&gt; site 'indexes pages of'
+  search -&gt; kb 'indexes articles in'
+}
+
+views {
+  view graph {
+    title 'Example 6.3 test graph'
+    include *
+  }
+}</code></pre>
+<p>The inputs are this fixture and the Chapter 5 workspace. Work out the expected answers by hand before running anything, because a test whose answer is taken from the program proves nothing. Following outgoing relationships, <a href="#tbl-ex-6-3" class="quarto-xref">Table&nbsp;<span>6.2</span></a> gives what each element can reach and the shortest chain to it.</p>
+<div id="tbl-ex-6-3" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ex-6-3-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;6.2: Expected results for the test graph
+</figcaption>
+<div aria-describedby="tbl-ex-6-3-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Start</th>
+<th>Reaches</th>
+<th>Shortest chain</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>search</td>
+<td>kb</td>
+<td>search to kb, one step</td>
+</tr>
+<tr class="even">
+<td>search</td>
+<td>site</td>
+<td>search to site, one step</td>
+</tr>
+<tr class="odd">
+<td>search</td>
+<td>survey</td>
+<td>search to site to survey, two steps</td>
+</tr>
+<tr class="even">
+<td>site</td>
+<td>kb</td>
+<td>site to kb, one step</td>
+</tr>
+<tr class="odd">
+<td>site</td>
+<td>survey</td>
+<td>site to survey, one step</td>
+</tr>
+<tr class="even">
+<td>kb</td>
+<td>site</td>
+<td>kb to site, one step</td>
+</tr>
+<tr class="odd">
+<td>kb</td>
+<td>survey</td>
+<td>kb to site to survey, two steps</td>
+</tr>
+<tr class="even">
+<td>survey</td>
+<td>nothing</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The action is to run <code>examples/scripts/paths.ts</code>. It searches breadth first. It keeps a queue of elements to visit, starting with the start element, and a map from each element reached to the path that reached it. Each element enters the map once, the first time it is reached, and is never queued again. Since the search visits all elements one step away before any two steps away, the first path found to each element is a shortest one. The map also guarantees that the search stops, because there are finitely many elements and each is visited at most once.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/paths.ts</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Example 6.3. Follows outgoing relationships from one element and reports</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="co">// every element it can reach, once, with the shortest chain of relationships</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="co">// that reaches it. A visited set stops the search going round a cycle.</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="co">// Usage:  node scripts/paths.ts &lt;workspace&gt; &lt;startId&gt; [incoming]</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="co">//         Add 'incoming' to follow relationships backwards and find the</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="co">//         elements that depend on the start element.</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="co">// Exit:   0 on success, 1 if the workspace has errors or the start is missing.</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { fail<span class="op">,</span> loadModel } <span class="im">from</span> <span class="st">'./load.ts'</span></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> [workspace <span class="op">=</span> <span class="st">'ch05'</span><span class="op">,</span> startId <span class="op">=</span> <span class="st">'handbook.site'</span><span class="op">,</span> direction <span class="op">=</span> <span class="st">'outgoing'</span>] <span class="op">=</span> <span class="bu">process</span><span class="op">.</span><span class="at">argv</span><span class="op">.</span><span class="fu">slice</span>(<span class="dv">2</span>)</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> backwards <span class="op">=</span> direction <span class="op">===</span> <span class="st">'incoming'</span></span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> model <span class="op">=</span> <span class="cf">await</span> <span class="fu">loadModel</span>(workspace)</span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> start <span class="op">=</span> model<span class="op">.</span><span class="fu">findElement</span>(startId)</span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (start <span class="op">===</span> <span class="kw">null</span>) {</span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fail</span>(<span class="vs">`No element called </span><span class="sc">${</span>startId<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a><span class="co">// One step in a path: the relationship followed and the element reached.</span></span>
+<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a><span class="kw">type</span> Step <span class="op">=</span> { from<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> label<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> to<span class="op">:</span> <span class="dt">string</span> }</span>
+<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-25"><a href="#cb15-25" aria-hidden="true" tabindex="-1"></a><span class="co">// Breadth-first search. Each element is queued at most once, so the first</span></span>
+<span id="cb15-26"><a href="#cb15-26" aria-hidden="true" tabindex="-1"></a><span class="co">// path recorded for it is a shortest path and the loop must terminate.</span></span>
+<span id="cb15-27"><a href="#cb15-27" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> pathTo <span class="op">=</span> <span class="kw">new</span> <span class="bu">Map</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> Step[]<span class="op">&gt;</span>([[start<span class="op">.</span><span class="at">id</span><span class="op">,</span> []]])</span>
+<span id="cb15-28"><a href="#cb15-28" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> queue <span class="op">=</span> [start]</span>
+<span id="cb15-29"><a href="#cb15-29" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> (queue<span class="op">.</span><span class="at">length</span> <span class="op">&gt;</span> <span class="dv">0</span>) {</span>
+<span id="cb15-30"><a href="#cb15-30" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> current <span class="op">=</span> queue<span class="op">.</span><span class="fu">shift</span>()<span class="op">!</span></span>
+<span id="cb15-31"><a href="#cb15-31" aria-hidden="true" tabindex="-1"></a>  <span class="co">// Sort the relationships so that ties between equally short paths are</span></span>
+<span id="cb15-32"><a href="#cb15-32" aria-hidden="true" tabindex="-1"></a>  <span class="co">// broken the same way on every run.</span></span>
+<span id="cb15-33"><a href="#cb15-33" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> relationships <span class="op">=</span> [<span class="op">...</span>(backwards <span class="op">?</span> current<span class="op">.</span><span class="fu">incoming</span>() <span class="op">:</span> current<span class="op">.</span><span class="fu">outgoing</span>())]</span>
+<span id="cb15-34"><a href="#cb15-34" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> far <span class="op">=</span> (r<span class="op">:</span> (<span class="kw">typeof</span> relationships)[<span class="dt">number</span>]) <span class="kw">=&gt;</span> (backwards <span class="op">?</span> r<span class="op">.</span><span class="at">source</span> <span class="op">:</span> r<span class="op">.</span><span class="at">target</span>)</span>
+<span id="cb15-35"><a href="#cb15-35" aria-hidden="true" tabindex="-1"></a>  relationships<span class="op">.</span><span class="fu">sort</span>((a<span class="op">,</span> b) <span class="kw">=&gt;</span></span>
+<span id="cb15-36"><a href="#cb15-36" aria-hidden="true" tabindex="-1"></a>    <span class="fu">far</span>(a)<span class="op">.</span><span class="at">id</span><span class="op">.</span><span class="fu">localeCompare</span>(<span class="fu">far</span>(b)<span class="op">.</span><span class="at">id</span>) <span class="op">||</span> (a<span class="op">.</span><span class="at">title</span> <span class="op">??</span> <span class="st">''</span>)<span class="op">.</span><span class="fu">localeCompare</span>(b<span class="op">.</span><span class="at">title</span> <span class="op">??</span> <span class="st">''</span>))</span>
+<span id="cb15-37"><a href="#cb15-37" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> relationship <span class="kw">of</span> relationships) {</span>
+<span id="cb15-38"><a href="#cb15-38" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> next <span class="op">=</span> <span class="fu">far</span>(relationship)</span>
+<span id="cb15-39"><a href="#cb15-39" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (pathTo<span class="op">.</span><span class="fu">has</span>(next<span class="op">.</span><span class="at">id</span>)) <span class="cf">continue</span> <span class="co">// already reached by a path no longer than this one</span></span>
+<span id="cb15-40"><a href="#cb15-40" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> step <span class="op">=</span> { from<span class="op">:</span> current<span class="op">.</span><span class="at">id</span><span class="op">,</span> label<span class="op">:</span> relationship<span class="op">.</span><span class="at">title</span> <span class="op">??</span> <span class="st">''</span><span class="op">,</span> to<span class="op">:</span> next<span class="op">.</span><span class="at">id</span> }</span>
+<span id="cb15-41"><a href="#cb15-41" aria-hidden="true" tabindex="-1"></a>    pathTo<span class="op">.</span><span class="fu">set</span>(next<span class="op">.</span><span class="at">id</span><span class="op">,</span> [<span class="op">...</span>pathTo<span class="op">.</span><span class="fu">get</span>(current<span class="op">.</span><span class="at">id</span>)<span class="op">!,</span> step])</span>
+<span id="cb15-42"><a href="#cb15-42" aria-hidden="true" tabindex="-1"></a>    queue<span class="op">.</span><span class="fu">push</span>(next)</span>
+<span id="cb15-43"><a href="#cb15-43" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb15-44"><a href="#cb15-44" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-45"><a href="#cb15-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-46"><a href="#cb15-46" aria-hidden="true" tabindex="-1"></a>pathTo<span class="op">.</span><span class="fu">delete</span>(start<span class="op">.</span><span class="at">id</span>)</span>
+<span id="cb15-47"><a href="#cb15-47" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> reached <span class="op">=</span> [<span class="op">...</span>pathTo<span class="op">.</span><span class="fu">keys</span>()]<span class="op">.</span><span class="fu">sort</span>()</span>
+<span id="cb15-48"><a href="#cb15-48" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> arrow <span class="op">=</span> (label<span class="op">:</span> <span class="dt">string</span>) <span class="kw">=&gt;</span> (backwards <span class="op">?</span> <span class="vs">`&lt;-[</span><span class="sc">${</span>label<span class="sc">}</span><span class="vs">]-`</span> <span class="op">:</span> <span class="vs">`-[</span><span class="sc">${</span>label<span class="sc">}</span><span class="vs">]-&gt;`</span>)</span>
+<span id="cb15-49"><a href="#cb15-49" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`</span><span class="sc">${</span>backwards <span class="op">?</span> <span class="st">'Depending on'</span> <span class="op">:</span> <span class="st">'Reachable from'</span><span class="sc">}</span><span class="vs"> </span><span class="sc">${</span>start<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">: </span><span class="sc">${</span>reached<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb15-50"><a href="#cb15-50" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> id <span class="kw">of</span> reached) {</span>
+<span id="cb15-51"><a href="#cb15-51" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> steps <span class="op">=</span> pathTo<span class="op">.</span><span class="fu">get</span>(id)<span class="op">!</span></span>
+<span id="cb15-52"><a href="#cb15-52" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> chain <span class="op">=</span> steps<span class="op">.</span><span class="fu">map</span>(step <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span><span class="fu">arrow</span>(step<span class="op">.</span><span class="at">label</span>)<span class="sc">}</span><span class="vs"> </span><span class="sc">${</span>step<span class="op">.</span><span class="at">to</span><span class="sc">}</span><span class="vs">`</span>)<span class="op">.</span><span class="fu">join</span>(<span class="st">' '</span>)</span>
+<span id="cb15-53"><a href="#cb15-53" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`  </span><span class="sc">${</span>id<span class="sc">}</span><span class="vs"> (</span><span class="sc">${</span>steps<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> step</span><span class="sc">${</span>steps<span class="op">.</span><span class="at">length</span> <span class="op">===</span> <span class="dv">1</span> <span class="op">?</span> <span class="st">''</span> <span class="op">:</span> <span class="st">'s'</span><span class="sc">}</span><span class="vs">): </span><span class="sc">${</span>start<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs"> </span><span class="sc">${</span>chain<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb15-54"><a href="#cb15-54" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Two details deserve attention. <code>queue.shift()!</code> takes the first element of the queue. The <code>!</code> tells <code>tsc</code> that the value cannot be missing, which the loop condition guarantees. When two relationships would give paths of equal length, the script breaks the tie by sorting the relationships, so the same path is reported on every run.</p>
+<p>Run the script from each start element in the fixture.</p>
+<pre class="text"><code>node scripts/paths.ts fixtures/ch06-cycle search
+node scripts/paths.ts fixtures/ch06-cycle site
+node scripts/paths.ts fixtures/ch06-cycle kb
+node scripts/paths.ts fixtures/ch06-cycle survey</code></pre>
+<p>The expected result matches <a href="#tbl-ex-6-3" class="quarto-xref">Table&nbsp;<span>6.2</span></a>. This is the output for <code>search</code>.</p>
+<pre class="text"><code>Reachable from search: 3
+  kb (1 step): search -[indexes articles in]-&gt; kb
+  site (1 step): search -[indexes pages of]-&gt; site
+  survey (2 steps): search -[indexes pages of]-&gt; site -[loads widget from]-&gt; survey</code></pre>
+<p>From <code>site</code> the script reports two elements and from <code>survey</code> none. Every run finishes, although <code>site</code> and <code>kb</code> point at each other.</p>
+<p>Now ask the infrastructure team’s question of the Fenmoor model. Their question is about what depends on the website, so the search must follow relationships backwards, from target to source. The optional third argument <code>incoming</code> does this.</p>
+<pre class="text"><code>node scripts/paths.ts ch05 handbook.site incoming</code></pre>
+<p>The expected output lists five elements.</p>
+<pre class="text"><code>Depending on handbook.site: 5
+  author (2 steps): handbook.site &lt;-[copies files to]- handbook.publisher &lt;-[runs]- author
+  handbook.publisher (1 step): handbook.site &lt;-[copies files to]- handbook.publisher
+  search (1 step): handbook.site &lt;-[indexes pages of]- search
+  serviceDesk (1 step): handbook.site &lt;-[links to pages in]- serviceDesk
+  staff (1 step): handbook.site &lt;-[reads guidance in]- staff</code></pre>
+<p>The interpretation gives the infrastructure team a precise answer and shows its limits. Staff, the service desk’s knowledge base and intranet search depend on the website directly. The copy script writes to it, so publication would fail during the outage, and the author depends on it through the copy script. The paths let a reviewer check each claim against the relationship register in <a href="./ch04.html#ex-4-1">Example 4.1</a>. What the answer cannot include is anything the model does not record. If other intranet sites on the same server matter, they belong to the infrastructure team’s model, not the handbook’s. The traversal answers the question for the model you have, and the scope note from <a href="./ch01.html#ex-1-3">Chapter 1</a> says what that model leaves out.</p>
+</section>
+<section id="sec-ch06-troubleshooting" class="level2" data-number="6.7">
+<h2 data-number="6.7" class="anchored" data-anchor-id="sec-ch06-troubleshooting"><span class="header-section-number">6.7</span> Troubleshooting</h2>
+<div id="tbl-ch06-troubleshooting" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ch06-troubleshooting-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;6.3: Troubleshooting the Chapter 6 scripts
+</figcaption>
+<div aria-describedby="tbl-ch06-troubleshooting-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Remedy</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>npm run typecheck</code> reports an error in a script you edited</td>
+<td>A value’s type does not match its use, often a missing <code>await</code> or an optional value used without <code>??</code></td>
+<td>Read the line and column in the message. Fix the code rather than adding <code>any</code></td>
+</tr>
+<tr class="even">
+<td><code>tsc</code> is not recognised</td>
+<td><code>npm ci</code> was run before the TypeScript packages were added to <code>package.json</code></td>
+<td>Run <code>npm ci</code> again</td>
+</tr>
+<tr class="odd">
+<td>A script prints <code>contains no elements</code></td>
+<td>The folder exists but has no <code>.c4</code> files, or holds only files LikeC4 does not read</td>
+<td>Check the path. Workspace folders hold <code>.c4</code> or <code>.likec4</code> files</td>
+</tr>
+<tr class="even">
+<td>A script prints <code>No view called</code></td>
+<td>View ids are case-sensitive and differ from view titles</td>
+<td>Use an id from the list the script prints</td>
+</tr>
+<tr class="odd">
+<td>The traversal never finishes after you edit it</td>
+<td>The check that skips elements already in <code>pathTo</code> was removed or moved after the queue push</td>
+<td>Restore the check before adding to the queue</td>
+</tr>
+<tr class="even">
+<td>Two runs of the inventory differ</td>
+<td>The sort was removed, or a description contains text the <code>oneLine</code> function does not normalise</td>
+<td>Restore the sort and compare the differing lines</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</section>
+<section id="sec-ch06-check" class="level2" data-number="6.8">
+<h2 data-number="6.8" class="anchored" data-anchor-id="sec-ch06-check"><span class="header-section-number">6.8</span> What to check</h2>
+<p>You have completed this chapter when <code>npm run typecheck</code> passes and the three queries behave as the examples predict. The inventory has fourteen rows that reconcile with the hand-checked inventory, and two runs produce identical files. The membership comparison for <code>serviceDeskLinks</code> matches the view register once you account for the boundary element, and the dynamic step check finds the step you added and nothing in the unmodified workspace. The traversal reproduces <a href="#tbl-ex-6-3" class="quarto-xref">Table&nbsp;<span>6.2</span></a> on the cyclic fixture, reports each element once and terminates from every start. Asked what depends on any element of the Fenmoor model, you should be able to produce the list with the chain of relationships behind each entry, and to say what the model would need to contain for the list to be complete.</p>
 
 
 </section>

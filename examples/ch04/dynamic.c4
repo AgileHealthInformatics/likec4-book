@@ -1,0 +1,16 @@
+// Chapter 4 workspace: the recorded publication of 12 June 2026 (Example 4.3).
+// Each step is supported by a file in the project folder. Steps that rest
+// only on inference are listed in the chapter, not drawn here.
+
+views {
+  dynamic view publication20260612 {
+    title 'Publication of 12 June 2026'
+    author -> handbook.build 'runs quarto render'
+    handbook.build -> handbook.sections 'reads'
+    handbook.build -> handbook.rendered 'writes HTML pages to'
+    author -> handbook.publisher 'runs'
+    handbook.publisher -> handbook.rendered 'reads files from'
+    handbook.publisher -> handbook.site 'copies files to'
+    handbook.publisher -> handbook.log 'appends a line to'
+  }
+}

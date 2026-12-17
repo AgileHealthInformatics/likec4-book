@@ -1,0 +1,47 @@
+// Chapter 5 workspace: the views from Chapter 4, with the service desk view
+// corrected and a view selected by tag (Example 5.1).
+
+views {
+  view context {
+    title 'Digital Services Handbook in context'
+    include *
+  }
+
+  view handbookBuild of handbook {
+    title 'Inside the Digital Services Handbook'
+    include *
+  }
+
+  // Audience: handbook authors.
+  // Question: what happens between editing a section file and staff seeing the change?
+  view authoring {
+    title 'Publishing a handbook change'
+    include
+      author,
+      handbook.sections,
+      handbook.build,
+      handbook.rendered,
+      handbook.publisher,
+      handbook.log,
+      handbook.site
+  }
+
+  // Audience: service desk knowledge managers.
+  // Question: what can change the pages our articles link to?
+  view serviceDeskLinks {
+    title 'Handbook pages the service desk links to'
+    include
+      itsm.knowledgeBase,
+      search,
+      staff,
+      handbook.site,
+      handbook.publisher
+  }
+
+  // Audience: anyone deciding whether a file may be edited by hand.
+  // Question: which stores are rebuilt by a program?
+  view generatedStores of handbook {
+    title 'Generated and superseded stores'
+    include handbook.* where tag is #generated or tag is #superseded
+  }
+}

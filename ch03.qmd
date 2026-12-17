@@ -30,7 +30,7 @@ The [editor extension](https://likec4.dev/tooling/editors/) is optional. Everyth
 
 The aim of this example is to reproduce the book's working environment from the companion repository and see the starter model drawn.
 
-The input is the `examples` folder of the companion repository.
+The input is the `examples` folder of the companion repository. The listing shows the parts this chapter uses. Later chapters add their own folders beside them.
 
 ```text
 examples/
@@ -57,15 +57,18 @@ examples/
   },
   "scripts": {
     "preview": "likec4 start fenmoor",
-    "validate": "likec4 validate fenmoor"
+    "validate": "likec4 validate fenmoor",
+    "typecheck": "tsc -p ."
   },
   "devDependencies": {
-    "likec4": "1.62.0"
+    "@types/node": "24.19.5",
+    "likec4": "1.62.0",
+    "typescript": "7.0.2"
   }
 }
 ```
 
-The version `1.62.0` has no range prefix such as `^`. A range would let npm install any later compatible release, and LikeC4 publishes a minor release most months. A pinned version means the book and your copy run the same code. `package-lock.json` goes further. It records the exact version of every package that likec4 itself depends on, 76 packages in all, so a second installation reproduces the first.
+The version `1.62.0` has no range prefix such as `^`. A range would let npm install any later compatible release, and LikeC4 publishes a minor release most months. A pinned version means the book and your copy run the same code. `package-lock.json` goes further. It records the exact version of every package that the pinned packages depend on, 80 packages in all, so a second installation reproduces the first. The two TypeScript packages check the scripts that begin in [Chapter 5](ch05.qmd#ex-5-3), and [Chapter 6](ch06.qmd#sec-ch06-prerequisites) explains them.
 
 Open a terminal in `examples` and install from the lockfile.
 
@@ -76,7 +79,7 @@ npm ci
 `npm ci` installs exactly what the lockfile lists and fails if the lockfile and `package.json` disagree. `npm install` would instead update the lockfile to suit, which is what you want when deliberately upgrading and not what you want when reproducing someone else's result. The command ends with a line like this.
 
 ```text
-added 76 packages, and audited 77 packages in 6s
+added 80 packages, and audited 81 packages in 7s
 ```
 
 Check the model, then start the preview.

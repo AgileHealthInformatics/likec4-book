@@ -1,19 +1,337 @@
 # Elements, relationships and views
 
-**Chapter outline** · What exactly does an arrow assert, and who needs to see it?
+The infrastructure team at Fenmoor is reviewing who can write to the shared folders on its intranet web server. Their reviewer has read the container view from [Chapter 2](ch02.qmd) and asks about one arrow. It runs from the copy script to the handbook website and carries the label "copies to the intranet server". Does the handbook team's script connect to the server and write files, or does the server collect them? Which account does the writing, and from which machine? Does the arrow mean that the handbook team owns the website, or only that it puts files there?
 
-## Scope
+The arrow cannot answer these questions because it was never asked to. In Chapter 2 it was drawn to show readers how a correction reaches staff, and for that purpose it was adequate. The reviewer's questions need an arrow that states who starts the action, what the action is, what it acts on and what evidence supports it. This chapter makes the handbook model precise enough to answer them. It then shows how named views select from that model for different readers, how a broad selection can change without anyone noticing, and how a dynamic view and a deployment view record a sequence of events and the machines they ran on.
 
-Distinguish containment from dependency and identify the initiator, action, object and evidence behind a relationship. Introduce named views, selection predicates and the risk that a broad selection silently includes new elements. Use a dynamic view for ordered interactions and a deployment view for runtime placement, and explain why a build log alone cannot establish the hosting topology.
+The chapter works in the `examples/ch04` folder of the companion repository. It extends the container model that produced @fig-ch02-build in Chapter 2 and assumes the installation from [Example 3.1](ch03.qmd#ex-3-1).
 
-## Planned exercises
+## What an arrow asserts {#sec-ch04-arrows}
 
-**Example 4.1**  Describe the handover from the handbook build to the intranet server using precise verbs.
+A LikeC4 model has two ways to connect elements, and they say different things. Nesting one element inside another asserts containment. The section splitter is declared inside the handbook, so the model says that the splitter is part of the handbook and shares its boundary and ownership. A relationship asserts that one element does something to another. `handbook.build -> handbook.sections 'reads'` says that the site build reads the section files. Containment never implies a relationship and a relationship never implies containment. The copy script and the handbook website are both parts of the handbook, and that fact alone says nothing about whether one touches the other.
 
-**Example 4.2**  Produce views for handbook authors and for the service desk from the same source, then add a dependency and inspect which views include it.
+A relationship is easiest to check when it can be read as a sentence. The source is the subject, the label is the verb and the target is the object. "The copy script copies files to the handbook website" is a sentence that someone can confirm or refute. "The copy script copies to the intranet server" is weaker, because the server is not the target element and the sentence names a place rather than a thing acted on. "The handbook loads feedback widget from the survey service", the label used in Chapters 2 and 3, sounds precise and is wrong about the subject. The handbook's pages contain an instruction, and a member of staff's browser carries it out. The server that holds the pages never contacts the survey supplier.
 
-**Example 4.3**  Trace one recorded publication in a dynamic view and map its verified execution locations.
+This book adopts four tests for every relationship.
 
-## What to check
+1. **Initiator.** The source is the element that starts the action. If the action happens because something else asks for it, the arrow points from the one that asks.
+2. **Action.** The label is a verb phrase that would make a true sentence with the source and target. Prefer verbs that say what moves or changes, such as reads, writes, runs or copies. Avoid "uses", "talks to" and "interacts with", which pass every review because they claim almost nothing.
+3. **Object.** The target is the thing acted on. When the true object is not yet in the model, add it rather than pointing at its neighbour.
+4. **Evidence.** Someone can say what supports the relationship. It may be a script, a log, a configuration file or an interview note. Where nothing supports it, record that as a finding.
 
-A relationship register distinguishes data movement, invocation and ownership. Each view has a purpose and an expected membership list. Uncertain deployment steps are listed separately.
+These are local modelling conventions. C4 itself recommends that relationships carry a description, and LikeC4 accepts any label at all. The [LikeC4 documentation on relationships](https://likec4.dev/dsl/relationships/) describes the syntax and leaves the meaning to you. Nothing in the tool will tell you that an arrow points the wrong way.
+
+The direction of an arrow follows the initiator, not the flow of data. When the site build reads the section files, data moves from the files to the build, yet the arrow points from the build to the files because the build acts. Readers who are used to data flow diagrams sometimes find this backwards. The convention matters because the question "what does this element depend on?" is answered by following arrows forwards, and a program that answers it in [Chapter 6](ch06.qmd) relies on every arrow meaning the same thing.
+
+## Example 4.1 Describe the handover from the build to the intranet server {#ex-4-1}
+
+The problem is the reviewer's question. The Chapter 2 model has two arrows that touch the handover, `handbook.build -> handbook.site 'renders'` and `handbook.publisher -> handbook.site 'copies to the intranet server'`. Neither says where the rendered pages wait between the build and the copy, and the first says that the build acts on the website when it acts only on a local folder.
+
+The inputs are the Chapter 2 model source in `figures/ch02/source/model.c4`, the Fenmoor project folder described in [Chapter 1](ch01.qmd), and three facts from that folder. Quarto writes its output to `_site` inside the project folder. The copy script reads `_site` and copies it to a shared folder on a server. The same script appends one line to `publish.log` each time it runs. The companion repository holds an extract of that log in `examples/case/publish.log`. Like everything about Fenmoor, it is fictional.
+
+```text
+# Fictional record for Architecture as Code with LikeC4. Fenmoor Community Health is invented.
+# Extract of the handbook project's publish.log, one line per run of the copy script.
+2026-05-14 11:08:52 copy _site -> \\intranet-web\sites\handbook
+2026-05-28 16:20:03 copy _site -> \\intranet-web\sites\handbook
+2026-06-12 15:42:17 copy _site -> \\intranet-web\sites\handbook
+```
+
+The action has three steps. First, apply the object test to the handover. The build writes HTML pages into `_site`, and `_site` is not the website staff read. It is a folder on the author's laptop that holds the result of the most recent render. Add it as a datastore so that the build has a true object.
+
+```text
+    rendered = datastore 'Rendered site folder' {
+      technology 'HTML files in _site'
+      description 'Output of the most recent render on the author laptop'
+    }
+```
+
+Second, apply the initiator and action tests to each arrow around the new element. The build writes to the folder. The copy script reads from the folder and copies files to the website. The copy script also appends to the log, which the Chapter 2 model mentioned only in a description, so the log becomes a datastore too. Third, rewrite the widget relationship so that its label tells the truth about who acts. These are the relationships in `examples/ch04/model.c4` after the changes.
+
+```text
+  // Invocation: a person starts a program or edits a file.
+  author -> handbook.sections 'edits text in'
+  author -> handbook.build 'runs'
+  author -> handbook.publisher 'runs'
+
+  // Data movement inside the build.
+  handbook.splitter -> handbook.word 'reads converted text of'
+  handbook.splitter -> handbook.sections 'writes numbered files to'
+  handbook.build -> handbook.sections 'reads'
+  handbook.build -> handbook.rendered 'writes HTML pages to'
+
+  // The handover from the build to the intranet web server (Example 4.1).
+  handbook.publisher -> handbook.rendered 'reads files from'
+  handbook.publisher -> handbook.site 'copies files to'
+  handbook.publisher -> handbook.log 'appends a line to'
+
+  // Use of the published pages.
+  staff -> handbook.site 'reads guidance in'
+  serviceDesk -> handbook.site 'links to pages in'
+  handbook.site -> survey 'tells the browser to load the feedback widget from'
+```
+
+Run the validator from the `examples` folder. Naming the folder matters, as [Chapter 3](ch03.qmd#sec-ch03-troubleshooting) explained, because the command otherwise reads every model under `examples`.
+
+```text
+npx likec4 validate ch04
+```
+
+The expected result is a line ending `✓ Valid (5 files)`, since the workspace also holds the views used in the later examples. The more useful result is a relationship register, which you write beside the model rather than inside it. @tbl-ex-4-1 classifies each relationship and names its evidence. Classifying them exposed a fourth class that the original plan did not anticipate. A knowledge base article that links to a page does not move data or invoke anything when the link is written. It holds an address that will be followed later, possibly by someone else. The register calls this a reference.
+
+| Source | Label | Target | Class | Evidence |
+|---|---|---|---|---|
+| author | edits text in | handbook.sections | Data movement | File timestamps in `sections/` (weak) |
+| author | runs | handbook.build | Invocation | `_site` timestamps show renders occurred. Who ran them is not recorded |
+| author | runs | handbook.publisher | Invocation | `publish.log` shows runs. Who ran them is not recorded |
+| handbook.splitter | reads converted text of | handbook.word | Data movement | `split_sections.py` source |
+| handbook.splitter | writes numbered files to | handbook.sections | Data movement | `split_sections.py` source |
+| handbook.build | reads | handbook.sections | Data movement | `_quarto.yml` lists the section files |
+| handbook.build | writes HTML pages to | handbook.rendered | Data movement | Quarto's default output folder, confirmed by `_site` contents |
+| handbook.publisher | reads files from | handbook.rendered | Data movement | Copy script source |
+| handbook.publisher | copies files to | handbook.site | Data movement | Copy script source and `publish.log` |
+| handbook.publisher | appends a line to | handbook.log | Data movement | `publish.log` exists and grows by one line per run |
+| staff | reads guidance in | handbook.site | Invocation | Not examined. Assumed from the handbook's purpose |
+| serviceDesk | links to pages in | handbook.site | Reference | Twelve knowledge articles found in [Example 1.2](ch01.qmd#ex-1-2) |
+| handbook.site | tells the browser to load the feedback widget from | survey | Invocation, carried out by the reader's browser | `_includes/feedback.html` |
+| Infrastructure team | operates | intranet-web | Ownership | Stated by the infrastructure team. Not in the model |
+| Digital services team | is accountable for | handbook | Ownership | Stated by the handbook author. Not in the model |
+
+: Relationship register for the Chapter 4 model {#tbl-ex-4-1}
+
+The last two rows are not relationships in the model, and that is deliberate. Ownership is a statement about accountability, and drawing it as an arrow would put it on the same diagram as data movement with the same line style. A reader would have no way to tell "operates" from "copies files to" except by reading each label. [Chapter 5](ch05.qmd) records ownership as metadata on the element instead, where a program can find it and a diagram does not have to carry it.
+
+The interpretation answers most of the reviewer's questions and makes the remainder visible. The model now says that the copy script initiates the transfer and writes into a shared folder whose path appears in the log. It says nothing about which account does the writing, because no evidence in the project folder identifies it. The register's evidence column shows that two invocations rest on records that omit the person, and that the staff relationship rests on no evidence at all. Those gaps are findings to send to the people who can close them. They are not defects in the model.
+
+## Views as selections {#sec-ch04-views}
+
+A view in LikeC4 is a query over the model. It does not contain elements. It contains rules, such as `include *`, which LikeC4 evaluates each time it draws the view. The [LikeC4 documentation on view predicates](https://likec4.dev/dsl/views/predicates/) lists the forms a rule can take. Three matter here.
+
+`include *` in a view without a scope selects the top-level elements and the relationships between them. In a view declared with `of handbook`, the same rule selects the handbook's children and every element outside the handbook that has a relationship with one of them. An explicit list such as `include author, handbook.build` selects exactly the named elements, together with any relationships among them. A predicate can also filter, as in `include handbook.* where tag is #generated`, which [Chapter 5](ch05.qmd) uses.
+
+Predicates are convenient because a view built from them stays current as the model grows. That is also their risk. A new element that satisfies the predicate appears in every view whose rules select it, and nobody who maintains those views is told. For a view whose purpose is "everything around the handbook" that may be exactly right. For a view prepared for a particular audience it may add clutter, or worse, it may add an element whose presence implies a dependency that the audience then relies on. An explicit list fails in the opposite way. It stays the same when the model grows, including when something the audience needs has been added.
+
+Neither style is safe by default. What makes a view safe is a stated purpose and an expected membership list, which turn a silent change into something you can detect. LikeC4 also creates one view you did not write. When a workspace has no view named `index`, it supplies a "Landscape view" with that id, which selects the top-level elements. You will see it in generated output and in the preview's list of views.
+
+## Example 4.2 Produce views for authors and the service desk {#ex-4-2}
+
+The problem is that two groups need different views of the same model. Handbook authors want to know what happens between editing a section file and staff seeing the change. The service desk's knowledge managers want to know what can change the pages their articles link to, since [Example 1.2](ch01.qmd#ex-1-2) showed that inserting a section breaks four of their links.
+
+The inputs are the model from [Example 4.1](#ex-4-1) and the two existing views, `context` and `handbookBuild`, which select with `include *`.
+
+The action begins by writing the two audience views with explicit lists. Each carries a comment that records its audience and the question it answers, which is the minimum a reviewer needs to judge whether the membership is right. This is `examples/ch04/views.c4`.
+
+```text
+// Chapter 4 workspace: views and their audiences (Example 4.2).
+// Broad views use predicates. Audience views list their members explicitly.
+
+views {
+  view context {
+    title 'Digital Services Handbook in context'
+    include *
+  }
+
+  view handbookBuild of handbook {
+    title 'Inside the Digital Services Handbook'
+    include *
+  }
+
+  // Audience: handbook authors.
+  // Question: what happens between editing a section file and staff seeing the change?
+  view authoring {
+    title 'Publishing a handbook change'
+    include
+      author,
+      handbook.sections,
+      handbook.build,
+      handbook.rendered,
+      handbook.publisher,
+      handbook.log,
+      handbook.site
+  }
+
+  // Audience: service desk knowledge managers.
+  // Question: what can change the pages our articles link to?
+  view serviceDeskLinks {
+    title 'Handbook pages the service desk links to'
+    include
+      serviceDesk,
+      staff,
+      handbook.site,
+      handbook.publisher
+  }
+}
+```
+
+Preview the workspace with `npx likec4 start ch04` and open "Publishing a handbook change". @fig-ch04-authoring shows what you should see. The handbook appears as a boundary around the containers even though the view does not name it. LikeC4 draws the parent of included elements so that their containment stays visible.
+
+![The authors' view. The handbook author runs the site build and the copy script and edits the section files. Inside the handbook boundary, the build reads the section files and writes to the rendered site folder, and the copy script reads that folder, appends to the publication log and copies files to the handbook website.](figures/ch04/authoring.png){#fig-ch04-authoring fig-alt="Diagram titled Publishing a handbook change. Handbook author at the top has arrows labelled runs to Site build and Copy script, and edits text in to Section files. Inside a dashed boundary labelled Digital Services Handbook, Site build reads Section files and writes HTML pages to Rendered site folder. Copy script reads files from Rendered site folder, appends a line to Publication log and copies files to Handbook website."}
+
+Record the expected membership of every view before changing anything. @tbl-ex-4-2 is the view register for this workspace, continuing the register begun in [Example 2.3](ch02.qmd#ex-2-3).
+
+| View | Audience and question | Selection | Expected members |
+|---|---|---|---|
+| `context` | Anyone new to the handbook. What is around it? | `include *` | author, staff, handbook, serviceDesk, survey |
+| `handbookBuild` | Digital services team. What is inside it? | `include *` of handbook | The eight containers and datastores, author, staff, serviceDesk, survey |
+| `authoring` | Handbook authors. How does a change reach staff? | Explicit | author, sections, build, rendered, publisher, log, site, with handbook drawn as boundary |
+| `serviceDeskLinks` | Service desk. What can change the pages we link to? | Explicit | serviceDesk, staff, site, publisher, with handbook drawn as boundary |
+
+: View register for the Chapter 4 workspace {#tbl-ex-4-2}
+
+Now change the model and see which views notice. The infrastructure team reports that intranet search indexes the handbook's pages. Work on a copy so that the companion files stay as published. From the `examples` folder, remove any earlier `scratch/ch04`, then copy the workspace.
+
+```text
+cp -r ch04 scratch/ch04
+```
+
+If the `scratch` folder from Chapter 3 no longer exists, create it first with `mkdir scratch`. Before adding anything, capture the current membership of every view as text. The `gen mermaid` command writes one Mermaid diagram file per view, and each file lists the view's nodes and edges in a form you can compare.
+
+```text
+npx likec4 gen mermaid scratch/ch04 -o scratch/before
+```
+
+Create `scratch/ch04/search.c4` in your editor with the new element and its relationship. LikeC4 merges every `.c4` file in a workspace, so a new file is the least disruptive way to add to a model.
+
+```text
+// Example 4.2: a new dependency added after the views were written.
+model {
+  search = external 'Intranet search' {
+    description 'Indexes intranet pages so that staff can search them'
+  }
+  search -> handbook.site 'indexes pages of'
+}
+```
+
+Validate the copy, generate the views again and compare the two sets of files. `git diff --no-index` compares two folders that need not be in a repository, and it behaves the same in PowerShell and in a Unix shell.
+
+```text
+npx likec4 validate scratch/ch04
+npx likec4 gen mermaid scratch/ch04 -o scratch/after
+git diff --no-index --stat scratch/before scratch/after
+```
+
+The expected result is that three files differ.
+
+```text
+ scratch/{before => after}/context.mmd       | 6 ++++--
+ scratch/{before => after}/handbookBuild.mmd | 6 ++++--
+ scratch/{before => after}/index.mmd         | 6 ++++--
+ 3 files changed, 12 insertions(+), 6 deletions(-)
+```
+
+Run the same command without `--stat` to see the lines. In `context.mmd` the new lines add an "Intranet search" node and an edge labelled "indexes pages of" pointing at the handbook. In `handbookBuild.mmd` the edge points at the handbook website, because that view shows the handbook's children. `authoring.mmd` and `serviceDeskLinks.mmd` are unchanged.
+
+The interpretation depends on the purpose column of @tbl-ex-4-2. The two broad views gained intranet search without anyone editing them. For the context view that is correct, since search is now part of the handbook's surroundings. The service desk view did not gain it, and for that audience the omission matters. Staff often reach a handbook page through search rather than through an article, and a renumbered section leaves a stale search result just as it leaves a stale link. The service desk view's question was "what can change the pages our articles link to?", and a search index that holds old addresses is part of the answer. Adding `search` to that view's list is a decision about the audience, which no predicate could have made. [Chapter 5](ch05.qmd) carries intranet search into the model and the view.
+
+The comparison is the check that turns a silent change into a visible one. Each change to the model should produce a membership difference that you can explain against the view register. A difference you cannot explain, or an absence you expected to see, means the view's purpose and its selection have drifted apart. [Chapter 6](ch06.qmd) replaces the Mermaid comparison with a script that compares a view with the model directly.
+
+## Ordered interactions and runtime placement {#sec-ch04-dynamic}
+
+The views so far are static. They show which relationships exist, not when they happen or where the programs run. LikeC4 provides two further kinds of view for those questions.
+
+A dynamic view lists steps in order. Each step names a source, a target and a label, using the same arrow syntax as a relationship, and LikeC4 numbers the steps when it draws them. The [documentation on dynamic views](https://likec4.dev/dsl/views/dynamic/) shows the syntax, including parallel blocks and reverse steps. It does not say whether a step must correspond to a relationship in the model. Testing with likec4 1.62.0 settles the matter for that release. A copy of the Chapter 4 workspace with an added step `staff -> handbook.publisher 'checks'`, which matches no relationship, validated without an error or a warning and drew the step. A dynamic view can therefore assert an interaction the model does not record. [Example 6.2](ch06.qmd#ex-6-2) shows how to find such steps with a script.
+
+A deployment view shows where things run. It draws from a separate deployment model, declared in a `deployment` block, which contains nodes of kinds you declare in the specification with `deploymentNode`. Inside a node, `instanceOf` places an element from the logical model on that node. The [documentation on the deployment model](https://likec4.dev/dsl/deployment/model/) covers nesting and naming. Relationships between instances need not be written again. The deployment view draws the logical relationships between the elements that the instances represent.
+
+The deployment model is the part of a LikeC4 workspace most likely to claim more than anyone knows. Nodes are easy to draw and each one asserts a fact about infrastructure. A build log records that a program ran and what it said. It does not record which machine served the result to whom, whether a load balancer or cache sits in between, or whether the destination path in the log is the machine that staff reach. A deployment view drawn from a log alone would turn a destination path into a hosting topology.
+
+## Example 4.3 Trace one recorded publication {#ex-4-3}
+
+The problem is to record what happened when the corrected out-of-hours wording was published, using only what the evidence shows, and to place each step on the machine where it ran. This publication is the one [Example 1.1](ch01.qmd#ex-1-1) traced backwards from the rendered page.
+
+The inputs are the timestamps in `_site`, which place the render on 12 June 2026, the third line of `publish.log`, which records a copy at 15:42:17 that afternoon to `\\intranet-web\sites\handbook`, and the copy script, which writes `publish.log` into the project folder on the machine where it runs. Chapter 1 established that the project folder is on one machine used by the digital services team. This example calls it the handbook author laptop.
+
+The action begins with a dynamic view. Each step is supported by a file. This is `examples/ch04/dynamic.c4`.
+
+```text
+// Chapter 4 workspace: the recorded publication of 12 June 2026 (Example 4.3).
+// Each step is supported by a file in the project folder. Steps that rest
+// only on inference are listed in the chapter, not drawn here.
+
+views {
+  dynamic view publication20260612 {
+    title 'Publication of 12 June 2026'
+    author -> handbook.build 'runs quarto render'
+    handbook.build -> handbook.sections 'reads'
+    handbook.build -> handbook.rendered 'writes HTML pages to'
+    author -> handbook.publisher 'runs'
+    handbook.publisher -> handbook.rendered 'reads files from'
+    handbook.publisher -> handbook.site 'copies files to'
+    handbook.publisher -> handbook.log 'appends a line to'
+  }
+}
+```
+
+Every step repeats a relationship from @tbl-ex-4-1. That is a choice, since LikeC4 would accept steps that do not, and it keeps the sequence within what the model already asserts. @fig-ch04-publication shows the result.
+
+![The publication of 12 June 2026 as a dynamic view. Seven numbered steps run from the author running the build, through the build reading section files and writing the rendered folder, to the copy script reading that folder, copying files to the website and appending to the log.](figures/ch04/publication.png){#fig-ch04-publication fig-alt="Dynamic view titled Publication of 12 June 2026, laid out left to right with numbered dashed arrows. 1 Handbook author runs quarto render on Site build. 2 Site build reads Section files. 3 Site build writes HTML pages to Rendered site folder. 4 Handbook author runs Copy script. 5 Copy script reads files from Rendered site folder. 6 Copy script copies files to Handbook website. 7 Copy script appends a line to Publication log."}
+
+The deployment model places the steps on machines. The specification in `examples/ch04/spec.c4` declares three node kinds, `environment`, `workstation` and `server`. This is `examples/ch04/deployment.c4`.
+
+```text
+// Chapter 4 workspace: where the publication ran (Example 4.3).
+// Only placements supported by the project folder or publish.log are drawn.
+
+deployment {
+  environment live 'Live' {
+    workstation authorLaptop 'Handbook author laptop' {
+      description 'Holds the project folder. publish.log is written here'
+      instanceOf handbook.sections
+      instanceOf handbook.build
+      instanceOf handbook.rendered
+      instanceOf handbook.publisher
+      instanceOf handbook.log
+    }
+    server intranetWeb 'intranet-web' {
+      description 'Destination share named in publish.log. Run by the infrastructure team. Not confirmed as the host that serves pages to staff'
+      instanceOf handbook.site
+    }
+  }
+}
+
+views {
+  deployment view publicationPlacement {
+    title 'Where the publication of 12 June 2026 ran'
+    include live.**
+  }
+}
+```
+
+The server node is titled with the name in the log, `intranet-web`, rather than a description such as "Intranet web server". A title is a claim, and this one claims only what the log shows. The description repeats the limit in words. The splitter and the Word manuscript are not placed anywhere, because the publication did not use them and nothing shows where the splitter last ran.
+
+Validate the workspace and open "Where the publication of 12 June 2026 ran" in the preview. @fig-ch04-placement shows the expected result. The relationships between instances come from the logical model and were not written in the deployment block.
+
+![The deployment view. Five instances sit inside the handbook author laptop node and the handbook website sits inside the intranet-web node. The only arrow that crosses between the two nodes is the copy script copying files to the website.](figures/ch04/placement.png){#fig-ch04-placement fig-alt="Deployment diagram with two dashed boxes. The larger, labelled Handbook author laptop, contains Site build, Copy script, Section files, Rendered site folder and Publication log, with arrows reads, writes HTML pages to, reads files from and appends a line to. The smaller box, labelled intranet-web, contains Handbook website. An arrow labelled copies files to runs from Copy script to Handbook website."}
+
+The expected result also includes what the views leave out. The outline for this chapter asked for uncertain deployment steps to be listed separately, and @tbl-ex-4-3 does so. Each row is something a reader might assume from the figures that the evidence does not support.
+
+| Step or placement | What the evidence shows | What is not established | Who could settle it |
+|---|---|---|---|
+| The build and copy ran on the author laptop | `publish.log` sits in the project folder that the copy script writes to | Whether the folder is synchronised to another machine where the script also runs | Digital services team |
+| The copy succeeded | A log line was written at 15:42:17 | Whether every file arrived. The line carries no status and does not show whether it was written before or after the copy | Copy script source, infrastructure team's share logs |
+| `intranet-web` serves pages to staff | The log names `\\intranet-web\sites\handbook` as the destination | Whether that host serves the pages or holds a share that another web server reads | Infrastructure team |
+| Staff received the new page | Nothing in the folder | Caching, proxy behaviour and when the old page stopped being served | Infrastructure team, a test from a staff device |
+| The feedback widget runs in staff browsers | `_includes/feedback.html` loads a script from the supplier | What the script sends to the supplier and from which network | Information governance lead, supplier documentation |
+
+: Uncertain steps in the publication of 12 June 2026 {#tbl-ex-4-3}
+
+The interpretation returns to the infrastructure reviewer. The model, the dynamic view and the deployment view together answer the original questions as far as the evidence allows. The handbook team's script pushes files from a laptop to a named share, and the transfer is recorded only by a line in a file on that laptop. The table answers the rest by saying who holds the missing evidence. The reviewer can now ask the right team the right question, and the next revision of the deployment model can replace a row of @tbl-ex-4-3 with a placement that someone has confirmed.
+
+The dynamic view is also a record in its own right. It describes one dated run, not the process in general, and its id carries the date. If a later publication follows a different path, add a second dynamic view rather than editing this one, so that the model keeps the history that [Chapter 10](ch10.qmd) will need when it connects published pages to their build records.
+
+## Troubleshooting {#sec-ch04-troubleshooting}
+
+| Symptom | Likely cause | Remedy |
+|---|---|---|
+| `Could not resolve reference` for an element in a view | The element id in the view does not match the model, or the element is nested and was named without its parent | Use the full path, such as `handbook.rendered` |
+| The diff lists no changes after adding `search.c4` | The new file was saved outside `scratch/ch04`, or `gen mermaid` was run on `ch04` instead of the copy | Check the file's folder and rerun both commands against `scratch/ch04` |
+| `scratch/ch04` contains a nested `ch04` folder | The copy ran when `scratch/ch04` already existed | Delete `scratch/ch04` and copy again |
+| `git` is not recognised | Git is not installed or not on the path | Install Git, or compare the two folders with your editor's compare feature |
+| A dynamic view draws a step that the model does not contain | LikeC4 1.62.0 accepts steps that match no relationship | Check each step against the relationship register, or use the script in [Example 6.2](ch06.qmd#ex-6-2) |
+| The deployment view is empty | The view's predicate names a node that does not exist, such as `prod.**` instead of `live.**` | Match the predicate to the environment id in `deployment.c4` |
+
+: Troubleshooting the Chapter 4 workspace {#tbl-ch04-troubleshooting}
+
+## What to check {#sec-ch04-check}
+
+You have completed this chapter when `npx likec4 validate ch04` reports a valid workspace and you hold three artefacts beside it. The relationship register classifies every relationship as data movement, invocation or reference, names its evidence, and keeps ownership outside the model. The view register gives each view an audience, a question and an expected membership list, and the Mermaid comparison after adding intranet search matches what that register predicts. The table of uncertain steps lists every placement in the deployment view that the evidence does not support, with the people who could confirm it. If someone asks what an arrow in the Fenmoor model claims, you should be able to read it as a sentence and say what supports it.

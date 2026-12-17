@@ -10,6 +10,8 @@
   block(above:1em,below:1em)[#if it.numbering != none {counter(heading).display("01") + h(10pt)}#it.body]
 }
 #show heading.where(level:2): it => block(above:1.5em,below:0.6em)[#text(15pt,fill:sea,weight:"bold",it.body)]
+// Let long tables continue onto the next page instead of overflowing it.
+#show figure: set block(breakable: true)
 #let part(body) = [#metadata(body)]
 #v(18%)
 #text(13pt,fill:sea,weight:"bold")[BOOK PROSPECTUS  /  DECEMBER 2026]

@@ -1,0 +1,39 @@
+// Chapter 4 workspace: views and their audiences (Example 4.2).
+// Broad views use predicates. Audience views list their members explicitly.
+
+views {
+  view context {
+    title 'Digital Services Handbook in context'
+    include *
+  }
+
+  view handbookBuild of handbook {
+    title 'Inside the Digital Services Handbook'
+    include *
+  }
+
+  // Audience: handbook authors.
+  // Question: what happens between editing a section file and staff seeing the change?
+  view authoring {
+    title 'Publishing a handbook change'
+    include
+      author,
+      handbook.sections,
+      handbook.build,
+      handbook.rendered,
+      handbook.publisher,
+      handbook.log,
+      handbook.site
+  }
+
+  // Audience: service desk knowledge managers.
+  // Question: what can change the pages our articles link to?
+  view serviceDeskLinks {
+    title 'Handbook pages the service desk links to'
+    include
+      serviceDesk,
+      staff,
+      handbook.site,
+      handbook.publisher
+  }
+}

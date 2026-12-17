@@ -26,6 +26,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -243,9 +278,13 @@ ul.task-list li input[type="checkbox"] {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#scope" id="toc-scope" class="nav-link active" data-scroll-target="#scope"><span class="header-section-number">7.1</span> Scope</a></li>
-  <li><a href="#planned-exercises" id="toc-planned-exercises" class="nav-link" data-scroll-target="#planned-exercises"><span class="header-section-number">7.2</span> Planned exercises</a></li>
-  <li><a href="#what-to-check" id="toc-what-to-check" class="nav-link" data-scroll-target="#what-to-check"><span class="header-section-number">7.3</span> What to check</a></li>
+  <li><a href="#sec-ch07-when" id="toc-sec-ch07-when" class="nav-link active" data-scroll-target="#sec-ch07-when"><span class="header-section-number">7.1</span> When a program should create the model</a></li>
+  <li><a href="#sec-ch07-contract" id="toc-sec-ch07-contract" class="nav-link" data-scroll-target="#sec-ch07-contract"><span class="header-section-number">7.2</span> The exchange contract</a></li>
+  <li><a href="#ex-7-1" id="toc-ex-7-1" class="nav-link" data-scroll-target="#ex-7-1"><span class="header-section-number">7.3</span> Example 7.1 Build a model in memory from approved records</a></li>
+  <li><a href="#ex-7-2" id="toc-ex-7-2" class="nav-link" data-scroll-target="#ex-7-2"><span class="header-section-number">7.4</span> Example 7.2 Generate source beside an authored notes file</a></li>
+  <li><a href="#ex-7-3" id="toc-ex-7-3" class="nav-link" data-scroll-target="#ex-7-3"><span class="header-section-number">7.5</span> Example 7.3 Reject an unresolved endpoint and reconcile by key</a></li>
+  <li><a href="#sec-ch07-troubleshooting" id="toc-sec-ch07-troubleshooting" class="nav-link" data-scroll-target="#sec-ch07-troubleshooting"><span class="header-section-number">7.6</span> Troubleshooting</a></li>
+  <li><a href="#sec-ch07-check" id="toc-sec-ch07-check" class="nav-link" data-scroll-target="#sec-ch07-check"><span class="header-section-number">7.7</span> What to check</a></li>
   </ul>
 </nav>
     </div>
@@ -272,20 +311,579 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p><strong>Chapter outline</strong> · When should a program create the model?</p>
-<section id="scope" class="level2" data-number="7.1">
-<h2 data-number="7.1" class="anchored" data-anchor-id="scope"><span class="header-section-number">7.1</span> Scope</h2>
-<p>Compare a TypeScript builder with emitting reviewable DSL files. Define a deterministic transformation from the register and an exchange contract for identifiers, endpoints, descriptions and provenance. Keep authored explanations in separate files that generation never writes, and discuss the limits of round trips.</p>
+<p>Fenmoor’s clinical systems team keeps a catalogue of the systems it supports. Each entry has a register key, a name, a description, a steward and an approval status, and the team updates it whenever a system is commissioned or retired. The handbook’s “Electronic patient record”, “Booking and referrals”, “Electronic prescribing” and “Pathology results” sections each describe one of these systems. The team would like the architecture model to show the same systems and the records that pass between them, and asks whether someone must type them into a <code>.c4</code> file and keep that file in step with the catalogue by hand.</p>
+<p>A program can do the typing. The harder questions are about trust. Which records may reach the model? What happens to a note that an architect wrote about a generated element when the program runs again? How does anyone know that a second run changed nothing, or exactly what it did change? This chapter answers them with a small, deterministic generator. It builds the catalogue model in memory, writes it as reviewable LikeC4 source beside a file of authored notes that the generator never touches, and reports what happened to every record by key.</p>
+<p>The chapter works in <code>examples/ch07</code> and uses the loader and TypeScript introduced in <a href="./ch06.html">Chapter 6</a>. The vocabulary comes from the <a href="./ch05.html#ex-5-2">Chapter 5 glossary</a>, which defines the relationship kind <code>sends</code> used here.</p>
+<section id="sec-ch07-when" class="level2" data-number="7.1">
+<h2 data-number="7.1" class="anchored" data-anchor-id="sec-ch07-when"><span class="header-section-number">7.1</span> When a program should create the model</h2>
+<p>Generation suits facts that already have an accountable home outside the model. The catalogue is maintained by the clinical systems team, has keys from a register and has an approval status. Copying it by hand would create a second record of the same facts with no owner, and the two would drift. Generating the model section from the catalogue keeps one source of truth and makes the model’s version of those facts a derived fact, in the sense of <a href="./ch01.html#ex-1-3">Chapter 1</a>, which any reviewer can reproduce.</p>
+<p>Generation suits judgement poorly. Why the laboratory feed matters, which interface agreement governs it and what the clinical safety officer said about it are asserted facts that a person must write. They belong in authored files that the generator reads around and never writes.</p>
+<p>LikeC4 offers two ways for a program to produce a model, and they suit different purposes. The model builder, imported from <code>likec4/model/builder</code>, assembles a model in memory. A program can then query it with the same methods as a loaded workspace, without any file being written. The LikeC4 source generator, imported from <code>likec4/generators/likec4</code>, turns a model built in memory into DSL text. The <a href="https://likec4.dev/tooling/model-api/builder/">LikeC4 documentation on the model builder</a> and on <a href="https://likec4.dev/tooling/code-generation/dsl/">generating DSL</a> describes both. The builder is enough for a check that runs and reports. Generated source is better whenever people must review what entered the model, because a change to a <code>.c4</code> file appears in a version control diff in the same form as any authored change.</p>
+<p>This chapter uses both. Writing the file is the step that changes something, so the generator runs as a dry run unless told otherwise, and writes only to one folder.</p>
 </section>
-<section id="planned-exercises" class="level2" data-number="7.2">
-<h2 data-number="7.2" class="anchored" data-anchor-id="planned-exercises"><span class="header-section-number">7.2</span> Planned exercises</h2>
-<p><strong>Example 7.1</strong> Build a model in memory from approved records.</p>
-<p><strong>Example 7.2</strong> Generate source beside an authored notes file and show that a second run changes nothing.</p>
-<p><strong>Example 7.3</strong> Reject an unresolved endpoint and report accepted, rejected, changed and unchanged records by key.</p>
+<section id="sec-ch07-contract" class="level2" data-number="7.2">
+<h2 data-number="7.2" class="anchored" data-anchor-id="sec-ch07-contract"><span class="header-section-number">7.2</span> The exchange contract</h2>
+<p>Before a program turns a record into model source, the record must meet an agreed contract. The contract is the boundary between the catalogue’s owners and the model’s owners. It says what fields a record must have, which values are allowed, and what happens to a record that fails.</p>
+<p>Fenmoor’s contract is in <code>examples/scripts/catalogue/contract.ts</code>. It decides one of three outcomes for every record. An accepted record reaches the model. An excluded record is valid but not approved, so it stays out without being an error. A rejected record breaks the contract and blocks the run. Every record receives exactly one outcome, which is what lets the final report account for all of them.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/catalogue/contract.ts</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co">// The exchange contract for the Fenmoor clinical systems catalogue (Chapter 7).</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">// It states what a record must contain before a program may turn it into</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co">// model source, and records a decision for every record it is given.</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="co">// Fenmoor Community Health is fictional.</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> ElementRecord <span class="op">=</span> {</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  key<span class="op">:</span> <span class="dt">string</span> <span class="co">// durable register key, e.g. FEN-APP-0003. Never reused</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  id<span class="op">:</span> <span class="dt">string</span> <span class="co">// LikeC4 identifier, e.g. epr. May change. The key may not</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  kind<span class="op">:</span> <span class="dt">string</span> <span class="co">// 'system' or 'external'</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  title<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  description<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  steward<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>  status<span class="op">:</span> <span class="dt">string</span> <span class="co">// only 'approved' records reach the model</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> RelationshipRecord <span class="op">=</span> {</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>  key<span class="op">:</span> <span class="dt">string</span> <span class="co">// e.g. FEN-REL-0001</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>  from<span class="op">:</span> <span class="dt">string</span> <span class="co">// element key, not identifier, so that a rename cannot break it</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>  to<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>  kind<span class="op">:</span> <span class="dt">string</span> <span class="co">// a relationship kind from the Fenmoor glossary</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>  title<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>  status<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Catalogue <span class="op">=</span> {</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>  source<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>  sourceRevision<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>  elements<span class="op">:</span> ElementRecord[]</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>  relationships<span class="op">:</span> RelationshipRecord[]</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Decision <span class="op">=</span> <span class="st">'accepted'</span> <span class="op">|</span> <span class="st">'rejected'</span> <span class="op">|</span> <span class="st">'excluded'</span></span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Outcome <span class="op">=</span> { key<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> decision<span class="op">:</span> Decision<span class="op">;</span> reason<span class="op">?:</span> <span class="dt">string</span> }</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> elementKinds <span class="op">=</span> <span class="kw">new</span> <span class="bu">Set</span>([<span class="st">'system'</span><span class="op">,</span> <span class="st">'external'</span>])</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> relationshipKinds <span class="op">=</span> <span class="kw">new</span> <span class="bu">Set</span>([<span class="st">'sends'</span>])</span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> elementKey <span class="op">=</span> <span class="ss">/</span><span class="sc">^</span><span class="ss">FEN-</span><span class="sc">(</span><span class="ss">APP</span><span class="sc">|</span><span class="ss">SUP</span><span class="sc">)</span><span class="ss">-</span><span class="sc">\d{4}$</span><span class="ss">/</span></span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> relationshipKey <span class="op">=</span> <span class="ss">/</span><span class="sc">^</span><span class="ss">FEN-REL-</span><span class="sc">\d{4}$</span><span class="ss">/</span></span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> identifier <span class="op">=</span> <span class="ss">/</span><span class="sc">^[a-z][A-Za-z0-9]*$</span><span class="ss">/</span></span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a><span class="co">// Check every record against the contract. The result holds the records that</span></span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a><span class="co">// may be built and one outcome per record, so that nothing disappears silently.</span></span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">function</span> <span class="fu">checkCatalogue</span>(catalogue<span class="op">:</span> Catalogue) {</span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> outcomes<span class="op">:</span> Outcome[] <span class="op">=</span> []</span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> elements<span class="op">:</span> ElementRecord[] <span class="op">=</span> []</span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> relationships<span class="op">:</span> RelationshipRecord[] <span class="op">=</span> []</span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> seenKeys <span class="op">=</span> <span class="kw">new</span> <span class="bu">Set</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">&gt;</span>()</span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> seenIds <span class="op">=</span> <span class="kw">new</span> <span class="bu">Set</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">&gt;</span>()</span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> reject <span class="op">=</span> (key<span class="op">:</span> <span class="dt">string</span><span class="op">,</span> reason<span class="op">:</span> <span class="dt">string</span>) <span class="kw">=&gt;</span> outcomes<span class="op">.</span><span class="fu">push</span>({ key<span class="op">,</span> decision<span class="op">:</span> <span class="st">'rejected'</span><span class="op">,</span> reason })</span>
+<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> record <span class="kw">of</span> catalogue<span class="op">.</span><span class="at">elements</span>) {</span>
+<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="op">!</span>elementKey<span class="op">.</span><span class="fu">test</span>(record<span class="op">.</span><span class="at">key</span>)) <span class="fu">reject</span>(record<span class="op">.</span><span class="at">key</span><span class="op">,</span> <span class="st">'key does not match FEN-APP-nnnn or FEN-SUP-nnnn'</span>)</span>
+<span id="cb1-55"><a href="#cb1-55" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> (seenKeys<span class="op">.</span><span class="fu">has</span>(record<span class="op">.</span><span class="at">key</span>)) <span class="fu">reject</span>(record<span class="op">.</span><span class="at">key</span><span class="op">,</span> <span class="st">'duplicate key'</span>)</span>
+<span id="cb1-56"><a href="#cb1-56" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> (<span class="op">!</span>identifier<span class="op">.</span><span class="fu">test</span>(record<span class="op">.</span><span class="at">id</span>)) <span class="fu">reject</span>(record<span class="op">.</span><span class="at">key</span><span class="op">,</span> <span class="vs">`identifier </span><span class="sc">${</span>record<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs"> is not a valid LikeC4 name`</span>)</span>
+<span id="cb1-57"><a href="#cb1-57" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> (seenIds<span class="op">.</span><span class="fu">has</span>(record<span class="op">.</span><span class="at">id</span>)) <span class="fu">reject</span>(record<span class="op">.</span><span class="at">key</span><span class="op">,</span> <span class="vs">`identifier </span><span class="sc">${</span>record<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs"> is already used`</span>)</span>
+<span id="cb1-58"><a href="#cb1-58" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> (<span class="op">!</span>elementKinds<span class="op">.</span><span class="fu">has</span>(record<span class="op">.</span><span class="at">kind</span>)) <span class="fu">reject</span>(record<span class="op">.</span><span class="at">key</span><span class="op">,</span> <span class="vs">`kind </span><span class="sc">${</span>record<span class="op">.</span><span class="at">kind</span><span class="sc">}</span><span class="vs"> is not allowed`</span>)</span>
+<span id="cb1-59"><a href="#cb1-59" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> (record<span class="op">.</span><span class="at">title</span><span class="op">.</span><span class="fu">trim</span>() <span class="op">===</span> <span class="st">''</span>) <span class="fu">reject</span>(record<span class="op">.</span><span class="at">key</span><span class="op">,</span> <span class="st">'title is empty'</span>)</span>
+<span id="cb1-60"><a href="#cb1-60" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> (record<span class="op">.</span><span class="at">status</span> <span class="op">!==</span> <span class="st">'approved'</span>) outcomes<span class="op">.</span><span class="fu">push</span>({ key<span class="op">:</span> record<span class="op">.</span><span class="at">key</span><span class="op">,</span> decision<span class="op">:</span> <span class="st">'excluded'</span><span class="op">,</span> reason<span class="op">:</span> <span class="vs">`status is </span><span class="sc">${</span>record<span class="op">.</span><span class="at">status</span><span class="sc">}</span><span class="vs">`</span> })</span>
+<span id="cb1-61"><a href="#cb1-61" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> {</span>
+<span id="cb1-62"><a href="#cb1-62" aria-hidden="true" tabindex="-1"></a>      elements<span class="op">.</span><span class="fu">push</span>(record)</span>
+<span id="cb1-63"><a href="#cb1-63" aria-hidden="true" tabindex="-1"></a>      outcomes<span class="op">.</span><span class="fu">push</span>({ key<span class="op">:</span> record<span class="op">.</span><span class="at">key</span><span class="op">,</span> decision<span class="op">:</span> <span class="st">'accepted'</span> })</span>
+<span id="cb1-64"><a href="#cb1-64" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb1-65"><a href="#cb1-65" aria-hidden="true" tabindex="-1"></a>    seenKeys<span class="op">.</span><span class="fu">add</span>(record<span class="op">.</span><span class="at">key</span>)</span>
+<span id="cb1-66"><a href="#cb1-66" aria-hidden="true" tabindex="-1"></a>    seenIds<span class="op">.</span><span class="fu">add</span>(record<span class="op">.</span><span class="at">id</span>)</span>
+<span id="cb1-67"><a href="#cb1-67" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb1-68"><a href="#cb1-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-69"><a href="#cb1-69" aria-hidden="true" tabindex="-1"></a>  <span class="co">// An approved relationship must join two accepted elements. A relationship</span></span>
+<span id="cb1-70"><a href="#cb1-70" aria-hidden="true" tabindex="-1"></a>  <span class="co">// to a draft or missing element would otherwise point at nothing. A draft</span></span>
+<span id="cb1-71"><a href="#cb1-71" aria-hidden="true" tabindex="-1"></a>  <span class="co">// relationship is excluded before its endpoints are checked, because it</span></span>
+<span id="cb1-72"><a href="#cb1-72" aria-hidden="true" tabindex="-1"></a>  <span class="co">// may name a system that has not been catalogued yet.</span></span>
+<span id="cb1-73"><a href="#cb1-73" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> accepted <span class="op">=</span> <span class="kw">new</span> <span class="bu">Set</span>(elements<span class="op">.</span><span class="fu">map</span>(record <span class="kw">=&gt;</span> record<span class="op">.</span><span class="at">key</span>))</span>
+<span id="cb1-74"><a href="#cb1-74" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> record <span class="kw">of</span> catalogue<span class="op">.</span><span class="at">relationships</span>) {</span>
+<span id="cb1-75"><a href="#cb1-75" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="op">!</span>relationshipKey<span class="op">.</span><span class="fu">test</span>(record<span class="op">.</span><span class="at">key</span>)) <span class="fu">reject</span>(record<span class="op">.</span><span class="at">key</span><span class="op">,</span> <span class="st">'key does not match FEN-REL-nnnn'</span>)</span>
+<span id="cb1-76"><a href="#cb1-76" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> (seenKeys<span class="op">.</span><span class="fu">has</span>(record<span class="op">.</span><span class="at">key</span>)) <span class="fu">reject</span>(record<span class="op">.</span><span class="at">key</span><span class="op">,</span> <span class="st">'duplicate key'</span>)</span>
+<span id="cb1-77"><a href="#cb1-77" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> (<span class="op">!</span>relationshipKinds<span class="op">.</span><span class="fu">has</span>(record<span class="op">.</span><span class="at">kind</span>)) <span class="fu">reject</span>(record<span class="op">.</span><span class="at">key</span><span class="op">,</span> <span class="vs">`relationship kind </span><span class="sc">${</span>record<span class="op">.</span><span class="at">kind</span><span class="sc">}</span><span class="vs"> is not allowed`</span>)</span>
+<span id="cb1-78"><a href="#cb1-78" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> (record<span class="op">.</span><span class="at">status</span> <span class="op">!==</span> <span class="st">'approved'</span>) outcomes<span class="op">.</span><span class="fu">push</span>({ key<span class="op">:</span> record<span class="op">.</span><span class="at">key</span><span class="op">,</span> decision<span class="op">:</span> <span class="st">'excluded'</span><span class="op">,</span> reason<span class="op">:</span> <span class="vs">`status is </span><span class="sc">${</span>record<span class="op">.</span><span class="at">status</span><span class="sc">}</span><span class="vs">`</span> })</span>
+<span id="cb1-79"><a href="#cb1-79" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> (<span class="op">!</span>accepted<span class="op">.</span><span class="fu">has</span>(record<span class="op">.</span><span class="at">from</span>)) <span class="fu">reject</span>(record<span class="op">.</span><span class="at">key</span><span class="op">,</span> <span class="vs">`unresolved endpoint </span><span class="sc">${</span>record<span class="op">.</span><span class="at">from</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb1-80"><a href="#cb1-80" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> (<span class="op">!</span>accepted<span class="op">.</span><span class="fu">has</span>(record<span class="op">.</span><span class="at">to</span>)) <span class="fu">reject</span>(record<span class="op">.</span><span class="at">key</span><span class="op">,</span> <span class="vs">`unresolved endpoint </span><span class="sc">${</span>record<span class="op">.</span><span class="at">to</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb1-81"><a href="#cb1-81" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> {</span>
+<span id="cb1-82"><a href="#cb1-82" aria-hidden="true" tabindex="-1"></a>      relationships<span class="op">.</span><span class="fu">push</span>(record)</span>
+<span id="cb1-83"><a href="#cb1-83" aria-hidden="true" tabindex="-1"></a>      outcomes<span class="op">.</span><span class="fu">push</span>({ key<span class="op">:</span> record<span class="op">.</span><span class="at">key</span><span class="op">,</span> decision<span class="op">:</span> <span class="st">'accepted'</span> })</span>
+<span id="cb1-84"><a href="#cb1-84" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb1-85"><a href="#cb1-85" aria-hidden="true" tabindex="-1"></a>    seenKeys<span class="op">.</span><span class="fu">add</span>(record<span class="op">.</span><span class="at">key</span>)</span>
+<span id="cb1-86"><a href="#cb1-86" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb1-87"><a href="#cb1-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-88"><a href="#cb1-88" aria-hidden="true" tabindex="-1"></a>  <span class="co">// Sort by key so that output order never depends on the order of the file.</span></span>
+<span id="cb1-89"><a href="#cb1-89" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> byKey <span class="op">=</span> (a<span class="op">:</span> { key<span class="op">:</span> <span class="dt">string</span> }<span class="op">,</span> b<span class="op">:</span> { key<span class="op">:</span> <span class="dt">string</span> }) <span class="kw">=&gt;</span> a<span class="op">.</span><span class="at">key</span><span class="op">.</span><span class="fu">localeCompare</span>(b<span class="op">.</span><span class="at">key</span>)</span>
+<span id="cb1-90"><a href="#cb1-90" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> { elements<span class="op">:</span> elements<span class="op">.</span><span class="fu">sort</span>(byKey)<span class="op">,</span> relationships<span class="op">:</span> relationships<span class="op">.</span><span class="fu">sort</span>(byKey)<span class="op">,</span> outcomes<span class="op">:</span> outcomes<span class="op">.</span><span class="fu">sort</span>(byKey) }</span>
+<span id="cb1-91"><a href="#cb1-91" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Three decisions in the contract are worth defending, since another organisation might decide differently.</p>
+<p>Relationships name their endpoints by register key, not by LikeC4 identifier. The identifier <code>epr</code> is a modelling choice that could change. <code>FEN-APP-0003</code> is the catalogue’s own name for the system and never changes. A relationship record that names keys survives a rename on the model side.</p>
+<p>A draft relationship is excluded before its endpoints are checked. A draft may legitimately name a system that has not been catalogued yet, and rejecting it would block the whole run over something nobody has approved. An approved relationship to a missing or draft system is a genuine fault and is rejected.</p>
+<p>The output is sorted by key. The order of records in the catalogue file depends on how the export was made, and a generator whose output followed that order would report a change whenever the export was reordered.</p>
+<p>The records themselves are in <code>examples/ch07/records/catalogue.json</code>. Like everything about Fenmoor, the catalogue is fictional.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"$comment"</span><span class="fu">:</span> <span class="st">"Fenmoor clinical systems catalogue extract (fictional). Exchange contract: see scripts/catalogue/contract.ts."</span><span class="fu">,</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"Clinical systems catalogue"</span><span class="fu">,</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"sourceRevision"</span><span class="fu">:</span> <span class="st">"2026-12-10"</span><span class="fu">,</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"elements"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"FEN-APP-0003"</span><span class="fu">,</span> <span class="dt">"id"</span><span class="fu">:</span> <span class="st">"epr"</span><span class="fu">,</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"system"</span><span class="fu">,</span> <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"Electronic patient record"</span><span class="fu">,</span> <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"Main record of care for community patients"</span><span class="fu">,</span> <span class="dt">"steward"</span><span class="fu">:</span> <span class="st">"Clinical systems team"</span><span class="fu">,</span> <span class="dt">"status"</span><span class="fu">:</span> <span class="st">"approved"</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"FEN-APP-0011"</span><span class="fu">,</span> <span class="dt">"id"</span><span class="fu">:</span> <span class="st">"booking"</span><span class="fu">,</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"system"</span><span class="fu">,</span> <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"Booking and referrals"</span><span class="fu">,</span> <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"Appointments and referrals between Fenmoor services"</span><span class="fu">,</span> <span class="dt">"steward"</span><span class="fu">:</span> <span class="st">"Clinical systems team"</span><span class="fu">,</span> <span class="dt">"status"</span><span class="fu">:</span> <span class="st">"approved"</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"FEN-APP-0014"</span><span class="fu">,</span> <span class="dt">"id"</span><span class="fu">:</span> <span class="st">"eprescribing"</span><span class="fu">,</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"system"</span><span class="fu">,</span> <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"Electronic prescribing"</span><span class="fu">,</span> <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"Prescribing and medicines administration records"</span><span class="fu">,</span> <span class="dt">"steward"</span><span class="fu">:</span> <span class="st">"Medicines management team"</span><span class="fu">,</span> <span class="dt">"status"</span><span class="fu">:</span> <span class="st">"approved"</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"FEN-APP-0021"</span><span class="fu">,</span> <span class="dt">"id"</span><span class="fu">:</span> <span class="st">"results"</span><span class="fu">,</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"system"</span><span class="fu">,</span> <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"Pathology results viewer"</span><span class="fu">,</span> <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"Shows laboratory results to community clinicians"</span><span class="fu">,</span> <span class="dt">"steward"</span><span class="fu">:</span> <span class="st">"Clinical systems team"</span><span class="fu">,</span> <span class="dt">"status"</span><span class="fu">:</span> <span class="st">"approved"</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"FEN-APP-0052"</span><span class="fu">,</span> <span class="dt">"id"</span><span class="fu">:</span> <span class="st">"portal"</span><span class="fu">,</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"system"</span><span class="fu">,</span> <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"Patient portal"</span><span class="fu">,</span> <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"Proposed online access for patients"</span><span class="fu">,</span> <span class="dt">"steward"</span><span class="fu">:</span> <span class="st">"Digital services team"</span><span class="fu">,</span> <span class="dt">"status"</span><span class="fu">:</span> <span class="st">"draft"</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"FEN-SUP-0007"</span><span class="fu">,</span> <span class="dt">"id"</span><span class="fu">:</span> <span class="st">"lab"</span><span class="fu">,</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"external"</span><span class="fu">,</span> <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"Acute trust laboratory system"</span><span class="fu">,</span> <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"Laboratory system run by the neighbouring acute trust"</span><span class="fu">,</span> <span class="dt">"steward"</span><span class="fu">:</span> <span class="st">"Clinical systems team"</span><span class="fu">,</span> <span class="dt">"status"</span><span class="fu">:</span> <span class="st">"approved"</span> <span class="fu">}</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"relationships"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"FEN-REL-0001"</span><span class="fu">,</span> <span class="dt">"from"</span><span class="fu">:</span> <span class="st">"FEN-APP-0011"</span><span class="fu">,</span> <span class="dt">"to"</span><span class="fu">:</span> <span class="st">"FEN-APP-0003"</span><span class="fu">,</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"sends"</span><span class="fu">,</span> <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"sends referral outcomes to"</span><span class="fu">,</span> <span class="dt">"status"</span><span class="fu">:</span> <span class="st">"approved"</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"FEN-REL-0002"</span><span class="fu">,</span> <span class="dt">"from"</span><span class="fu">:</span> <span class="st">"FEN-APP-0014"</span><span class="fu">,</span> <span class="dt">"to"</span><span class="fu">:</span> <span class="st">"FEN-APP-0003"</span><span class="fu">,</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"sends"</span><span class="fu">,</span> <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"sends medication records to"</span><span class="fu">,</span> <span class="dt">"status"</span><span class="fu">:</span> <span class="st">"approved"</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"FEN-REL-0003"</span><span class="fu">,</span> <span class="dt">"from"</span><span class="fu">:</span> <span class="st">"FEN-SUP-0007"</span><span class="fu">,</span> <span class="dt">"to"</span><span class="fu">:</span> <span class="st">"FEN-APP-0021"</span><span class="fu">,</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"sends"</span><span class="fu">,</span> <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"sends test results to"</span><span class="fu">,</span> <span class="dt">"status"</span><span class="fu">:</span> <span class="st">"approved"</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"FEN-REL-0004"</span><span class="fu">,</span> <span class="dt">"from"</span><span class="fu">:</span> <span class="st">"FEN-APP-0021"</span><span class="fu">,</span> <span class="dt">"to"</span><span class="fu">:</span> <span class="st">"FEN-APP-0003"</span><span class="fu">,</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"sends"</span><span class="fu">,</span> <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"files reports in"</span><span class="fu">,</span> <span class="dt">"status"</span><span class="fu">:</span> <span class="st">"approved"</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"key"</span><span class="fu">:</span> <span class="st">"FEN-REL-0005"</span><span class="fu">,</span> <span class="dt">"from"</span><span class="fu">:</span> <span class="st">"FEN-APP-0003"</span><span class="fu">,</span> <span class="dt">"to"</span><span class="fu">:</span> <span class="st">"FEN-APP-0014"</span><span class="fu">,</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"sends"</span><span class="fu">,</span> <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"sends allergy records to"</span><span class="fu">,</span> <span class="dt">"status"</span><span class="fu">:</span> <span class="st">"approved"</span> <span class="fu">}</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
-<section id="what-to-check" class="level2" data-number="7.3">
-<h2 data-number="7.3" class="anchored" data-anchor-id="what-to-check"><span class="header-section-number">7.3</span> What to check</h2>
-<p>A second run produces no unexplained differences, a human note survives regeneration and every record is accounted for.</p>
+<section id="ex-7-1" class="level2" data-number="7.3">
+<h2 data-number="7.3" class="anchored" data-anchor-id="ex-7-1"><span class="header-section-number">7.3</span> Example 7.1 Build a model in memory from approved records</h2>
+<p>The problem is to see the catalogue as a LikeC4 model before committing to any file, so that the contract and the mapping can be checked on their own.</p>
+<p>The inputs are the catalogue records and the builder module in <code>examples/scripts/catalogue/build.ts</code>. The module declares the vocabulary the catalogue needs, two element kinds and one relationship kind, with the external kind’s colour stated explicitly. It then adds one element per accepted element record and one relationship per accepted relationship record.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/catalogue/build.ts</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Turns checked catalogue records into a LikeC4 model in memory, using the</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">// Builder from the likec4 package. Nothing is written to disk here.</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { Builder } <span class="im">from</span> <span class="st">'likec4/model/builder'</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> <span class="im">type</span> { ElementRecord<span class="op">,</span> RelationshipRecord } <span class="im">from</span> <span class="st">'./contract.ts'</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co">// The vocabulary repeats the Fenmoor glossary (ch05/glossary.md). The colour</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co">// is declared so that every tool draws external systems alike.</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> specification <span class="op">=</span> Builder<span class="op">.</span><span class="fu">specification</span>({</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>  elements<span class="op">:</span> {</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    system<span class="op">:</span> {}<span class="op">,</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    external<span class="op">:</span> { style<span class="op">:</span> { color<span class="op">:</span> <span class="st">'muted'</span> } }<span class="op">,</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>  }<span class="op">,</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>  relationships<span class="op">:</span> {</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    sends<span class="op">:</span> {}<span class="op">,</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>  }<span class="op">,</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>  metadataKeys<span class="op">:</span> [<span class="st">'key'</span><span class="op">,</span> <span class="st">'steward'</span><span class="op">,</span> <span class="st">'source'</span><span class="op">,</span> <span class="st">'sourceRevision'</span>]<span class="op">,</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="co">// revisions maps each element key to the source revision in which its record</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="co">// last changed (see generate-catalogue.ts).</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">function</span> <span class="fu">buildCatalogue</span>(</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>  elements<span class="op">:</span> ElementRecord[]<span class="op">,</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>  relationships<span class="op">:</span> RelationshipRecord[]<span class="op">,</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>  source<span class="op">:</span> <span class="dt">string</span><span class="op">,</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>  revisions<span class="op">:</span> <span class="bu">Map</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">string</span><span class="op">&gt;,</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>) {</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> idOf <span class="op">=</span> <span class="kw">new</span> <span class="bu">Map</span>(elements<span class="op">.</span><span class="fu">map</span>(record <span class="kw">=&gt;</span> [record<span class="op">.</span><span class="at">key</span><span class="op">,</span> record<span class="op">.</span><span class="at">id</span>]))</span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> specification<span class="op">.</span><span class="fu">model</span>((helpers<span class="op">,</span> add) <span class="kw">=&gt;</span> {</span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>    <span class="co">// The typed builder checks identifiers that are written in the code.</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Catalogue identifiers arrive at run time, so the helpers are used</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>    <span class="co">// through a looser type here. checkCatalogue has already checked them.</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> { system<span class="op">,</span> external<span class="op">,</span> rel } <span class="op">=</span> helpers <span class="im">as</span> <span class="dt">unknown</span> <span class="im">as</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="st">'system'</span> <span class="op">|</span> <span class="st">'external'</span> <span class="op">|</span> <span class="st">'rel'</span><span class="op">,</span> Loose<span class="op">&gt;</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> addAll <span class="op">=</span> add <span class="im">as</span> <span class="dt">unknown</span> <span class="im">as</span> Loose</span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fu">addAll</span>(</span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>      <span class="op">...</span>elements<span class="op">.</span><span class="fu">map</span>(record <span class="kw">=&gt;</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>        (record<span class="op">.</span><span class="at">kind</span> <span class="op">===</span> <span class="st">'external'</span> <span class="op">?</span> external <span class="op">:</span> system)(record<span class="op">.</span><span class="at">id</span><span class="op">,</span> {</span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>          title<span class="op">:</span> record<span class="op">.</span><span class="at">title</span><span class="op">,</span></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>          description<span class="op">:</span> record<span class="op">.</span><span class="at">description</span><span class="op">,</span></span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>          metadata<span class="op">:</span> {</span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>            key<span class="op">:</span> record<span class="op">.</span><span class="at">key</span><span class="op">,</span></span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>            steward<span class="op">:</span> record<span class="op">.</span><span class="at">steward</span><span class="op">,</span></span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>            source<span class="op">,</span></span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>            sourceRevision<span class="op">:</span> revisions<span class="op">.</span><span class="fu">get</span>(record<span class="op">.</span><span class="at">key</span>) <span class="op">??</span> <span class="st">'unknown'</span><span class="op">,</span></span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>          }<span class="op">,</span></span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a>        })<span class="op">,</span></span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a>      )<span class="op">,</span></span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a>      <span class="op">...</span>relationships<span class="op">.</span><span class="fu">map</span>(record <span class="kw">=&gt;</span></span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a>        <span class="fu">rel</span>(idOf<span class="op">.</span><span class="fu">get</span>(record<span class="op">.</span><span class="at">from</span>)<span class="op">,</span> idOf<span class="op">.</span><span class="fu">get</span>(record<span class="op">.</span><span class="at">to</span>)<span class="op">,</span> {</span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a>          kind<span class="op">:</span> record<span class="op">.</span><span class="at">kind</span><span class="op">,</span></span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a>          title<span class="op">:</span> record<span class="op">.</span><span class="at">title</span><span class="op">,</span></span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>          metadata<span class="op">:</span> { key<span class="op">:</span> record<span class="op">.</span><span class="at">key</span> }<span class="op">,</span></span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>        })<span class="op">,</span></span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a>      )<span class="op">,</span></span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a><span class="kw">type</span> Loose <span class="op">=</span> (<span class="op">...</span>args<span class="op">:</span> <span class="dt">any</span>[]) <span class="kw">=&gt;</span> <span class="dt">any</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The builder’s helpers are written for models whose identifiers appear in the program text. Their types check, for example, that a relationship refers to an element that the same code declared. Catalogue identifiers arrive while the program runs, so those checks cannot apply. The module states this in a comment and uses the helpers through a looser type in that one place. The contract has already checked the identifiers by then, so nothing goes unchecked. It is checked in a different place.</p>
+<p>The action is to run <code>examples/scripts/build-catalogue.ts</code>, which applies the contract, builds the model and queries it. It writes nothing.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/build-catalogue.ts</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Example 7.1. Checks the approved catalogue records, builds a model in</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">// memory and queries it. Writes nothing.</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co">// Usage:  node scripts/build-catalogue.ts [records.json]</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co">// Exit:   0 when every record is accepted or excluded, 1 if any is rejected.</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { readFileSync } <span class="im">from</span> <span class="st">'node:fs'</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { checkCatalogue<span class="op">,</span> <span class="kw">type</span> Catalogue } <span class="im">from</span> <span class="st">'./catalogue/contract.ts'</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { buildCatalogue } <span class="im">from</span> <span class="st">'./catalogue/build.ts'</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> recordsPath <span class="op">=</span> <span class="bu">process</span><span class="op">.</span><span class="at">argv</span>[<span class="dv">2</span>] <span class="op">??</span> <span class="st">'ch07/records/catalogue.json'</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> catalogue<span class="op">:</span> Catalogue <span class="op">=</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">parse</span>(<span class="fu">readFileSync</span>(recordsPath<span class="op">,</span> <span class="st">'utf8'</span>))</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> { elements<span class="op">,</span> relationships<span class="op">,</span> outcomes } <span class="op">=</span> <span class="fu">checkCatalogue</span>(catalogue)</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> outcome <span class="kw">of</span> outcomes) {</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`</span><span class="sc">${</span>outcome<span class="op">.</span><span class="at">key</span><span class="sc">}\t${</span>outcome<span class="op">.</span><span class="at">decision</span><span class="sc">}${</span>outcome<span class="op">.</span><span class="at">reason</span> <span class="op">?</span> <span class="vs">`</span><span class="sc">\t${</span>outcome<span class="op">.</span><span class="at">reason</span><span class="sc">}</span><span class="vs">`</span> <span class="op">:</span> <span class="st">''</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="co">// In memory every element carries the extract's revision. Only the generator</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="co">// in Example 7.2 tracks the revision in which each record last changed.</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> revisions <span class="op">=</span> <span class="kw">new</span> <span class="bu">Map</span>(elements<span class="op">.</span><span class="fu">map</span>(record <span class="kw">=&gt;</span> [record<span class="op">.</span><span class="at">key</span><span class="op">,</span> catalogue<span class="op">.</span><span class="at">sourceRevision</span>]))</span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> model <span class="op">=</span> <span class="fu">buildCatalogue</span>(elements<span class="op">,</span> relationships<span class="op">,</span> catalogue<span class="op">.</span><span class="at">source</span><span class="op">,</span> revisions)<span class="op">.</span><span class="fu">toLikeC4Model</span>()</span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`</span><span class="sc">\n</span><span class="vs">Model built in memory from </span><span class="sc">${</span>recordsPath<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> element <span class="kw">of</span> model<span class="op">.</span><span class="fu">elements</span>()) {</span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> outgoing <span class="op">=</span> [<span class="op">...</span>element<span class="op">.</span><span class="fu">outgoing</span>()]<span class="op">.</span><span class="fu">map</span>(r <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>r<span class="op">.</span><span class="at">title</span><span class="sc">}</span><span class="vs"> </span><span class="sc">${</span>r<span class="op">.</span><span class="at">target</span><span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`  </span><span class="sc">${</span>element<span class="op">.</span><span class="at">id</span><span class="sc">}</span><span class="vs"> (</span><span class="sc">${</span>element<span class="op">.</span><span class="at">kind</span><span class="sc">}</span><span class="vs">) </span><span class="sc">${</span>element<span class="op">.</span><span class="at">title</span><span class="sc">}${</span>outgoing<span class="op">.</span><span class="at">length</span> <span class="op">?</span> <span class="vs">`: </span><span class="sc">${</span>outgoing<span class="op">.</span><span class="fu">join</span>(<span class="st">'; '</span>)<span class="sc">}</span><span class="vs">`</span> <span class="op">:</span> <span class="st">''</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (outcomes<span class="op">.</span><span class="fu">some</span>(outcome <span class="kw">=&gt;</span> outcome<span class="op">.</span><span class="at">decision</span> <span class="op">===</span> <span class="st">'rejected'</span>)) <span class="bu">process</span><span class="op">.</span><span class="at">exitCode</span> <span class="op">=</span> <span class="dv">1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code>node scripts/build-catalogue.ts ch07/records/catalogue.json</code></pre>
+<p>The expected result is one line per record, then the model as built.</p>
+<pre class="text"><code>FEN-APP-0003    accepted
+FEN-APP-0011    accepted
+FEN-APP-0014    accepted
+FEN-APP-0021    accepted
+FEN-APP-0052    excluded    status is draft
+FEN-REL-0001    accepted
+FEN-REL-0002    accepted
+FEN-REL-0003    accepted
+FEN-REL-0004    accepted
+FEN-REL-0005    accepted
+FEN-SUP-0007    accepted
+
+Model built in memory from ch07/records/catalogue.json
+  epr (system) Electronic patient record: sends allergy records to eprescribing
+  booking (system) Booking and referrals: sends referral outcomes to epr
+  eprescribing (system) Electronic prescribing: sends medication records to epr
+  results (system) Pathology results viewer: files reports in epr
+  lab (external) Acute trust laboratory system: sends test results to results</code></pre>
+<p>The interpretation starts with what is absent. The patient portal record is excluded because its status is draft, and the report says so instead of leaving it out silently. Every relationship joins two accepted elements and every element shows its outgoing relationships, so the mapping from keys to identifiers worked. The model in memory answers queries exactly as a loaded workspace would, because <code>toLikeC4Model()</code> produces the same kind of model object used in Chapter 6. For a check that runs in a pipeline and reports, this would be enough. Nobody has reviewed anything yet, though, because nothing has been written down.</p>
+</section>
+<section id="ex-7-2" class="level2" data-number="7.4">
+<h2 data-number="7.4" class="anchored" data-anchor-id="ex-7-2"><span class="header-section-number">7.4</span> Example 7.2 Generate source beside an authored notes file</h2>
+<p>The problem is to write the catalogue model as LikeC4 source that people can review, to keep architects’ notes about the generated elements in a file the generator never writes, and to show that running the generator again on the same records changes nothing.</p>
+<p>The inputs are the catalogue records and the generator script <code>examples/scripts/generate-catalogue.ts</code>. The workspace <code>examples/ch07</code> has three parts. <code>generated/</code> holds the generated source and a manifest. <code>notes.c4</code> and <code>views.c4</code> are authored.</p>
+<pre class="text"><code>examples/ch07/
+├── records/
+│   └── catalogue.json        input, owned by the clinical systems team
+├── generated/
+│   ├── catalogue.c4          written only by the generator
+│   └── manifest.json         written only by the generator
+├── notes.c4                  authored, never written by the generator
+└── views.c4                  authored</code></pre>
+<p>The generator is the longest script in the book so far. Read it in the order it runs.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode typescript code-with-copy"><code class="sourceCode typescript"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co">// scripts/generate-catalogue.ts</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Examples 7.2 and 7.3. Generates LikeC4 source for the clinical systems</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co">// catalogue and reports what happened to every record, by key.</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co">//</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="co">// Usage:  node scripts/generate-catalogue.ts &lt;records.json&gt; &lt;workspace&gt; [--write]</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="co">//         Without --write the run is a dry run and changes no file.</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="co">// Writes: &lt;workspace&gt;/generated/catalogue.c4 and &lt;workspace&gt;/generated/manifest.json</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="co">//         Never touches any other file in the workspace.</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="co">// Exit:   0 on success, 1 if any record is rejected (nothing is written).</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { createHash } <span class="im">from</span> <span class="st">'node:crypto'</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { existsSync<span class="op">,</span> mkdirSync<span class="op">,</span> readFileSync<span class="op">,</span> writeFileSync } <span class="im">from</span> <span class="st">'node:fs'</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { join } <span class="im">from</span> <span class="st">'node:path'</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { LikeC4 } <span class="im">from</span> <span class="st">'likec4'</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { generate } <span class="im">from</span> <span class="st">'likec4/generators/likec4'</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { checkCatalogue<span class="op">,</span> <span class="kw">type</span> Catalogue } <span class="im">from</span> <span class="st">'./catalogue/contract.ts'</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { buildCatalogue } <span class="im">from</span> <span class="st">'./catalogue/build.ts'</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> args <span class="op">=</span> <span class="bu">process</span><span class="op">.</span><span class="at">argv</span><span class="op">.</span><span class="fu">slice</span>(<span class="dv">2</span>)</span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> write <span class="op">=</span> args<span class="op">.</span><span class="fu">includes</span>(<span class="st">'--write'</span>)</span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> [recordsPath <span class="op">=</span> <span class="st">'ch07/records/catalogue.json'</span><span class="op">,</span> workspace <span class="op">=</span> <span class="st">'ch07'</span>] <span class="op">=</span> args<span class="op">.</span><span class="fu">filter</span>(a <span class="kw">=&gt;</span> a <span class="op">!==</span> <span class="st">'--write'</span>)</span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> catalogue<span class="op">:</span> Catalogue <span class="op">=</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">parse</span>(<span class="fu">readFileSync</span>(recordsPath<span class="op">,</span> <span class="st">'utf8'</span>))</span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> { elements<span class="op">,</span> relationships<span class="op">,</span> outcomes } <span class="op">=</span> <span class="fu">checkCatalogue</span>(catalogue)</span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a><span class="co">// The manifest from the previous run records a fingerprint of each accepted</span></span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a><span class="co">// record and the source revision in which that record last changed.</span></span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a><span class="kw">type</span> Manifest <span class="op">=</span> { source<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> records<span class="op">:</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> { hash<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> sourceRevision<span class="op">:</span> <span class="dt">string</span> }<span class="op">&gt;</span> }</span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> outDir <span class="op">=</span> <span class="fu">join</span>(workspace<span class="op">,</span> <span class="st">'generated'</span>)</span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> manifestPath <span class="op">=</span> <span class="fu">join</span>(outDir<span class="op">,</span> <span class="st">'manifest.json'</span>)</span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> sourcePath <span class="op">=</span> <span class="fu">join</span>(outDir<span class="op">,</span> <span class="st">'catalogue.c4'</span>)</span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> previous<span class="op">:</span> Manifest <span class="op">=</span> <span class="fu">existsSync</span>(manifestPath)</span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>  <span class="op">?</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">parse</span>(<span class="fu">readFileSync</span>(manifestPath<span class="op">,</span> <span class="st">'utf8'</span>))</span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>  <span class="op">:</span> { source<span class="op">:</span> catalogue<span class="op">.</span><span class="at">source</span><span class="op">,</span> records<span class="op">:</span> {} }</span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a><span class="co">// Fingerprint a record from its fields in a fixed order, so that reordering</span></span>
+<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a><span class="co">// the fields in the JSON file does not count as a change.</span></span>
+<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">fingerprint</span>(record<span class="op">:</span> <span class="dt">object</span>)<span class="op">:</span> <span class="dt">string</span> {</span>
+<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> entries <span class="op">=</span> <span class="bu">Object</span><span class="op">.</span><span class="fu">entries</span>(record)<span class="op">.</span><span class="fu">sort</span>(([a]<span class="op">,</span> [b]) <span class="kw">=&gt;</span> a<span class="op">.</span><span class="fu">localeCompare</span>(b))</span>
+<span id="cb8-40"><a href="#cb8-40" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> <span class="fu">createHash</span>(<span class="st">'sha256'</span>)<span class="op">.</span><span class="fu">update</span>(<span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(entries))<span class="op">.</span><span class="fu">digest</span>(<span class="st">'hex'</span>)<span class="op">.</span><span class="fu">slice</span>(<span class="dv">0</span><span class="op">,</span> <span class="dv">16</span>)</span>
+<span id="cb8-41"><a href="#cb8-41" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> next<span class="op">:</span> Manifest <span class="op">=</span> { source<span class="op">:</span> catalogue<span class="op">.</span><span class="at">source</span><span class="op">,</span> records<span class="op">:</span> {} }</span>
+<span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> change <span class="op">=</span> <span class="kw">new</span> <span class="bu">Map</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">string</span><span class="op">&gt;</span>() <span class="co">// key -&gt; new, changed or unchanged</span></span>
+<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> record <span class="kw">of</span> [<span class="op">...</span>elements<span class="op">,</span> <span class="op">...</span>relationships]) {</span>
+<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> hash <span class="op">=</span> <span class="fu">fingerprint</span>(record)</span>
+<span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> before <span class="op">=</span> previous<span class="op">.</span><span class="at">records</span>[record<span class="op">.</span><span class="at">key</span>]</span>
+<span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> status <span class="op">=</span> before <span class="op">===</span> <span class="kw">undefined</span> <span class="op">?</span> <span class="st">'new'</span> <span class="op">:</span> before<span class="op">.</span><span class="at">hash</span> <span class="op">===</span> hash <span class="op">?</span> <span class="st">'unchanged'</span> <span class="op">:</span> <span class="st">'changed'</span></span>
+<span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a>  change<span class="op">.</span><span class="fu">set</span>(record<span class="op">.</span><span class="at">key</span><span class="op">,</span> status)</span>
+<span id="cb8-50"><a href="#cb8-50" aria-hidden="true" tabindex="-1"></a>  <span class="co">// An unchanged record keeps the revision in which it last changed, so a new</span></span>
+<span id="cb8-51"><a href="#cb8-51" aria-hidden="true" tabindex="-1"></a>  <span class="co">// extract does not make every element look different.</span></span>
+<span id="cb8-52"><a href="#cb8-52" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> sourceRevision <span class="op">=</span> status <span class="op">===</span> <span class="st">'unchanged'</span> <span class="op">?</span> before<span class="op">.</span><span class="at">sourceRevision</span> <span class="op">:</span> catalogue<span class="op">.</span><span class="at">sourceRevision</span></span>
+<span id="cb8-53"><a href="#cb8-53" aria-hidden="true" tabindex="-1"></a>  next<span class="op">.</span><span class="at">records</span>[record<span class="op">.</span><span class="at">key</span>] <span class="op">=</span> { hash<span class="op">,</span> sourceRevision }</span>
+<span id="cb8-54"><a href="#cb8-54" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-55"><a href="#cb8-55" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> removed <span class="op">=</span> <span class="bu">Object</span><span class="op">.</span><span class="fu">keys</span>(previous<span class="op">.</span><span class="at">records</span>)<span class="op">.</span><span class="fu">filter</span>(key <span class="kw">=&gt;</span> <span class="op">!</span>(key <span class="kw">in</span> next<span class="op">.</span><span class="at">records</span>))<span class="op">.</span><span class="fu">sort</span>()</span>
+<span id="cb8-56"><a href="#cb8-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-57"><a href="#cb8-57" aria-hidden="true" tabindex="-1"></a><span class="co">// Report every record by key.</span></span>
+<span id="cb8-58"><a href="#cb8-58" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Records: </span><span class="sc">${</span>recordsPath<span class="sc">}</span><span class="vs"> (revision </span><span class="sc">${</span>catalogue<span class="op">.</span><span class="at">sourceRevision</span><span class="sc">}</span><span class="vs">)`</span>)</span>
+<span id="cb8-59"><a href="#cb8-59" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> outcome <span class="kw">of</span> outcomes) {</span>
+<span id="cb8-60"><a href="#cb8-60" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> detail <span class="op">=</span> outcome<span class="op">.</span><span class="at">decision</span> <span class="op">===</span> <span class="st">'accepted'</span> <span class="op">?</span> change<span class="op">.</span><span class="fu">get</span>(outcome<span class="op">.</span><span class="at">key</span>) <span class="op">:</span> outcome<span class="op">.</span><span class="at">reason</span></span>
+<span id="cb8-61"><a href="#cb8-61" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`  </span><span class="sc">${</span>outcome<span class="op">.</span><span class="at">key</span><span class="sc">}\t${</span>outcome<span class="op">.</span><span class="at">decision</span><span class="sc">}\t${</span>detail<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb8-62"><a href="#cb8-62" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-63"><a href="#cb8-63" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (<span class="kw">const</span> key <span class="kw">of</span> removed) <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`  </span><span class="sc">${</span>key<span class="sc">}\t</span><span class="vs">removed</span><span class="sc">\t</span><span class="vs">no longer in the accepted records`</span>)</span>
+<span id="cb8-64"><a href="#cb8-64" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> count <span class="op">=</span> (decision<span class="op">:</span> <span class="dt">string</span>) <span class="kw">=&gt;</span> outcomes<span class="op">.</span><span class="fu">filter</span>(o <span class="kw">=&gt;</span> o<span class="op">.</span><span class="at">decision</span> <span class="op">===</span> decision)<span class="op">.</span><span class="at">length</span></span>
+<span id="cb8-65"><a href="#cb8-65" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> countChange <span class="op">=</span> (status<span class="op">:</span> <span class="dt">string</span>) <span class="kw">=&gt;</span> [<span class="op">...</span>change<span class="op">.</span><span class="fu">values</span>()]<span class="op">.</span><span class="fu">filter</span>(v <span class="kw">=&gt;</span> v <span class="op">===</span> status)<span class="op">.</span><span class="at">length</span></span>
+<span id="cb8-66"><a href="#cb8-66" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(</span>
+<span id="cb8-67"><a href="#cb8-67" aria-hidden="true" tabindex="-1"></a>  <span class="vs">`Accepted </span><span class="sc">${</span><span class="fu">count</span>(<span class="st">'accepted'</span>)<span class="sc">}</span><span class="vs"> (new </span><span class="sc">${</span><span class="fu">countChange</span>(<span class="st">'new'</span>)<span class="sc">}</span><span class="vs">, changed </span><span class="sc">${</span><span class="fu">countChange</span>(<span class="st">'changed'</span>)<span class="sc">}</span><span class="vs">, `</span> <span class="op">+</span></span>
+<span id="cb8-68"><a href="#cb8-68" aria-hidden="true" tabindex="-1"></a>    <span class="vs">`unchanged </span><span class="sc">${</span><span class="fu">countChange</span>(<span class="st">'unchanged'</span>)<span class="sc">}</span><span class="vs">), rejected </span><span class="sc">${</span><span class="fu">count</span>(<span class="st">'rejected'</span>)<span class="sc">}</span><span class="vs">, `</span> <span class="op">+</span></span>
+<span id="cb8-69"><a href="#cb8-69" aria-hidden="true" tabindex="-1"></a>    <span class="vs">`excluded </span><span class="sc">${</span><span class="fu">count</span>(<span class="st">'excluded'</span>)<span class="sc">}</span><span class="vs">, removed </span><span class="sc">${</span>removed<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs">, records in file </span><span class="sc">${</span>outcomes<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs">`</span><span class="op">,</span></span>
+<span id="cb8-70"><a href="#cb8-70" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-71"><a href="#cb8-71" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-72"><a href="#cb8-72" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">count</span>(<span class="st">'rejected'</span>) <span class="op">&gt;</span> <span class="dv">0</span>) {</span>
+<span id="cb8-73"><a href="#cb8-73" aria-hidden="true" tabindex="-1"></a>  <span class="co">// A partial model would look complete to its readers. Write nothing.</span></span>
+<span id="cb8-74"><a href="#cb8-74" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">error</span>(<span class="st">'Rejected records must be corrected at source. Nothing was written.'</span>)</span>
+<span id="cb8-75"><a href="#cb8-75" aria-hidden="true" tabindex="-1"></a>  <span class="bu">process</span><span class="op">.</span><span class="fu">exit</span>(<span class="dv">1</span>)</span>
+<span id="cb8-76"><a href="#cb8-76" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-77"><a href="#cb8-77" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-78"><a href="#cb8-78" aria-hidden="true" tabindex="-1"></a><span class="co">// Element revisions come from the new manifest.</span></span>
+<span id="cb8-79"><a href="#cb8-79" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> revisions <span class="op">=</span> <span class="kw">new</span> <span class="bu">Map</span>(<span class="bu">Object</span><span class="op">.</span><span class="fu">entries</span>(next<span class="op">.</span><span class="at">records</span>)<span class="op">.</span><span class="fu">map</span>(([key<span class="op">,</span> r]) <span class="kw">=&gt;</span> [key<span class="op">,</span> r<span class="op">.</span><span class="at">sourceRevision</span>]))</span>
+<span id="cb8-80"><a href="#cb8-80" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> builder <span class="op">=</span> <span class="fu">buildCatalogue</span>(elements<span class="op">,</span> relationships<span class="op">,</span> catalogue<span class="op">.</span><span class="at">source</span><span class="op">,</span> revisions)</span>
+<span id="cb8-81"><a href="#cb8-81" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> header <span class="op">=</span> [</span>
+<span id="cb8-82"><a href="#cb8-82" aria-hidden="true" tabindex="-1"></a>  <span class="st">'// GENERATED by scripts/generate-catalogue.ts from the clinical systems catalogue.'</span><span class="op">,</span></span>
+<span id="cb8-83"><a href="#cb8-83" aria-hidden="true" tabindex="-1"></a>  <span class="st">'// Do not edit. Put authored notes in notes.c4 beside the generated folder.'</span><span class="op">,</span></span>
+<span id="cb8-84"><a href="#cb8-84" aria-hidden="true" tabindex="-1"></a>  <span class="st">'// Fenmoor Community Health is fictional.'</span><span class="op">,</span></span>
+<span id="cb8-85"><a href="#cb8-85" aria-hidden="true" tabindex="-1"></a>  <span class="st">''</span><span class="op">,</span></span>
+<span id="cb8-86"><a href="#cb8-86" aria-hidden="true" tabindex="-1"></a>]<span class="op">.</span><span class="fu">join</span>(<span class="st">'</span><span class="sc">\n</span><span class="st">'</span>)</span>
+<span id="cb8-87"><a href="#cb8-87" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> generated <span class="op">=</span> header <span class="op">+</span> <span class="fu">generate</span>(builder<span class="op">.</span><span class="fu">build</span>()) <span class="op">+</span> <span class="st">'</span><span class="sc">\n</span><span class="st">'</span></span>
+<span id="cb8-88"><a href="#cb8-88" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-89"><a href="#cb8-89" aria-hidden="true" tabindex="-1"></a><span class="co">// Load the generated text on its own before writing it. A generator fault</span></span>
+<span id="cb8-90"><a href="#cb8-90" aria-hidden="true" tabindex="-1"></a><span class="co">// is caught here rather than in the next person's validation run. The</span></span>
+<span id="cb8-91"><a href="#cb8-91" aria-hidden="true" tabindex="-1"></a><span class="co">// LikeC4 formatter is then applied so that 'likec4 format --check' accepts</span></span>
+<span id="cb8-92"><a href="#cb8-92" aria-hidden="true" tabindex="-1"></a><span class="co">// the file and a later formatting run cannot change it.</span></span>
+<span id="cb8-93"><a href="#cb8-93" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> check <span class="op">=</span> <span class="cf">await</span> LikeC4<span class="op">.</span><span class="fu">fromSource</span>(generated<span class="op">,</span> { printErrors<span class="op">:</span> <span class="kw">false</span> })</span>
+<span id="cb8-94"><a href="#cb8-94" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (check<span class="op">.</span><span class="fu">hasErrors</span>()) {</span>
+<span id="cb8-95"><a href="#cb8-95" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> error <span class="kw">of</span> check<span class="op">.</span><span class="fu">getErrors</span>()) <span class="bu">console</span><span class="op">.</span><span class="fu">error</span>(<span class="vs">`generated line </span><span class="sc">${</span>error<span class="op">.</span><span class="at">line</span> <span class="op">+</span> <span class="dv">1</span><span class="sc">}</span><span class="vs">: </span><span class="sc">${</span>error<span class="op">.</span><span class="at">message</span><span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb8-96"><a href="#cb8-96" aria-hidden="true" tabindex="-1"></a>  <span class="cf">await</span> check<span class="op">.</span><span class="fu">dispose</span>()</span>
+<span id="cb8-97"><a href="#cb8-97" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">error</span>(<span class="st">'The generated source is invalid. Nothing was written.'</span>)</span>
+<span id="cb8-98"><a href="#cb8-98" aria-hidden="true" tabindex="-1"></a>  <span class="bu">process</span><span class="op">.</span><span class="fu">exit</span>(<span class="dv">1</span>)</span>
+<span id="cb8-99"><a href="#cb8-99" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-100"><a href="#cb8-100" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> text <span class="op">=</span> [<span class="op">...</span>(<span class="cf">await</span> check<span class="op">.</span><span class="fu">format</span>())<span class="op">.</span><span class="fu">values</span>()][<span class="dv">0</span>] <span class="op">??</span> generated</span>
+<span id="cb8-101"><a href="#cb8-101" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> check<span class="op">.</span><span class="fu">dispose</span>()</span>
+<span id="cb8-102"><a href="#cb8-102" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> manifestText <span class="op">=</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(next<span class="op">,</span> <span class="kw">null</span><span class="op">,</span> <span class="dv">2</span>) <span class="op">+</span> <span class="st">'</span><span class="sc">\n</span><span class="st">'</span></span>
+<span id="cb8-103"><a href="#cb8-103" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-104"><a href="#cb8-104" aria-hidden="true" tabindex="-1"></a><span class="co">// Git on Windows may check text files out with CRLF line endings. Compare</span></span>
+<span id="cb8-105"><a href="#cb8-105" aria-hidden="true" tabindex="-1"></a><span class="co">// with line endings normalised so that a checkout alone is never a change.</span></span>
+<span id="cb8-106"><a href="#cb8-106" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> normalise <span class="op">=</span> (text<span class="op">:</span> <span class="dt">string</span>) <span class="kw">=&gt;</span> text<span class="op">.</span><span class="fu">replace</span>(<span class="ss">/</span><span class="sc">\r\n</span><span class="ss">/g</span><span class="op">,</span> <span class="st">'</span><span class="sc">\n</span><span class="st">'</span>)</span>
+<span id="cb8-107"><a href="#cb8-107" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> same <span class="op">=</span> (path<span class="op">:</span> <span class="dt">string</span><span class="op">,</span> content<span class="op">:</span> <span class="dt">string</span>) <span class="kw">=&gt;</span></span>
+<span id="cb8-108"><a href="#cb8-108" aria-hidden="true" tabindex="-1"></a>  <span class="fu">existsSync</span>(path) <span class="op">&amp;&amp;</span> <span class="fu">normalise</span>(<span class="fu">readFileSync</span>(path<span class="op">,</span> <span class="st">'utf8'</span>)) <span class="op">===</span> content</span>
+<span id="cb8-109"><a href="#cb8-109" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> pending <span class="op">=</span> [</span>
+<span id="cb8-110"><a href="#cb8-110" aria-hidden="true" tabindex="-1"></a>  <span class="op">...</span>(<span class="fu">same</span>(sourcePath<span class="op">,</span> text) <span class="op">?</span> [] <span class="op">:</span> [sourcePath])<span class="op">,</span></span>
+<span id="cb8-111"><a href="#cb8-111" aria-hidden="true" tabindex="-1"></a>  <span class="op">...</span>(<span class="fu">same</span>(manifestPath<span class="op">,</span> manifestText) <span class="op">?</span> [] <span class="op">:</span> [manifestPath])<span class="op">,</span></span>
+<span id="cb8-112"><a href="#cb8-112" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb8-113"><a href="#cb8-113" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-114"><a href="#cb8-114" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (pending<span class="op">.</span><span class="at">length</span> <span class="op">===</span> <span class="dv">0</span>) {</span>
+<span id="cb8-115"><a href="#cb8-115" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="st">'Generated files are already up to date. Nothing to write.'</span>)</span>
+<span id="cb8-116"><a href="#cb8-116" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> <span class="cf">if</span> (<span class="op">!</span>write) {</span>
+<span id="cb8-117"><a href="#cb8-117" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Dry run. Would write: </span><span class="sc">${</span>pending<span class="op">.</span><span class="fu">join</span>(<span class="st">', '</span>)<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb8-118"><a href="#cb8-118" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb8-119"><a href="#cb8-119" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mkdirSync</span>(outDir<span class="op">,</span> { recursive<span class="op">:</span> <span class="kw">true</span> })</span>
+<span id="cb8-120"><a href="#cb8-120" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (pending<span class="op">.</span><span class="fu">includes</span>(sourcePath)) <span class="fu">writeFileSync</span>(sourcePath<span class="op">,</span> text)</span>
+<span id="cb8-121"><a href="#cb8-121" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (pending<span class="op">.</span><span class="fu">includes</span>(manifestPath)) <span class="fu">writeFileSync</span>(manifestPath<span class="op">,</span> manifestText)</span>
+<span id="cb8-122"><a href="#cb8-122" aria-hidden="true" tabindex="-1"></a>  <span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`Wrote: </span><span class="sc">${</span>pending<span class="op">.</span><span class="fu">join</span>(<span class="st">', '</span>)<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb8-123"><a href="#cb8-123" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The script reads the records and applies the contract. It reads the manifest from the previous run, if there is one, and compares a fingerprint of each accepted record with the fingerprint stored there. The fingerprint is a short hash of the record’s fields in a fixed order, so it changes only when the record’s content changes. The comparison classifies each accepted record as new, changed or unchanged, and any key in the old manifest that is no longer accepted is reported as removed.</p>
+<p>The manifest also stores, for each key, the catalogue revision in which that record last changed. That value becomes the element’s <code>sourceRevision</code> metadata. The obvious alternative, writing the current extract’s revision on every element, would make every element appear changed whenever a new extract arrived, and a reviewer could no longer see which systems had actually changed.</p>
+<p>If any record is rejected the script stops and writes nothing. A partial model looks complete to its readers, which is worse than an out-of-date one that says it is out of date. Otherwise it builds the model, generates the text and puts a header above it saying that the file is generated. The header carries no date or time, since a timestamp would make every run produce a different file.</p>
+<p>Before writing, the script loads the generated text as a workspace of its own and refuses to continue if it has errors. Testing for this book found that LikeC4’s generator writes the colour <code>tomato</code> for a tag declared without a colour, and that the result fails validation. The catalogue declares no tags, yet the check costs little and catches that class of fault at the moment it is introduced. The script then applies LikeC4’s own formatter. The generator’s raw output contains lines of trailing spaces that <code>npx likec4 format --check</code> reports, and formatting the text before comparison means that a later formatting run cannot change the file.</p>
+<p>Finally it compares the text with what is on disk and writes only the files that differ, and only when <code>--write</code> is given. The comparison ignores Windows line endings, because Git on Windows can check out text files with them, and a checkout alone must never look like a change. <code>examples/.gitattributes</code> asks Git to keep LF endings for these files.</p>
+<p>The authored notes are in <code>examples/ch07/notes.c4</code>. An <code>extend</code> block adds metadata, tags or links to an element declared elsewhere, as the <a href="https://likec4.dev/dsl/extend/">LikeC4 documentation on extending the model</a> describes. The note is the sort of asserted fact the catalogue does not hold.</p>
+<pre class="text"><code>// Chapter 7 workspace: authored notes about generated elements.
+// The generator never writes this file. Each extend block adds to an element
+// that generated/catalogue.c4 declares. If the generator stops declaring the
+// element, validation fails here, which shows that the note needs attention.
+
+model {
+  extend epr {
+    metadata {
+      note 'Discharge summaries to GP practices are not yet in the catalogue'
+    }
+  }
+}</code></pre>
+<p>The action begins with a fresh workspace, so that you see a first generation without disturbing the published files. From the <code>examples</code> folder, create <code>scratch/ch07-fresh</code>, copy the two authored files into it and run the generator without <code>--write</code>.</p>
+<pre class="text"><code>mkdir scratch/ch07-fresh
+cp ch07/notes.c4 scratch/ch07-fresh/
+cp ch07/views.c4 scratch/ch07-fresh/
+node scripts/generate-catalogue.ts ch07/records/catalogue.json scratch/ch07-fresh</code></pre>
+<p>The expected result is a report in which every accepted record is new, followed by the files the run would write. LikeC4 also prints a warning on the error stream that no documents were found in a workspace. It comes from the check of the generated text, which is loaded without a folder, and can be ignored.</p>
+<pre class="text"><code>Records: ch07/records/catalogue.json (revision 2026-12-10)
+  FEN-APP-0003  accepted    new
+  FEN-APP-0011  accepted    new
+  FEN-APP-0014  accepted    new
+  FEN-APP-0021  accepted    new
+  FEN-APP-0052  excluded    status is draft
+  FEN-REL-0001  accepted    new
+  FEN-REL-0002  accepted    new
+  FEN-REL-0003  accepted    new
+  FEN-REL-0004  accepted    new
+  FEN-REL-0005  accepted    new
+  FEN-SUP-0007  accepted    new
+Accepted 10 (new 10, changed 0, unchanged 0), rejected 0, excluded 1, removed 0, records in file 11
+Dry run. Would write: scratch/ch07-fresh/generated/catalogue.c4, scratch/ch07-fresh/generated/manifest.json</code></pre>
+<p>Confirm that the dry run wrote nothing. <code>scratch/ch07-fresh</code> should still hold only the two files you copied. Then run the generator with <code>--write</code>, validate the workspace and run the generator a second time.</p>
+<pre class="text"><code>node scripts/generate-catalogue.ts ch07/records/catalogue.json scratch/ch07-fresh --write
+npx likec4 validate scratch/ch07-fresh
+node scripts/generate-catalogue.ts ch07/records/catalogue.json scratch/ch07-fresh --write</code></pre>
+<p>The first command ends <code>Wrote:</code> with both file paths. Validation reports <code>✓ Valid (3 files)</code>, which means the generated source and the authored notes and views fit together. The second run reports every accepted record as unchanged and ends as follows.</p>
+<pre class="text"><code>Accepted 10 (new 0, changed 0, unchanged 10), rejected 0, excluded 1, removed 0, records in file 11
+Generated files are already up to date. Nothing to write.</code></pre>
+<p>Compare your generated folder with the one in the companion repository.</p>
+<pre class="text"><code>git diff --no-index --exit-code ch07/generated scratch/ch07-fresh/generated</code></pre>
+<p>The expected result is no output and exit code 0. Your run produced byte for byte the files that the book’s run produced. The beginning of the generated source shows its form. The full file is <code>examples/ch07/generated/catalogue.c4</code>.</p>
+<pre class="text"><code>// GENERATED by scripts/generate-catalogue.ts from the clinical systems catalogue.
+// Do not edit. Put authored notes in notes.c4 beside the generated folder.
+// Fenmoor Community Health is fictional.
+specification {
+  element system
+  element external {
+    style {
+      color muted
+    }
+  }
+
+  relationship sends
+}
+
+model {
+  epr = system 'Electronic patient record' {
+    description '
+      Main record of care for community patients
+    '
+    metadata {
+      key 'FEN-APP-0003'
+      steward 'Clinical systems team'
+      source 'Clinical systems catalogue'
+      sourceRevision '2026-12-10'
+    }
+  }
+
+  booking = system 'Booking and referrals' {</code></pre>
+<p>Preview the workspace with <code>npx likec4 start ch07</code> and open “Clinical systems catalogue”. <a href="#fig-ch07-catalogue" class="quarto-xref">Figure&nbsp;<span>7.1</span></a> shows the expected drawing. The view is authored in <code>views.c4</code> and selects with <code>include *</code>, so it will show any system the catalogue adds.</p>
+<div id="fig-ch07-catalogue" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Diagram laid out left to right. Booking and referrals points to Electronic patient record with sends referral outcomes to. Acute trust laboratory system, shown in grey as external, points to Pathology results viewer with sends test results to, which points to Electronic patient record with files reports in. Electronic patient record and Electronic prescribing point to each other with sends allergy records to and sends medication records to.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-ch07-catalogue-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/ch07/catalogue.png" class="img-fluid figure-img" alt="Diagram laid out left to right. Booking and referrals points to Electronic patient record with sends referral outcomes to. Acute trust laboratory system, shown in grey as external, points to Pathology results viewer with sends test results to, which points to Electronic patient record with files reports in. Electronic patient record and Electronic prescribing point to each other with sends allergy records to and sends medication records to.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ch07-catalogue-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.1: The clinical systems catalogue as generated. The acute trust laboratory system sends test results to the pathology results viewer, which files reports in the electronic patient record. Booking and referrals sends referral outcomes to the record. The record and electronic prescribing send allergy and medication records to each other.
+</figcaption>
+</figure>
+</div>
+<p>The interpretation turns on the second run. “Nothing to write” is the evidence that generation is deterministic for these records. It is also the condition that makes generation safe to automate, since any later difference must come from a change in the records or in the generator and can be traced to one of them. The note in <code>notes.c4</code> was read on every run and written on none.</p>
+</section>
+<section id="ex-7-3" class="level2" data-number="7.5">
+<h2 data-number="7.5" class="anchored" data-anchor-id="ex-7-3"><span class="header-section-number">7.5</span> Example 7.3 Reject an unresolved endpoint and reconcile by key</h2>
+<p>The problem is a new extract from the catalogue that contains one ordinary change and one fault. The team needs to see both, and needs the model to stay as it was until the fault is resolved at source.</p>
+<p>The input is <code>examples/fixtures/ch07-records/catalogue.json</code>, a test fixture made from the catalogue with two deliberate changes, recorded in its <code>$comment</code> field. Booking and referrals has a new title. A new approved relationship, <code>FEN-REL-0006</code>, says that the electronic patient record sends discharge summaries to <code>FEN-APP-0099</code>, a GP practice system that is not in the catalogue.</p>
+<p>The action is to copy the published workspace to <code>scratch/ch07</code> with <code>cp -r ch07 scratch/ch07</code> and run the generator on the fixture as a dry run.</p>
+<pre class="text"><code>node scripts/generate-catalogue.ts fixtures/ch07-records/catalogue.json scratch/ch07</code></pre>
+<p>The expected result accounts for all twelve records by key and exits with code 1.</p>
+<pre class="text"><code>Records: fixtures/ch07-records/catalogue.json (revision 2026-12-16)
+  FEN-APP-0003  accepted    unchanged
+  FEN-APP-0011  accepted    changed
+  FEN-APP-0014  accepted    unchanged
+  FEN-APP-0021  accepted    unchanged
+  FEN-APP-0052  excluded    status is draft
+  FEN-REL-0001  accepted    unchanged
+  FEN-REL-0002  accepted    unchanged
+  FEN-REL-0003  accepted    unchanged
+  FEN-REL-0004  accepted    unchanged
+  FEN-REL-0005  accepted    unchanged
+  FEN-REL-0006  rejected    unresolved endpoint FEN-APP-0099
+  FEN-SUP-0007  accepted    unchanged
+Accepted 10 (new 0, changed 1, unchanged 9), rejected 1, excluded 1, removed 0, records in file 12
+Rejected records must be corrected at source. Nothing was written.</code></pre>
+<p>The report is the reconciliation the chapter’s check asks for. Ten accepted, one rejected and one excluded make the twelve records in the file. Of the ten accepted, nine are unchanged and one changed, which matches the fixture’s description. The rejection names the record and the reason. The run wrote nothing, even with <code>--write</code>, so the scratch workspace still matches the published one.</p>
+<p>The correction belongs to the catalogue’s owners. Suppose the clinical systems team decides that the discharge summary relationship should wait until the GP system is catalogued, and marks <code>FEN-REL-0006</code> as draft. Copy the fixture to <code>scratch/catalogue-corrected.json</code>, change that record’s <code>status</code> from <code>approved</code> to <code>draft</code>, and run the generator with <code>--write</code>.</p>
+<pre class="text"><code>node scripts/generate-catalogue.ts scratch/catalogue-corrected.json scratch/ch07 --write</code></pre>
+<p>The report now shows <code>FEN-REL-0006</code> as excluded with <code>status is draft</code>, the totals read <code>Accepted 10 (new 0, changed 1, unchanged 9), rejected 0, excluded 2, removed 0, records in file 12</code>, and the run writes both generated files. Compare the generated source with the published one.</p>
+<pre class="text"><code>git diff --no-index ch07/generated/catalogue.c4 scratch/ch07/generated/catalogue.c4</code></pre>
+<p>The expected difference touches one element and nothing else.</p>
+<pre class="text"><code>-  booking = system 'Booking and referrals' {
++  booking = system 'Booking and referrals service' {
+...
+-      sourceRevision '2026-12-10'
++      sourceRevision '2026-12-16'</code></pre>
+<p>Only the changed record received the new revision. The other elements still say <code>2026-12-10</code>, the revision in which they last changed. <code>scratch/ch07/notes.c4</code> is identical to the published file, and <code>npx likec4 validate scratch/ch07</code> reports a valid workspace.</p>
+<p>The interpretation also covers what this design cannot do. Generation runs one way, from records to source. Editing <code>generated/catalogue.c4</code> by hand achieves nothing lasting. The next run reports the file as different, and the next run with <code>--write</code> restores the generated text. There is no route back from a model edit to the catalogue, and this book does not build one. A round trip would need rules for which side wins each field, and the catalogue’s owners have not agreed to accept changes from architects.</p>
+<p>The authored notes have a weaker guarantee than the generated source, and testing showed where it breaks. The notes refer to elements by identifier. When a copy of the catalogue changed the identifier of <code>FEN-APP-0003</code> from <code>epr</code> to <code>patientRecord</code> while keeping its key, the generator reported one changed record and wrote valid source. The workspace then failed validation with <code>Could not resolve reference to Element named 'epr'</code> in <code>notes.c4</code>, and similar errors in <code>views.c4</code>. That failure is useful, because a note about a system can no longer attach to the wrong one in silence. It also means an identifier change in the catalogue requires an authored change in the same commit. Treat identifiers in the catalogue as stable and change them only by agreement, which is the identity discipline of <a href="./ch05.html#sec-ch05-identity">Chapter 5</a> applied to someone else’s data.</p>
+</section>
+<section id="sec-ch07-troubleshooting" class="level2" data-number="7.6">
+<h2 data-number="7.6" class="anchored" data-anchor-id="sec-ch07-troubleshooting"><span class="header-section-number">7.6</span> Troubleshooting</h2>
+<div id="tbl-ch07-troubleshooting" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ch07-troubleshooting-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;7.1: Troubleshooting the catalogue generator
+</figcaption>
+<div aria-describedby="tbl-ch07-troubleshooting-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Remedy</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Every record is reported as changed after a new extract</td>
+<td>The fingerprint covers a field that changes on every export, such as an export timestamp</td>
+<td>Keep such fields out of the records, or out of the fingerprint</td>
+</tr>
+<tr class="even">
+<td>A second run reports the generated file as different on Windows</td>
+<td>Line endings were converted on checkout and the comparison does not ignore them</td>
+<td>Use the companion script, which normalises line endings, and keep <code>examples/.gitattributes</code></td>
+</tr>
+<tr class="odd">
+<td><code>color tomato</code> appears in generated source and validation fails</td>
+<td>A tag was declared in the builder specification without a colour</td>
+<td>Declare a colour for every tag in the builder specification</td>
+</tr>
+<tr class="even">
+<td>Validation fails in <code>notes.c4</code> after generation</td>
+<td>A generated identifier changed, or a record was removed, so an <code>extend</code> block refers to nothing</td>
+<td>Agree the identifier change with the catalogue’s owners and update the notes in the same commit</td>
+</tr>
+<tr class="odd">
+<td><code>npx likec4 format --check</code> reports <code>generated/catalogue.c4</code></td>
+<td>The file was written by an older generator without the formatting step, or edited by hand</td>
+<td>Run the generator with <code>--write</code></td>
+</tr>
+<tr class="even">
+<td>The run exits with code 1 and writes nothing</td>
+<td>At least one record was rejected</td>
+<td>Read the rejected lines and have the record corrected at source</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</section>
+<section id="sec-ch07-check" class="level2" data-number="7.7">
+<h2 data-number="7.7" class="anchored" data-anchor-id="sec-ch07-check"><span class="header-section-number">7.7</span> What to check</h2>
+<p>You have completed this chapter when the generator reproduces the published catalogue source in a fresh workspace, a second run reports every accepted record as unchanged and writes nothing, and <code>notes.c4</code> is unchanged after every run. On the fixture, the report accounts for all twelve records by key, rejects <code>FEN-REL-0006</code> with its reason and leaves the workspace untouched. After the correction, the only difference in the generated source is the changed record and its revision. You should be able to say, for any fact in the catalogue model, whether it came from a record, which record by key, or from an authored file, and who would need to change it.</p>
 
 
 </section>

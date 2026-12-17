@@ -1,0 +1,12 @@
+// Chapter 7 workspace: authored notes about generated elements.
+// The generator never writes this file. Each extend block adds to an element
+// that generated/catalogue.c4 declares. If the generator stops declaring the
+// element, validation fails here, which shows that the note needs attention.
+
+model {
+  extend epr {
+    metadata {
+      note 'Discharge summaries to GP practices are not yet in the catalogue'
+    }
+  }
+}

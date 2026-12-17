@@ -1,0 +1,34 @@
+// Chapter 4 workspace: element kinds and deployment node kinds.
+// Fenmoor Community Health is a fictional organisation used throughout the book.
+// Tested with likec4 1.62.0 on Node.js 24.24.0.
+
+specification {
+  // Local Fenmoor vocabulary. These are not C4 terms.
+  element person {
+    style {
+      shape person
+    }
+  }
+  element system
+  element container
+  element datastore {
+    style {
+      shape storage
+    }
+  }
+  element website {
+    style {
+      shape browser
+    }
+  }
+  element external {
+    style {
+      color muted
+    }
+  }
+
+  // Deployment node kinds for Example 4.3.
+  deploymentNode environment
+  deploymentNode workstation
+  deploymentNode server
+}

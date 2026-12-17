@@ -1,0 +1,14 @@
+{
+  "$comment": "Fenmoor relationship rules (fictional). Read by the Chapter 9 policy test. Meanings are in glossary.md.",
+  "version": "2026-12-17",
+  "rules": [
+    { "kind": "invokes",    "sources": ["person"],             "targets": ["container"] },
+    { "kind": "edits",      "sources": ["person"],             "targets": ["datastore"] },
+    { "kind": "reads",      "sources": ["container"],          "targets": ["datastore"] },
+    { "kind": "writes",     "sources": ["container"],          "targets": ["datastore", "website"] },
+    { "kind": "uses",       "sources": ["person", "external"], "targets": ["website", "system"] },
+    { "kind": "references", "sources": ["external", "website"], "targets": ["website", "external"] },
+    { "kind": "loads",      "sources": ["website"],            "targets": ["external"] },
+    { "kind": "sends",      "sources": ["system", "external"], "targets": ["system", "external"] }
+  ]
+}

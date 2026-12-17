@@ -26,6 +26,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -243,9 +278,14 @@ ul.task-list li input[type="checkbox"] {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#scope" id="toc-scope" class="nav-link active" data-scroll-target="#scope"><span class="header-section-number">5.1</span> Scope</a></li>
-  <li><a href="#planned-exercises" id="toc-planned-exercises" class="nav-link" data-scroll-target="#planned-exercises"><span class="header-section-number">5.2</span> Planned exercises</a></li>
-  <li><a href="#what-to-check" id="toc-what-to-check" class="nav-link" data-scroll-target="#what-to-check"><span class="header-section-number">5.3</span> What to check</a></li>
+  <li><a href="#sec-ch05-places" id="toc-sec-ch05-places" class="nav-link active" data-scroll-target="#sec-ch05-places"><span class="header-section-number">5.1</span> Four places to record meaning</a></li>
+  <li><a href="#ex-5-1" id="toc-ex-5-1" class="nav-link" data-scroll-target="#ex-5-1"><span class="header-section-number">5.2</span> Example 5.1 Choose how to describe a generated artefact</a></li>
+  <li><a href="#sec-ch05-relationships" id="toc-sec-ch05-relationships" class="nav-link" data-scroll-target="#sec-ch05-relationships"><span class="header-section-number">5.3</span> The meaning of a relationship</a></li>
+  <li><a href="#ex-5-2" id="toc-ex-5-2" class="nav-link" data-scroll-target="#ex-5-2"><span class="header-section-number">5.4</span> Example 5.2 Record permitted relationship combinations as data</a></li>
+  <li><a href="#sec-ch05-identity" id="toc-sec-ch05-identity" class="nav-link" data-scroll-target="#sec-ch05-identity"><span class="header-section-number">5.5</span> Three names for one thing</a></li>
+  <li><a href="#ex-5-3" id="toc-ex-5-3" class="nav-link" data-scroll-target="#ex-5-3"><span class="header-section-number">5.6</span> Example 5.3 Follow a durable key through a move</a></li>
+  <li><a href="#sec-ch05-troubleshooting" id="toc-sec-ch05-troubleshooting" class="nav-link" data-scroll-target="#sec-ch05-troubleshooting"><span class="header-section-number">5.7</span> Troubleshooting</a></li>
+  <li><a href="#sec-ch05-check" id="toc-sec-ch05-check" class="nav-link" data-scroll-target="#sec-ch05-check"><span class="header-section-number">5.8</span> What to check</a></li>
   </ul>
 </nav>
     </div>
@@ -272,20 +312,347 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p><strong>Chapter outline</strong> · How does a model keep its meaning when names and structure change?</p>
-<section id="scope" class="level2" data-number="5.1">
-<h2 data-number="5.1" class="anchored" data-anchor-id="scope"><span class="header-section-number">5.1</span> Scope</h2>
-<p>Compare kinds, tags, metadata and descriptive text. Record the intended meaning of each relationship and the permitted source and target combinations. Separate display labels, qualified identifiers and durable external keys. Define provenance, steward, source revision and review date, and represent unknown information without guesses.</p>
+<p>The service desk is moving its knowledge base into a new IT service management platform, and the platform’s administrator wants to know which Fenmoor models mention the knowledge base so that they can be updated. In the handbook model the knowledge base is called <code>serviceDesk</code>. After the move it will be a part of the new platform, with a different identifier and perhaps a different title. If the model’s only names for it are its identifier and its title, nobody will be able to say afterwards whether the element in next year’s model is the same knowledge base or a new one that happens to have the same name.</p>
+<p>The same problem appears in smaller ways throughout a model. In <a href="./ch04.html">Chapter 4</a> the rendered site folder was added as a datastore, yet it differs from the section files in a way that matters to anyone tempted to edit it by hand. Its contents are rebuilt by a program. The relationship labels say what each arrow means to a human reader, yet a program reading the model sees only text. This chapter asks how a model keeps its meaning when names and structure change. It introduces the four places LikeC4 lets you record meaning, gives each relationship a declared kind with permitted endpoints, and separates the three names an element can have.</p>
+<p>The chapter works in <code>examples/ch05</code>, which carries the Chapter 4 model forward with the corrections from <a href="./ch04.html#ex-4-2">Example 4.2</a>. It also introduces the first of the book’s TypeScript scripts. You need only to run that script here. <a href="./ch06.html">Chapter 6</a> explains how it works.</p>
+<section id="sec-ch05-places" class="level2" data-number="5.1">
+<h2 data-number="5.1" class="anchored" data-anchor-id="sec-ch05-places"><span class="header-section-number">5.1</span> Four places to record meaning</h2>
+<p>LikeC4 gives you four ways to say something about an element beyond its title, and each behaves differently when the model changes or when a program reads it.</p>
+<p>An element kind says what a thing is. Kinds are declared in the specification and every element has exactly one. The kind decides the element’s default shape and colour, and in this book it also decides which relationships the element may take part in. A change of kind is a change of identity class. It should be rare.</p>
+<p>A tag records a state or category that can change while the thing stays the same kind of thing. Tags are declared in the specification, written as <code>#name</code> inside the element and selected in views with predicates such as <code>where tag is #generated</code>. An element can carry several tags or none. A tag carries no value. It is either present or absent.</p>
+<p>Metadata records named values. LikeC4 1.62.0 accepted metadata keys written inside an element’s <code>metadata</code> block without any declaration in the specification. Metadata is invisible in diagrams unless a reader opens the element’s details, and it is the natural home for facts that programs need and pictures do not, such as a register key or a review date. The <a href="https://likec4.dev/dsl/specification/">LikeC4 specification documentation</a> describes how tags and kinds are declared.</p>
+<p>A description is free text for people. It is the right place for explanation and the wrong place for any fact a program must find, because a program can only search it for words.</p>
+<p>The choice between them is a modelling decision with consequences that last. A fact recorded as a kind is hard to change. A fact recorded in a description is hard to use. Tags and metadata sit between, and most of the facts in this chapter belong in one of them.</p>
 </section>
-<section id="planned-exercises" class="level2" data-number="5.2">
-<h2 data-number="5.2" class="anchored" data-anchor-id="planned-exercises"><span class="header-section-number">5.2</span> Planned exercises</h2>
-<p><strong>Example 5.1</strong> Compare two ways to describe a generated artefact and choose one.</p>
-<p><strong>Example 5.2</strong> Record permitted relationship combinations as data that a later test can read.</p>
-<p><strong>Example 5.3</strong> Follow a durable source key through a move and reject a duplicate key.</p>
+<section id="ex-5-1" class="level2" data-number="5.2">
+<h2 data-number="5.2" class="anchored" data-anchor-id="ex-5-1"><span class="header-section-number">5.2</span> Example 5.1 Choose how to describe a generated artefact</h2>
+<p>The problem is that the rendered site folder is rebuilt by every run of the site build, so any hand edit to it is lost. A reader of the model should be able to see this, and a program should be able to find every element like it.</p>
+<p>The inputs are the Chapter 4 model and two candidate designs. Option A declares a new element kind, <code>generatedStore</code>, and gives the rendered folder that kind. Option B keeps the kind <code>datastore</code>, adds a tag <code>#generated</code> and records two metadata values, the element that rebuilds it and the command that does so.</p>
+<p>The action is to test each option against three changes that are likely in Fenmoor’s model. <a href="#tbl-ex-5-1" class="quarto-xref">Table&nbsp;<span>5.1</span></a> records the result.</p>
+<div id="tbl-ex-5-1" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ex-5-1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;5.1: Two ways to describe a generated artefact
+</figcaption>
+<div aria-describedby="tbl-ex-5-1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Likely change</th>
+<th>Option A, kind <code>generatedStore</code></th>
+<th>Option B, kind <code>datastore</code> with tag and metadata</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>The section files, once written by the splitter, are now edited by hand</td>
+<td>Their kind would have changed from generated to authored. Every view or rule that selects by kind must be checked</td>
+<td>Remove one tag. The kind and every rule that depends on it are unaffected</td>
+</tr>
+<tr class="even">
+<td>A rule says only containers may write to datastores</td>
+<td>The rule must list <code>datastore</code> and <code>generatedStore</code>, and every future store kind</td>
+<td>The rule names <code>datastore</code> once</td>
+</tr>
+<tr class="odd">
+<td>Someone asks which program rebuilds the folder</td>
+<td>Not recorded. The kind says only that something does</td>
+<td><code>generatedBy</code> names <code>handbook.build</code> and <code>rebuild</code> gives the command</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The first row decides the matter. The section files in Fenmoor’s folder are the clearest example. In <a href="./ch01.html">Chapter 1</a> they were generated once by <code>split_sections.py</code> and then edited by hand, so they stopped being generated while remaining exactly the same files. Under option A they would have changed kind. Under option B they lose a tag. Generation is a state, and a state belongs in a tag.</p>
+<p>The expected result is the rendered folder declared as follows in <code>examples/ch05/model.c4</code>. The Word manuscript receives a similar tag, <code>#superseded</code>, which records that it is kept for reference and no longer read by any process.</p>
+<pre class="text"><code>    rendered = datastore 'Rendered site folder' {
+      #generated
+      technology 'HTML files in _site'
+      description 'Output of the most recent render on the author laptop'
+      metadata {
+        generatedBy 'handbook.build'
+        rebuild 'quarto render'
+      }
+    }</code></pre>
+<p>The tags are declared with explicit colours in <code>examples/ch05/spec.c4</code>. A tag declared without a colour still validates in the authored source, yet <a href="./ch07.html#sec-ch07-troubleshooting">Chapter 7</a> shows that LikeC4’s generator then writes a colour value that fails validation. Declaring colours from the start avoids the problem.</p>
+<pre class="text"><code>  tag generated {
+    color #7c3aed
+  }
+  tag superseded {
+    color #9ca3af
+  }</code></pre>
+<p>A tag earns its place when something selects by it. The workspace adds a view for anyone deciding whether a file may be edited by hand.</p>
+<pre class="text"><code>  // Audience: anyone deciding whether a file may be edited by hand.
+  // Question: which stores are rebuilt by a program?
+  view generatedStores of handbook {
+    title 'Generated and superseded stores'
+    include handbook.* where tag is #generated or tag is #superseded
+  }</code></pre>
+<p>Run <code>npx likec4 validate ch05</code> and open the view in the preview with <code>npx likec4 start ch05</code>. The expected membership is two elements, the rendered site folder and the Word manuscript. The interpretation is that the decision now carries its own evidence. If someone later marks another store as generated, the view will show it without being edited, which is the behaviour <a href="./ch04.html#ex-4-2">Example 4.2</a> warned about and here wanted. The view’s purpose is to find every element in a state, so a predicate is the right selection.</p>
 </section>
-<section id="what-to-check" class="level2" data-number="5.3">
-<h2 data-number="5.3" class="anchored" data-anchor-id="what-to-check"><span class="header-section-number">5.3</span> What to check</h2>
-<p>A versioned glossary defines each term and an identity register preserves continuity across a move.</p>
+<section id="sec-ch05-relationships" class="level2" data-number="5.3">
+<h2 data-number="5.3" class="anchored" data-anchor-id="sec-ch05-relationships"><span class="header-section-number">5.3</span> The meaning of a relationship</h2>
+<p>The relationship register in <a href="./ch04.html#ex-4-1">Example 4.1</a> classified each arrow in a table beside the model. That table is easy to let drift, since nothing connects a row to the arrow it describes. LikeC4 lets you move the classification into the model as a relationship kind. You declare kinds in the specification with <code>relationship name</code> and use one by writing it inside the arrow, as in <code>author -[invokes]-&gt; handbook.build 'runs'</code>. The label stays, because it says what this particular arrow does. The kind says which class of action it belongs to.</p>
+<p>A kind can carry styling, such as a dotted line, which lets a diagram distinguish references from data movement without a reader studying every label. What a kind cannot carry in LikeC4 1.62.0 is a rule about its endpoints. A copy of the Chapter 5 workspace with an added relationship <code>staff -[reads]-&gt; handbook.site</code>, which breaks the convention that only programs read stores, validated without complaint. Misspelling the kind, as <code>-[read]-&gt;</code>, produced <code>Could not resolve reference to RelationshipKind named 'read'</code>. The language checks that a kind exists. It does not check that it is used sensibly.</p>
+<p>The meaning of each kind therefore has to be written down somewhere a person can read it, and the permitted endpoints somewhere a program can read them. This book uses two files for those jobs. <code>examples/ch05/glossary.md</code> is a versioned glossary that defines each element kind, tag, relationship kind and metadata key in prose. <code>examples/ch05/relationship-rules.json</code> lists the permitted source and target kinds for each relationship kind. Both change only together with <code>spec.c4</code>, and the glossary’s opening line says so.</p>
+</section>
+<section id="ex-5-2" class="level2" data-number="5.4">
+<h2 data-number="5.4" class="anchored" data-anchor-id="ex-5-2"><span class="header-section-number">5.4</span> Example 5.2 Record permitted relationship combinations as data</h2>
+<p>The problem is to state, in a form a test can read, which kinds of element may be joined by which kinds of relationship, so that <a href="./ch09.html">Chapter 9</a> can reject a model that breaks the convention.</p>
+<p>The inputs are the relationship register from <a href="./ch04.html#ex-4-1">Example 4.1</a> and its four classes. Data movement splits naturally into edits by people, reads by programs and writes by programs. Invocation becomes <code>invokes</code> for people starting programs, <code>uses</code> for people consulting a service and <code>loads</code> for a page that makes the reader’s browser fetch something. Reference keeps its own kind. The catalogue in <a href="./ch07.html">Chapter 7</a> adds <code>sends</code> for systems that pass records to one another. <a href="#tbl-ex-5-2" class="quarto-xref">Table&nbsp;<span>5.2</span></a> repeats each kind’s meaning from the glossary.</p>
+<div id="tbl-ex-5-2" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ex-5-2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;5.2: Fenmoor relationship kinds, from the glossary
+</figcaption>
+<div aria-describedby="tbl-ex-5-2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Kind</th>
+<th>Meaning</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>invokes</code></td>
+<td>A person starts a program</td>
+<td>Author runs the copy script</td>
+</tr>
+<tr class="even">
+<td><code>edits</code></td>
+<td>A person changes stored content by hand</td>
+<td>Author edits the section files</td>
+</tr>
+<tr class="odd">
+<td><code>reads</code></td>
+<td>A program reads stored content</td>
+<td>Site build reads the section files</td>
+</tr>
+<tr class="even">
+<td><code>writes</code></td>
+<td>A program creates or changes stored or served content</td>
+<td>Copy script copies files to the website</td>
+</tr>
+<tr class="odd">
+<td><code>uses</code></td>
+<td>A person or system consults a service while working</td>
+<td>Staff read guidance in the website</td>
+</tr>
+<tr class="even">
+<td><code>references</code></td>
+<td>The source holds addresses that point into the target. Nothing is called at the time</td>
+<td>Knowledge base articles link to handbook pages</td>
+</tr>
+<tr class="odd">
+<td><code>loads</code></td>
+<td>A page tells the reader’s browser to fetch content from the target</td>
+<td>Handbook pages load the feedback widget</td>
+</tr>
+<tr class="even">
+<td><code>sends</code></td>
+<td>A system passes records to another system as messages or files</td>
+<td>The laboratory system sends test results to the results viewer</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The action is to declare the kinds in <code>spec.c4</code>, give every relationship in <code>model.c4</code> its kind, and write the permitted combinations as data. This is <code>examples/ch05/relationship-rules.json</code>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"$comment"</span><span class="fu">:</span> <span class="st">"Fenmoor relationship rules (fictional). Read by the Chapter 9 policy test. Meanings are in glossary.md."</span><span class="fu">,</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"version"</span><span class="fu">:</span> <span class="st">"2026-12-17"</span><span class="fu">,</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"rules"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"invokes"</span><span class="fu">,</span>    <span class="dt">"sources"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"person"</span><span class="ot">]</span><span class="fu">,</span>             <span class="dt">"targets"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"container"</span><span class="ot">]</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"edits"</span><span class="fu">,</span>      <span class="dt">"sources"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"person"</span><span class="ot">]</span><span class="fu">,</span>             <span class="dt">"targets"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"datastore"</span><span class="ot">]</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"reads"</span><span class="fu">,</span>      <span class="dt">"sources"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"container"</span><span class="ot">]</span><span class="fu">,</span>          <span class="dt">"targets"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"datastore"</span><span class="ot">]</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"writes"</span><span class="fu">,</span>     <span class="dt">"sources"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"container"</span><span class="ot">]</span><span class="fu">,</span>          <span class="dt">"targets"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"datastore"</span><span class="ot">,</span> <span class="st">"website"</span><span class="ot">]</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"uses"</span><span class="fu">,</span>       <span class="dt">"sources"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"person"</span><span class="ot">,</span> <span class="st">"external"</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"targets"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"website"</span><span class="ot">,</span> <span class="st">"system"</span><span class="ot">]</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"references"</span><span class="fu">,</span> <span class="dt">"sources"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"external"</span><span class="ot">,</span> <span class="st">"website"</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"targets"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"website"</span><span class="ot">,</span> <span class="st">"external"</span><span class="ot">]</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"loads"</span><span class="fu">,</span>      <span class="dt">"sources"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"website"</span><span class="ot">]</span><span class="fu">,</span>            <span class="dt">"targets"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"external"</span><span class="ot">]</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"kind"</span><span class="fu">:</span> <span class="st">"sends"</span><span class="fu">,</span>      <span class="dt">"sources"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"system"</span><span class="ot">,</span> <span class="st">"external"</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"targets"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"system"</span><span class="ot">,</span> <span class="st">"external"</span><span class="ot">]</span> <span class="fu">}</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The file has a version so that a test result can say which rules it applied. It names element kinds, not element ids, because a rule about kinds survives the addition of new elements. Writing it forced one decision that the register had left open. The register recorded ownership as a class of relationship. The glossary states instead that ownership and stewardship are recorded as metadata, never as relationships, and the rules file has no ownership kind, so an ownership arrow will fail the Chapter 9 test.</p>
+<p>These are the typed relationships in <code>examples/ch05/model.c4</code>.</p>
+<pre class="text"><code>  author -[invokes]-&gt; handbook.build 'runs'
+  author -[invokes]-&gt; handbook.publisher 'runs'
+  author -[edits]-&gt; handbook.sections 'edits text in'
+
+  handbook.splitter -[reads]-&gt; handbook.word 'reads converted text of'
+  handbook.splitter -[writes]-&gt; handbook.sections 'writes numbered files to'
+  handbook.build -[reads]-&gt; handbook.sections 'reads'
+  handbook.build -[writes]-&gt; handbook.rendered 'writes HTML pages to'
+  handbook.publisher -[reads]-&gt; handbook.rendered 'reads files from'
+  handbook.publisher -[writes]-&gt; handbook.site 'copies files to'
+  handbook.publisher -[writes]-&gt; handbook.log 'appends a line to'
+
+  staff -[uses]-&gt; handbook.site 'reads guidance in'
+  serviceDesk -[references]-&gt; handbook.site 'links to pages in'
+  search -[references]-&gt; handbook.site 'indexes pages of'
+  handbook.site -[loads]-&gt; survey 'tells the browser to load the feedback widget from'</code></pre>
+<p>Validate with <code>npx likec4 validate ch05</code>. The expected result is a valid workspace of three files. Then check the fourteen relationships against the rules by hand, since the test that does this automatically belongs to Chapter 9. For each relationship, find the kinds of its source and target in the model and confirm that the rules file permits the pair. All fourteen pass. The two that need most thought are the references. The knowledge base and intranet search are both of kind <code>external</code>, and the handbook website is a <code>website</code>, so <code>external</code> to <code>website</code> must be permitted under <code>references</code>, as it is.</p>
+<p>The interpretation is that the meaning of an arrow now has three layers, each kept where it can be checked. The label describes this arrow to a reader. The kind places it in a class that the glossary defines. The rules file says which classes may join which kinds of element. A diagram reader sees the label and, for references and loads, a dotted line. A program sees the kind and can compare it with the rules. When the glossary and the rules disagree, the glossary is the statement of intent and the rules file is the defect.</p>
+</section>
+<section id="sec-ch05-identity" class="level2" data-number="5.5">
+<h2 data-number="5.5" class="anchored" data-anchor-id="sec-ch05-identity"><span class="header-section-number">5.5</span> Three names for one thing</h2>
+<p>An element in a LikeC4 model can be named in three ways, and confusing them is the commonest cause of lost continuity.</p>
+<p>The title is a display label, such as ‘Service desk knowledge base’. It exists for readers and can change whenever someone finds a clearer wording. No reference depends on it.</p>
+<p>The identifier is the name the source uses, such as <code>serviceDesk</code>. A nested element’s full identifier includes its parents, such as <code>handbook.rendered</code>. Every relationship and view that mentions the element uses its identifier, so changing an identifier means changing every reference to it. Moving an element into a new parent changes its full identifier even when its own name stays the same. Relationship identifiers are different again. LikeC4 assigns each relationship an identifier that is a hash, as the technical checks for this book found, so it is not a name you can rely on across revisions.</p>
+<p>The durable key is an identifier issued by a register that Fenmoor controls, such as <code>FEN-APP-0117</code> from the application register. It never changes when the element is renamed, retitled or moved, and it is never reused. LikeC4 has no built-in concept of such a key. The book records it as metadata named <code>key</code>, and the glossary requires one on every element of kind <code>system</code> or <code>external</code>, which are the kinds that appear in Fenmoor’s registers.</p>
+<p>Keys bring provenance with them. A key is useful only if someone can tell where it came from and how current the surrounding facts are. The glossary defines four more metadata values for keyed elements. <code>steward</code> names the team accountable for the element’s description. <code>source</code> names the register or document the facts came from, and <code>sourceRevision</code> records which revision of it. <code>reviewed</code> records the date the steward last confirmed the entry. These are the facts that <a href="./ch01.html#ex-1-3">Chapter 1</a> called asserted, which only an accountable person can establish, as distinct from derived facts that a program can recompute.</p>
+<p>Unknown information needs its own representation. The glossary uses two. An absent metadata key means that nobody has asked the question. The value <code>'unknown'</code> means that somebody asked and no answer was available. The difference matters to a reviewer. An absent <code>reviewed</code> date is a gap in the modelling work, while <code>reviewed 'unknown'</code> is a finding about the steward. Never replace <code>unknown</code> with a plausible guess, since a guess cannot be told apart from a fact afterwards.</p>
+<p>The knowledge base carries all five values in <code>examples/ch05/model.c4</code>.</p>
+<pre class="text"><code>  serviceDesk = external 'Service desk knowledge base' {
+    description 'Articles that link staff to handbook pages'
+    metadata {
+      key 'FEN-APP-0117'
+      steward 'Service desk'
+      source 'Application register'
+      sourceRevision '2026-11-30'
+      reviewed 'unknown'
+    }
+  }</code></pre>
+</section>
+<section id="ex-5-3" class="level2" data-number="5.6">
+<h2 data-number="5.6" class="anchored" data-anchor-id="ex-5-3"><span class="header-section-number">5.6</span> Example 5.3 Follow a durable key through a move</h2>
+<p>The problem is the move described at the start of the chapter. The knowledge base becomes part of the new IT service management platform, and Fenmoor must be able to show that the element after the move is the element before it, and that no other element has acquired its key.</p>
+<p>The inputs are the Chapter 5 workspace and a script, <code>examples/scripts/check-keys.ts</code>, which lists every key with the element that carries it and fails when a required key is missing or a key appears twice. The script is written in TypeScript and Node.js runs it directly. Node.js removes the type annotations as it loads the file, a feature on by default in the Node.js 24 release used in this book. <a href="./ch06.html">Chapter 6</a> explains the script’s code. Its output has one tab-separated line per key, sorted by key, and its exit code is 0 when every key is present and unique and 1 otherwise.</p>
+<p>The action has four steps, run from the <code>examples</code> folder.</p>
+<p>First, record the keys before the move.</p>
+<pre class="text"><code>node scripts/check-keys.ts ch05 &gt; scratch/keys-before.txt</code></pre>
+<p>The file should contain four lines.</p>
+<pre class="text"><code>FEN-APP-0117    serviceDesk Service desk knowledge base
+FEN-APP-0231    handbook    Digital Services Handbook
+FEN-APP-0302    search  Intranet search
+FEN-SUP-0019    survey  Feedback survey service</code></pre>
+<p>Second, copy the workspace to <code>scratch/ch05</code> with <code>cp -r ch05 scratch/ch05</code> and make the move in the copy. In <code>scratch/ch05/model.c4</code>, replace the whole <code>serviceDesk</code> element with a new platform element that contains the knowledge base. The knowledge base gets a new identifier, <code>knowledgeBase</code>, and keeps its key. The platform has its own key from the register.</p>
+<pre class="text"><code>  itsm = external 'IT service management platform' {
+    description 'Supplier-hosted platform for service desk tickets and knowledge articles'
+    metadata {
+      key 'FEN-APP-0090'
+      steward 'Service desk'
+      source 'Application register'
+      sourceRevision '2026-12-15'
+      reviewed 'unknown'
+    }
+
+    knowledgeBase = external 'Service desk knowledge base' {
+      description 'Articles that link staff to handbook pages'
+      metadata {
+        key 'FEN-APP-0117'
+        steward 'Service desk'
+        source 'Application register'
+        sourceRevision '2026-12-15'
+        reviewed 'unknown'
+      }
+    }
+  }</code></pre>
+<p>Third, validate the copy with <code>npx likec4 validate scratch/ch05</code>. The expected result is four errors, two in each of two files. The paths are shortened here.</p>
+<pre class="text"><code>ERROR likec4 Invalid .../scratch/ch05/model.c4
+    Line 118: Could not resolve reference to Referenceable named 'serviceDesk'.
+    Line 118: Source not resolved
+ERROR likec4 Invalid .../scratch/ch05/views.c4
+    Line 33: Could not resolve reference to Referenceable named 'serviceDesk'.
+    Line 33: Validation failed: Element "serviceDesk" is not resolved</code></pre>
+<p>The line numbers are counted from zero, as <a href="./ch03.html#ex-3-3">Chapter 3</a> found, so the editor shows them as lines 119 and 34. These are the two places that used the old identifier, the relationship to the handbook website and the membership list of the service desk view. Change both to <code>itsm.knowledgeBase</code> and validate again. The workspace should now be valid. The validator has listed every reference that the move broke, which is what identifiers are good for. It has said nothing about whether the element is the same knowledge base, which identifiers cannot tell you.</p>
+<p>Fourth, record the keys after the move and compare.</p>
+<pre class="text"><code>node scripts/check-keys.ts scratch/ch05 &gt; scratch/keys-after.txt
+git diff --no-index scratch/keys-before.txt scratch/keys-after.txt</code></pre>
+<p>The expected difference shows the same key on both sides of the move.</p>
+<pre class="text"><code>-FEN-APP-0117   serviceDesk Service desk knowledge base
++FEN-APP-0090   itsm    IT service management platform
++FEN-APP-0117   itsm.knowledgeBase  Service desk knowledge base
+ FEN-APP-0231   handbook    Digital Services Handbook
+ FEN-APP-0302   search  Intranet search
+ FEN-SUP-0019   survey  Feedback survey service</code></pre>
+<p>This comparison is the identity register the chapter’s check asks for. It records that <code>FEN-APP-0117</code> was <code>serviceDesk</code> and is now <code>itsm.knowledgeBase</code>, and that one new key has appeared. Save the two files with the commit that makes the move, and the history of the model will say what happened to the knowledge base without anyone having to remember. A reference answer for the moved workspace is in <code>fixtures/ch05-moved</code>.</p>
+<p>Now test the failure the check exists for. A common mistake when creating a parent element is to copy the child’s register entry and forget to change its key. <code>fixtures/ch05-duplicate</code> is a test fixture that makes exactly that mistake. It is the moved workspace with the platform’s key changed to <code>FEN-APP-0117</code>. Validate it with LikeC4 and then run the key check.</p>
+<pre class="text"><code>npx likec4 validate fixtures/ch05-duplicate
+node scripts/check-keys.ts fixtures/ch05-duplicate</code></pre>
+<p>The expected result is that LikeC4 reports a valid workspace and the key check fails with exit code 1. Its standard output lists both holders of the key, and its error output names the problem.</p>
+<pre class="text"><code>FEN-APP-0117    itsm    IT service management platform
+FEN-APP-0117    itsm.knowledgeBase  Service desk knowledge base
+FEN-APP-0231    handbook    Digital Services Handbook
+FEN-APP-0302    search  Intranet search
+FEN-SUP-0019    survey  Feedback survey service
+duplicate key FEN-APP-0117: itsm, itsm.knowledgeBase</code></pre>
+<p>The interpretation is the reason keys are worth the trouble. LikeC4 checks that identifiers resolve. It does not and cannot check that keys are unique, because a key is a convention Fenmoor has adopted, not a feature of the language. The duplicate leaves a model that validates and whose identity register has become ambiguous, since a later reader cannot tell which element the application register’s <code>FEN-APP-0117</code> refers to. The key check is a local rule implemented in local code. <a href="./ch09.html">Chapter 9</a> turns it and the relationship rules into tests that run on every change.</p>
+</section>
+<section id="sec-ch05-troubleshooting" class="level2" data-number="5.7">
+<h2 data-number="5.7" class="anchored" data-anchor-id="sec-ch05-troubleshooting"><span class="header-section-number">5.7</span> Troubleshooting</h2>
+<div id="tbl-ch05-troubleshooting" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ch05-troubleshooting-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;5.3: Troubleshooting the Chapter 5 workspace
+</figcaption>
+<div aria-describedby="tbl-ch05-troubleshooting-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Remedy</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Node.js reports an unknown file extension for <code>check-keys.ts</code></td>
+<td>Node.js is older than the version the examples require</td>
+<td>Install Node.js 24 LTS, or at least 22.24.0, as in <a href="./ch03.html#sec-ch03-prerequisites">Chapter 3</a></td>
+</tr>
+<tr class="even">
+<td><code>No folder called ch05. Run the script from the examples folder.</code></td>
+<td>The workspace path is read relative to the current folder</td>
+<td>Change to the <code>examples</code> folder and run the command again</td>
+</tr>
+<tr class="odd">
+<td><code>Cannot find package 'likec4'</code></td>
+<td><code>npm ci</code> has not been run in <code>examples</code></td>
+<td>Run <code>npm ci</code> as in <a href="./ch03.html#ex-3-1">Example 3.1</a></td>
+</tr>
+<tr class="even">
+<td><code>git diff</code> shows the key files as binary</td>
+<td>Windows PowerShell 5.1 writes redirected output as UTF-16</td>
+<td>Use PowerShell 7, or pipe to <code>Out-File -Encoding utf8</code> instead of using <code>&gt;</code></td>
+</tr>
+<tr class="odd">
+<td><code>Could not resolve reference to RelationshipKind</code></td>
+<td>The kind in <code>-[kind]-&gt;</code> is misspelt or not declared in <code>spec.c4</code></td>
+<td>Correct the spelling or declare the kind, and add it to the glossary and rules file</td>
+</tr>
+<tr class="even">
+<td>A view selected by tag is empty</td>
+<td>The tag in the predicate differs from the tag on the elements, or the view’s scope excludes them</td>
+<td>Compare the spelling, and check that the elements are children of the view’s scope</td>
+</tr>
+<tr class="odd">
+<td>The key check reports <code>missing key</code> for an element you added</td>
+<td>The element is of kind <code>system</code> or <code>external</code> and has no <code>key</code> metadata</td>
+<td>Obtain a key from the register. Do not invent one</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</section>
+<section id="sec-ch05-check" class="level2" data-number="5.8">
+<h2 data-number="5.8" class="anchored" data-anchor-id="sec-ch05-check"><span class="header-section-number">5.8</span> What to check</h2>
+<p>You have completed this chapter when <code>npx likec4 validate ch05</code> reports a valid workspace and three supporting files agree with it. The glossary defines every element kind, tag, relationship kind and metadata key used in <code>spec.c4</code> and <code>model.c4</code>, and carries a version. The rules file permits every relationship in the model, which you have confirmed by hand. The identity register, made from the key check before and after the move, shows <code>FEN-APP-0117</code> carried from <code>serviceDesk</code> to <code>itsm.knowledgeBase</code>, and the key check rejects the duplicate fixture while LikeC4 accepts it. You should be able to explain, for any fact about an element, why it was recorded as a kind, a tag, metadata or description, and which of the element’s three names a later reader should use to find it again.</p>
 
 
 </section>

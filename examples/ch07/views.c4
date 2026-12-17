@@ -1,0 +1,16 @@
+// Chapter 7 workspace: authored views of the generated catalogue.
+
+views {
+  view catalogue {
+    title 'Clinical systems catalogue'
+    include *
+    autoLayout LeftRight
+  }
+
+  // Audience: clinical systems team.
+  // Question: what sends records into the electronic patient record?
+  view intoEpr {
+    title 'Systems that send records to the electronic patient record'
+    include epr, -> epr
+  }
+}
